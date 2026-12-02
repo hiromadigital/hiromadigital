@@ -1,3 +1,4 @@
+import { withAdminActivity } from '@/app/lib/adminActivity'
 import { NextRequest, NextResponse } from 'next/server'
 import { Prisma } from '@prisma/client'
 import { getCurrentUser } from '@/app/lib/auth'
@@ -105,6 +106,7 @@ export async function GET(req: NextRequest) {
 
 // ── POST — city dist creates a PIN request ──
 export async function POST(req: NextRequest) {
+  return withAdminActivity(req, async () => {
   try {
     const user = await getCurrentUser()
     if (!user || user.role !== 'city') {
@@ -233,10 +235,13 @@ export async function POST(req: NextRequest) {
       { status: error instanceof RegistrationPinSnapshotError ? 400 : 500 },
     )
   }
+
+  })
 }
 
 // ── PATCH — admin approves/rejects + confirms payment ──
 export async function PATCH(req: NextRequest) {
+  return withAdminActivity(req, async () => {
   try {
     const user = await getCurrentUser()
     if (!user || user.role !== 'admin') {
@@ -421,4 +426,6 @@ export async function PATCH(req: NextRequest) {
       { status: error instanceof RegistrationPinSnapshotError ? 409 : 500 },
     )
   }
+
+  })
 }

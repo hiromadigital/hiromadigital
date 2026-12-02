@@ -1,3 +1,4 @@
+import { withAdminActivity } from '@/app/lib/adminActivity'
 import { NextRequest, NextResponse } from 'next/server'
 import { Prisma } from '@prisma/client'
 import { getCurrentUser } from '@/app/lib/auth'
@@ -36,6 +37,7 @@ export async function GET(_req: NextRequest, { params }: Context) {
 }
 
 export async function POST(req: NextRequest, { params }: Context) {
+  return withAdminActivity(req, async () => {
   const user = await getCurrentUser()
   if (!user || user.role !== 'city') return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
   const { id } = await params
@@ -111,9 +113,12 @@ export async function POST(req: NextRequest, { params }: Context) {
     console.error('[PIN PAYMENT SUBMIT ERROR]', error)
     return NextResponse.json({ error: error instanceof Error ? error.message : 'Unable to submit payment proof.' }, { status: 500 })
   }
+
+  })
 }
 
 export async function PATCH(req: NextRequest, { params }: Context) {
+  return withAdminActivity(req, async () => {
   const user = await getCurrentUser()
   if (!user || user.role !== 'admin') return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
   const { id } = await params
@@ -151,4 +156,6 @@ export async function PATCH(req: NextRequest, { params }: Context) {
   })
   if (!result) return NextResponse.json({ error: 'Payment evidence was already reviewed.' }, { status: 409 })
   return NextResponse.json({ success: true })
+
+  })
 }

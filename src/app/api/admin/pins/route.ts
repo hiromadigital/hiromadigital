@@ -1,3 +1,4 @@
+import { withAdminActivity } from '@/app/lib/adminActivity'
 import { NextRequest, NextResponse } from 'next/server'
 import { PinStatus, Prisma } from '@prisma/client'
 import { createRequiredAuditLog, formatMemberId, getClientInfo } from '@/app/lib/auditLog'
@@ -139,6 +140,7 @@ export async function GET(req: NextRequest) {
 
 // ── POST generate & sell PINs to city distributor ──
 export async function POST(req: NextRequest) {
+  return withAdminActivity(req, async () => {
   try {
     const user = await getCurrentUser()
     if (!user || user.role !== 'admin') {
@@ -577,9 +579,12 @@ export async function POST(req: NextRequest) {
       },
     )
   }
+
+  })
 }
 // ── PATCH — cancel PINs (single or bulk) ──
 export async function PATCH(req: NextRequest) {
+  return withAdminActivity(req, async () => {
   try {
     const user = await getCurrentUser()
     if (!user || user.role !== 'admin') {
@@ -688,4 +693,6 @@ export async function PATCH(req: NextRequest) {
     }
     return NextResponse.json({ error: 'Something went wrong.' }, { status: 500 })
   }
+
+  })
 }

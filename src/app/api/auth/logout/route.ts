@@ -1,8 +1,24 @@
-import { NextResponse } from 'next/server'
-import { deleteAuthCookie, deleteTwoFactorChallengeCookie } from '@/app/lib/auth'
+import { NextRequest, NextResponse } from 'next/server'
+import { deleteAuthCookie, deleteTwoFactorChallengeCookie, getCurrentUser } from '@/app/lib/auth'
 
-export async function POST() {
+import { createRequiredAuditLog, getClientInfo } from '@/app/lib/auditLog'
+import { adminActorMetadata } from '@/app/lib/adminAuditPolicy'
+import prisma from '@/app/lib/prisma'
+
+export async function POST(req: NextRequest) {
   try {
+    const user = await getCurrentUser()
+    if (user?.role === 'admin') {
+      // Logout remains available even if the audit store is down.
+      try {
+        const actor = adminActorMetadata(user)
+        await createRequiredAuditLog(prisma, {
+          user_id: actor.actor_id, user_name: actor.actor_name, user_role: 'admin',
+          activity_type: 'logout', category: 'auth', description: 'Admin signed out.',
+          metadata: actor, status: 'completed', ...getClientInfo(req),
+        })
+      } catch (error) { console.error('[ADMIN LOGOUT AUDIT ERROR]', error) }
+    }
     // ── Delete the auth cookie ──
     await Promise.all([deleteAuthCookie(), deleteTwoFactorChallengeCookie()])
 

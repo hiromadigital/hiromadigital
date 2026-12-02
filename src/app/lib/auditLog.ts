@@ -5,6 +5,8 @@ import prisma from '@/app/lib/prisma'
 import { NextRequest } from 'next/server'
 import type { PrismaClient } from '@prisma/client'
 import { randomUUID } from 'node:crypto'
+import { adminAuditContext } from './adminAuditContext'
+import { redactAuditMetadata } from './adminAuditPolicy'
 
 export type AuditCategory =
   | 'auth'
@@ -57,6 +59,8 @@ export function getClientInfo(req: NextRequest): { ip_address: string; device: s
 type AuditLogWriter = Pick<PrismaClient, '$executeRaw'>
 
 export async function createRequiredAuditLog(db: AuditLogWriter, params: AuditLogParams): Promise<void> {
+  const context = adminAuditContext.getStore()
+  const metadata = redactAuditMetadata({ ...params.metadata, ...context })
   await db.$executeRaw`
       INSERT INTO audit_logs (
         id, user_id, user_name, user_role, member_id,
@@ -71,9 +75,9 @@ export async function createRequiredAuditLog(db: AuditLogWriter, params: AuditLo
         ${params.activity_type},
         ${params.category},
         ${params.description},
-        ${JSON.stringify(params.metadata || {})}::jsonb,
-        ${params.ip_address || null},
-        ${params.device || null},
+        ${JSON.stringify(metadata)}::jsonb,
+        ${params.ip_address || context?.ip_address || null},
+        ${params.device || context?.device || null},
         ${params.risk_level || 'low'},
         ${params.status || 'normal'}
       )

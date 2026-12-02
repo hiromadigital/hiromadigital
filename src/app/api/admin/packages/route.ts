@@ -1,3 +1,4 @@
+import { withAdminActivity } from '@/app/lib/adminActivity'
 import { createRequiredAuditLog } from '@/app/lib/auditLog'
 import { NextRequest, NextResponse } from 'next/server'
 import { getCurrentUser } from '@/app/lib/auth'
@@ -112,6 +113,7 @@ export async function GET(req: NextRequest) {
 
 // ── POST create package ──
 export async function POST(req: NextRequest) {
+  return withAdminActivity(req, async () => {
   try {
     const user = await getCurrentUser()
     if (!user || user.role !== 'admin') {
@@ -181,6 +183,8 @@ export async function POST(req: NextRequest) {
     }
     return NextResponse.json({ error: 'Something went wrong.' }, { status: 500 })
   }
+
+  })
 }
 
 // Package mutation deliberately lives only at /api/admin/packages/[id]. That

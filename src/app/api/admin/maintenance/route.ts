@@ -1,3 +1,4 @@
+import { withAdminActivity } from '@/app/lib/adminActivity'
 import { NextRequest, NextResponse } from 'next/server'
 import { getCurrentUser } from '@/app/lib/auth'
 import { createRequiredAuditLog, formatMemberId, getClientInfo } from '@/app/lib/auditLog'
@@ -40,6 +41,7 @@ export async function GET() {
 }
 
 export async function PATCH(req: NextRequest) {
+  return withAdminActivity(req, async () => {
   try {
     const user = await getOwnerAdmin()
     if (!user) return NextResponse.json({ error: 'Admin owner access is required.' }, { status: 403 })
@@ -133,5 +135,7 @@ export async function PATCH(req: NextRequest) {
     console.error('[ADMIN MAINTENANCE PATCH ERROR]', error)
     return NextResponse.json({ error: 'Maintenance mode was not changed.' }, { status: 500 })
   }
+
+  })
 }
 

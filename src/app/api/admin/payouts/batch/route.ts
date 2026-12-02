@@ -1,3 +1,4 @@
+import { withAdminActivity } from '@/app/lib/adminActivity'
 import { matchesReleasedPayout } from '@/app/lib/payoutEvidence'
 import { NextRequest, NextResponse } from 'next/server'
 import { createRequiredAuditLog, getClientInfo } from '@/app/lib/auditLog'
@@ -123,6 +124,7 @@ async function validateRows(batchId: string, inputRows: ImportedRow[]) {
 }
 
 export async function POST(req: NextRequest) {
+  return withAdminActivity(req, async () => {
   try {
     const user = await getCurrentUser()
     if (!user || user.role !== 'admin') return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
@@ -231,4 +233,6 @@ export async function POST(req: NextRequest) {
     const duplicate = error instanceof Error && /unique|duplicate/i.test(error.message)
     return NextResponse.json({ error: duplicate ? 'A bank/GCash reference has already been used.' : 'Unable to process the payout batch safely.' }, { status: duplicate ? 409 : 500 })
   }
+
+  })
 }

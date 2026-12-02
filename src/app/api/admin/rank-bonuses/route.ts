@@ -1,3 +1,4 @@
+import { withAdminActivity } from '@/app/lib/adminActivity'
 import { NextRequest, NextResponse } from 'next/server'
 import { getCurrentUser } from '@/app/lib/auth'
 import { createRequiredAuditLog, getClientInfo } from '@/app/lib/auditLog'
@@ -26,6 +27,7 @@ export async function GET(req: NextRequest) {
 }
 
 export async function PATCH(req: NextRequest) {
+  return withAdminActivity(req, async () => {
   const user = await getCurrentUser()
   if (user?.role !== 'admin' || user.is_staff || req.headers.get('origin') !== req.nextUrl.origin) {
     return NextResponse.json({ error: 'Admin owner access and a valid request origin are required.' }, { status: 403 })
@@ -105,4 +107,6 @@ export async function PATCH(req: NextRequest) {
   })
   if (conflict) return NextResponse.json({ error: conflict }, { status: 409 })
   return NextResponse.json({ quarter: quarter.label, ...await getRankBonuses(quarter) })
+
+  })
 }

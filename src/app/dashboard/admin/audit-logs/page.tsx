@@ -1,6 +1,7 @@
 'use client'
 
 import { useState, useEffect, useCallback } from 'react'
+import { auditCsvCell } from '@/app/lib/adminAuditPolicy'
 import Pagination, { PaginationMeta } from '@/app/components/ui/Pagination'
 
 interface AuditLog {
@@ -73,7 +74,21 @@ function timeAgo(date: string) {
   if (diff < 60)   return `${diff}s ago`
   if (diff < 3600) return `${Math.floor(diff / 60)}m ago`
   if (diff < 86400) return `${Math.floor(diff / 3600)}h ago`
-  return new Date(date).toLocaleDateString('en-PH', { month: 'short', day: 'numeric' })
+  return new Date(date).toLocaleDateString('en-PH', { timeZone: 'Asia/Manila', month: 'short', day: 'numeric' })
+}
+
+function ChangeDetails({ metadata }: { metadata: Record<string, any> }) {
+  const before = metadata.before, after = metadata.after
+  if (!before && !after) return null
+  const keys = [...new Set([...Object.keys(before || {}), ...Object.keys(after || {})])]
+    .filter(key => JSON.stringify(before?.[key]) !== JSON.stringify(after?.[key]))
+  const display = (value: unknown) => value === undefined || value === null ? '—' : typeof value === 'object' ? JSON.stringify(value) : String(value)
+  return <div className="col-span-3 overflow-x-auto">
+    <p className="mb-2 text-xs font-semibold">Changed values</p>
+    <table className="w-full text-left text-xs"><thead><tr><th className="p-2">Field</th><th className="p-2">Before</th><th className="p-2">After</th></tr></thead>
+      <tbody>{keys.map(key => <tr key={key} className="border-t"><td className="p-2 font-medium">{key.replace(/_/g, ' ')}</td><td className="max-w-64 break-words p-2">{display(before?.[key])}</td><td className="max-w-64 break-words p-2">{display(after?.[key])}</td></tr>)}</tbody>
+    </table>
+  </div>
 }
 
 const PAGE_SIZE = 15
@@ -89,27 +104,32 @@ export default function AuditLogPage() {
   const [searchInput, setSearchInput] = useState('')
   const [category, setCategory]       = useState('all')
   const [riskLevel, setRiskLevel]     = useState('all')
-  const [userType, setUserType]       = useState('all')
+  const [userType, setUserType]       = useState('admin')
+  const [actor, setActor] = useState('')
+  const [action, setAction] = useState('')
+  const [outcome, setOutcome] = useState('all')
+  const [error, setError] = useState('')
   const getLocalDate = () => {
-    const d = new Date()
-    return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`
+    return new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Manila' })
   }
   const [dateFrom, setDateFrom]       = useState(getLocalDate)
   const [dateTo, setDateTo]           = useState(getLocalDate)
   const [expandedId, setExpandedId]   = useState<string | null>(null)
 
   useEffect(() => { const t = setTimeout(() => setSearch(searchInput), 400); return () => clearTimeout(t) }, [searchInput])
-  useEffect(() => { setPage(1) }, [search, category, riskLevel, userType, dateFrom, dateTo])
+  useEffect(() => { setPage(1) }, [search, category, riskLevel, userType, dateFrom, dateTo, actor, action, outcome])
 
   const fetchLogs = useCallback(() => {
     setLoading(true)
+    setError('')
+    const controller = new AbortController()
     const params = new URLSearchParams({
       page: String(page), pageSize: String(PAGE_SIZE),
-      search, category, risk: riskLevel, userType,
+      search, category, risk: riskLevel, userType, actor, action, status: outcome,
       from: dateFrom, to: dateTo,
     })
-    fetch(`/api/admin/audit-logs?${params}`)
-      .then(r => r.json())
+    fetch(`/api/admin/audit-logs?${params}`, { signal: controller.signal })
+      .then(async r => { const data = await r.json(); if (!r.ok) throw new Error(data.error || 'Unable to load logs.'); return data })
       .then(d => {
         setLogs(d.logs || [])
         setSummary({
@@ -123,43 +143,54 @@ export default function AuditLogPage() {
         setSuspicious(d.suspicious_activities || [])
         setMeta(d.meta || { total: 0, page: 1, pageSize: PAGE_SIZE, totalPages: 1 })
       })
-      .finally(() => setLoading(false))
-  }, [page, search, category, riskLevel, userType, dateFrom, dateTo])
+      .catch(error => { if (error.name !== 'AbortError') { setError(error.message); setLogs([]) } })
+      .finally(() => { if (!controller.signal.aborted) setLoading(false) })
+    return () => controller.abort()
+  }, [page, search, category, riskLevel, userType, dateFrom, dateTo, actor, action, outcome])
 
-  useEffect(() => { fetchLogs() }, [fetchLogs])
+  useEffect(() => fetchLogs(), [fetchLogs])
 
   const exportCSV = () => {
     const headers = ['Time', 'User', 'Member ID', 'Role', 'Activity', 'Description', 'IP Address', 'Device', 'Risk Level', 'Status']
     const rows    = logs.map(l => [
-      new Date(l.created_at).toLocaleString('en-PH'),
-      l.user_name || '—', l.member_id || '—', l.user_role || '—',
+      new Date(l.created_at).toLocaleString('en-PH', { timeZone: 'Asia/Manila' }),
+      l.metadata?.actor_name || l.user_name || '—', l.member_id || '—', l.user_role || '—',
       l.activity_type, l.description,
       l.ip_address || '—', l.device || '—',
       l.risk_level, l.status,
     ])
-    const csv = [headers, ...rows].map(r => r.map(v => `"${v}"`).join(',')).join('\n')
+    const csv = [headers, ...rows].map(r => r.map(auditCsvCell).join(',')).join('\n')
     const a   = document.createElement('a')
     a.href    = URL.createObjectURL(new Blob([csv], { type: 'text/csv' }))
-    a.download = `audit-log-${dateFrom}.csv`
+    a.download = `audit-log-current-page-${dateFrom}.csv`
     a.click()
+    URL.revokeObjectURL(a.href)
   }
 
   return (
     <div className="w-full space-y-5">
       {/* Header */}
       <div>
-        <h1 className="text-xl font-bold text-[#0D1B3E]">Audit Log Center</h1>
-        <p className="text-xs text-gray-400 mt-0.5">Track all system activities of members, resellers, distributors and admins.</p>
+        <h1 className="text-xl font-bold text-[#0D1B3E]">Admin Activity & Audit Logs</h1>
+        <p className="text-xs text-gray-400 mt-0.5">Review who signed in and changed system data. Times are shown in Philippine time (Asia/Manila). Summary cards count all system events today.</p>
       </div>
 
+      <div className="flex gap-2" aria-label="Activity scope">
+        {[{ value: 'admin', label: 'Admin Activity' }, { value: 'all', label: 'All Activity' }].map(tab => (
+          <button key={tab.value} onClick={() => setUserType(tab.value)} aria-pressed={userType === tab.value}
+            className={`rounded-lg px-4 py-2 text-sm font-semibold ${userType === tab.value ? 'bg-[#0D1B3E] text-white' : 'bg-white text-[#0D1B3E]'}`}>{tab.label}</button>
+        ))}
+      </div>
+      {error && <p role="alert" className="rounded-lg bg-red-50 p-3 text-sm text-red-700">{error}</p>}
+      <p className="text-xs text-gray-500">Each admin request records its start and HTTP result. Expand detailed change events to compare values. A request-start event alone does not confirm a change; match its audit request ID to the result.</p>
       {/* Summary Cards */}
       <div className="grid grid-cols-2 md:grid-cols-6 gap-3">
         {[
-          { label: "Today's Activities", value: summary.total_today,        color: '#2563eb', icon: '📋' },
+          { label: "Today's Events", value: summary.total_today,        color: '#2563eb', icon: '📋' },
           { label: 'Failed Logins',      value: summary.failed_logins,      color: '#e05252', icon: '🔒' },
           { label: 'Suspicious',         value: summary.suspicious,         color: '#b86f00', icon: '⚠️' },
           { label: 'Duplicate Entries',  value: summary.duplicates,         color: '#7c3aed', icon: '📋' },
-          { label: 'Admin Actions',      value: summary.admin_actions,      color: '#0D1B3E', icon: '⚙️' },
+          { label: 'Admin Events',      value: summary.admin_actions,      color: '#0D1B3E', icon: '⚙️' },
           { label: 'Wallet Adjustments', value: summary.wallet_adjustments, color: '#1a7a4a', icon: '👛' },
         ].map(s => (
           <div key={s.label} className="rounded-xl border p-4 transition-all hover:-translate-y-0.5 hover:shadow-lg" style={{ background: `linear-gradient(145deg, rgba(255,255,255,.15), rgba(0,0,0,.14)), ${s.color}`, borderColor: 'rgba(255,255,255,.3)', boxShadow: `0 8px 20px ${s.color}38` }}>
@@ -239,19 +270,26 @@ export default function AuditLogPage() {
 
               {/* Actions */}
               <div className="flex gap-2">
-                <button onClick={() => { setSearch(''); setSearchInput(''); setCategory('all'); setRiskLevel('all'); setUserType('all'); setDateFrom(new Date().toISOString().slice(0,10)); setDateTo(new Date().toISOString().slice(0,10)) }}
+                <button onClick={() => { setSearch(''); setSearchInput(''); setCategory('all'); setRiskLevel('all'); setUserType('admin'); setActor(''); setAction(''); setOutcome('all'); setDateFrom(getLocalDate()); setDateTo(getLocalDate()) }}
                   className="flex-1 text-xs border border-[#0D1B3E]/15 text-gray-500 px-3 py-2 rounded-xl hover:bg-[#f8f9fc] transition-colors">
                   Reset
                 </button>
                 <button onClick={exportCSV}
                   className="flex-1 flex items-center justify-center gap-1 text-xs bg-[#010521] text-white px-3 py-2 rounded-xl hover:bg-[#1A2F5E] transition-colors">
                   <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
-                  Export CSV
+                  Export page CSV
                 </button>
               </div>
             </div>
           </div>
 
+          <div className="grid gap-3 rounded-xl bg-white p-4 md:grid-cols-3">
+            <input aria-label="Admin name or username" value={actor} onChange={e => setActor(e.target.value)} placeholder="Admin name or username" className="rounded-lg border p-2 text-xs" />
+            <input aria-label="Action" value={action} onChange={e => setAction(e.target.value)} placeholder="Action, e.g. password_changed" className="rounded-lg border p-2 text-xs" />
+            <select aria-label="Outcome" value={outcome} onChange={e => setOutcome(e.target.value)} className="rounded-lg border p-2 text-xs">
+              <option value="all">All outcomes</option><option value="completed">Completed</option><option value="normal">Normal / signed in</option><option value="failed">Failed</option><option value="under_review">Request started (intent)</option>
+            </select>
+          </div>
           {/* Log Table */}
           <div className="bg-white rounded-2xl border border-[#0D1B3E]/8 overflow-hidden">
             <div className="flex items-center justify-between px-5 py-3 border-b border-[#0D1B3E]/8 bg-[#f8f9fc]">
@@ -290,20 +328,20 @@ export default function AuditLogPage() {
                     {/* Time */}
                     <div>
                       <p className="text-[10px] font-semibold text-[#0D1B3E]">
-                        {new Date(log.created_at).toLocaleTimeString('en-PH', { hour: '2-digit', minute: '2-digit', second: '2-digit' })}
+                        {new Date(log.created_at).toLocaleTimeString('en-PH', { timeZone: 'Asia/Manila', hour: '2-digit', minute: '2-digit', second: '2-digit' })}
                       </p>
                       <p className="text-[9px] text-gray-400">
-                        {new Date(log.created_at).toLocaleDateString('en-PH', { month: 'short', day: 'numeric', year: 'numeric' })}
+                        {new Date(log.created_at).toLocaleDateString('en-PH', { timeZone: 'Asia/Manila', month: 'short', day: 'numeric', year: 'numeric' })}
                       </p>
                     </div>
 
                     {/* User */}
                     <div className="col-span-2 flex items-center gap-2">
                       <div className="w-7 h-7 rounded-full bg-[#010521] flex items-center justify-center text-white text-[10px] font-bold flex-shrink-0">
-                        {log.user_name?.charAt(0) || '?'}
+                        {(log.metadata?.actor_name || log.user_name)?.charAt(0) || '?'}
                       </div>
                       <div className="min-w-0">
-                        <p className="text-xs font-semibold text-[#0D1B3E] truncate">{log.user_name || 'Unknown'}</p>
+                        <p className="text-xs font-semibold text-[#0D1B3E] truncate">{log.metadata?.actor_name || log.user_name || 'Unknown'}</p>
                         <p className="text-[9px] text-gray-400 capitalize">{log.user_role || '—'}</p>
                       </div>
                     </div>
@@ -349,9 +387,10 @@ export default function AuditLogPage() {
                           <p className="text-[10px] text-gray-400 uppercase tracking-wide font-semibold mb-1">Category</p>
                           <p className="text-[#0D1B3E] capitalize">{CATEGORY_ICONS[log.category]} {log.category}</p>
                         </div>
+                        {log.metadata && <ChangeDetails metadata={log.metadata} />}
                         {log.metadata && Object.keys(log.metadata).length > 0 && (
                           <div className="col-span-3">
-                            <p className="text-[10px] text-gray-400 uppercase tracking-wide font-semibold mb-1">Metadata</p>
+                            <p className="text-[10px] text-gray-400 uppercase tracking-wide font-semibold mb-1">Actor, affected record & change details</p>
                             <pre className="text-[10px] bg-white border border-[#0D1B3E]/8 rounded-lg p-2 overflow-auto max-h-24 text-[#0D1B3E]">
                               {JSON.stringify(log.metadata, null, 2)}
                             </pre>

@@ -1,6 +1,7 @@
+import { withAdminActivity } from '@/app/lib/adminActivity'
 import { NextRequest, NextResponse } from 'next/server'
 import { Prisma } from '@prisma/client'
-import { createAuditLog, formatMemberId } from '@/app/lib/auditLog'
+import { createRequiredAuditLog, getClientInfo } from '@/app/lib/auditLog'
 import { getCurrentUser } from '@/app/lib/auth'
 import prisma from '@/app/lib/prisma'
 
@@ -81,6 +82,7 @@ export async function GET(req: NextRequest) {
 }
 
 export async function POST(req: NextRequest) {
+  return withAdminActivity(req, async () => {
   try {
     const user = await getCurrentUser()
     if (!user || user.role !== 'admin') {
@@ -100,7 +102,9 @@ export async function POST(req: NextRequest) {
     const officialBarcode = normalizedBarcode(barcode)
     if (officialBarcode === undefined) return NextResponse.json({ error: 'Barcode must be 4–64 letters, numbers, dots, dashes, or underscores.' }, { status: 400 })
 
-    const product = await prisma.product.create({
+    const product = await prisma.$transaction(async (tx) => {
+      const before = null;
+    const result = await tx.product.create({
       data: {
         name:             name.trim(),
         barcode:          officialBarcode,
@@ -121,20 +125,13 @@ export async function POST(req: NextRequest) {
     // Set pu_value and binary_eligible via raw SQL
     const puVal  = pu_value != null ? parseInt(pu_value) : 0
     const binVal = binary_eligible !== false
-    await prisma.$executeRaw`UPDATE products SET pu_value = ${puVal}::int, binary_eligible = ${binVal}::boolean WHERE id::text = ${product.id}`
+    await tx.$executeRaw`UPDATE products SET pu_value = ${puVal}::int, binary_eligible = ${binVal}::boolean WHERE id::text = ${result.id}`
 
-        createAuditLog({
-      user_id:       user.id,
-      user_name:     user.full_name || user.username,
-      user_role:     user.role,
-      member_id:     formatMemberId(user.id, user.role),
-      activity_type: 'product_updated',
-      category:      'product',
-      description:   `Product updated`,
-      risk_level:    'low',
-      status:        'completed',
+      const afterRows = await tx.$queryRaw<Record<string, unknown>[]>`SELECT * FROM products WHERE id::text = ${result.id}`;
+      await createRequiredAuditLog(tx, {user_id:user.id,user_name:user.full_name,user_role:'admin',activity_type:'product_created',category:'product',description:'Created product.',metadata:{target_id:result.id,before,after:afterRows[0]},status:'completed',...getClientInfo(req)});
+      return result
     })
-return NextResponse.json({ success: true, product })
+    return NextResponse.json({ success: true, product })
   } catch (error) {
     console.error('[CREATE PRODUCT ERROR]', error)
     if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2002') {
@@ -142,9 +139,12 @@ return NextResponse.json({ success: true, product })
     }
     return NextResponse.json({ error: 'Something went wrong.' }, { status: 500 })
   }
+
+  })
 }
 
 export async function PATCH(req: NextRequest) {
+  return withAdminActivity(req, async () => {
   try {
     const user = await getCurrentUser()
     if (!user || user.role !== 'admin') {
@@ -164,7 +164,11 @@ export async function PATCH(req: NextRequest) {
     const officialBarcode = barcode !== undefined ? normalizedBarcode(barcode) : undefined
     if (officialBarcode === undefined && barcode !== undefined) return NextResponse.json({ error: 'Barcode must be blank or contain 4–64 letters, numbers, dots, dashes, or underscores.' }, { status: 400 })
 
-    const product = await prisma.product.update({
+    const product = await prisma.$transaction(async (tx) => {
+      await tx.$queryRaw`SELECT id FROM products WHERE id::text = ${id} FOR UPDATE`;
+      const beforeRows = await tx.$queryRaw<Record<string, unknown>[]>`SELECT * FROM products WHERE id::text = ${id}`;
+      const before = beforeRows[0];
+    const result = await tx.product.update({
       where: { id },
       data: {
         ...(name             != null && { name:             name.trim() }),
@@ -187,22 +191,15 @@ export async function PATCH(req: NextRequest) {
     if (pu_value != null || binary_eligible != null) {
       const puVal  = pu_value        != null ? parseInt(pu_value)            : null
       const binVal = binary_eligible != null ? (binary_eligible !== false)   : null
-      if (puVal  != null) await prisma.$executeRaw`UPDATE products SET pu_value = ${puVal}::int WHERE id::text = ${id}`
-      if (binVal != null) await prisma.$executeRaw`UPDATE products SET binary_eligible = ${binVal}::boolean WHERE id::text = ${id}`
+      if (puVal  != null) await tx.$executeRaw`UPDATE products SET pu_value = ${puVal}::int WHERE id::text = ${id}`
+      if (binVal != null) await tx.$executeRaw`UPDATE products SET binary_eligible = ${binVal}::boolean WHERE id::text = ${id}`
     }
 
-        createAuditLog({
-      user_id:       user.id,
-      user_name:     user.full_name || user.username,
-      user_role:     user.role,
-      member_id:     formatMemberId(user.id, user.role),
-      activity_type: 'product_updated',
-      category:      'product',
-      description:   `Product updated`,
-      risk_level:    'low',
-      status:        'completed',
+      const afterRows = await tx.$queryRaw<Record<string, unknown>[]>`SELECT * FROM products WHERE id::text = ${result.id}`;
+      await createRequiredAuditLog(tx, {user_id:user.id,user_name:user.full_name,user_role:'admin',activity_type:'product_updated',category:'product',description:'Updated product.',metadata:{target_id:result.id,before,after:afterRows[0]},status:'completed',...getClientInfo(req)});
+      return result
     })
-return NextResponse.json({ success: true, product })
+    return NextResponse.json({ success: true, product })
   } catch (error) {
     console.error('[PATCH PRODUCT ERROR]', error)
     if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2002') {
@@ -210,9 +207,12 @@ return NextResponse.json({ success: true, product })
     }
     return NextResponse.json({ error: 'Something went wrong.' }, { status: 500 })
   }
+
+  })
 }
 
 export async function DELETE(req: NextRequest) {
+  return withAdminActivity(req, async () => {
   try {
     const user = await getCurrentUser()
     if (!user || user.role !== 'admin') {
@@ -224,9 +224,15 @@ export async function DELETE(req: NextRequest) {
       return NextResponse.json({ error: 'Product ID is required.' }, { status: 400 })
     }
 
-    await prisma.product.update({
-      where: { id },
-      data:  { is_active: false },
+    await prisma.$transaction(async (tx) => {
+      await tx.$queryRaw`SELECT id FROM products WHERE id::text = ${id} FOR UPDATE`
+      const before = await tx.product.findUniqueOrThrow({ where: { id } })
+      const after = await tx.product.update({ where: { id }, data: { is_active: false } })
+      await createRequiredAuditLog(tx, {
+        user_id: user.id, user_name: user.full_name, user_role: 'admin',
+        activity_type: 'product_archived', category: 'product', description: 'Archived product.',
+        metadata: { target_id: id, before, after }, status: 'completed', ...getClientInfo(req),
+      })
     })
 
     return NextResponse.json({ success: true })
@@ -234,4 +240,6 @@ export async function DELETE(req: NextRequest) {
     console.error('[DELETE PRODUCT ERROR]', error)
     return NextResponse.json({ error: 'Something went wrong.' }, { status: 500 })
   }
+
+  })
 }

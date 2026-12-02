@@ -1,3 +1,4 @@
+import { withAdminActivity } from '@/app/lib/adminActivity'
 import { NextRequest, NextResponse } from 'next/server'
 import { getCurrentUser } from '@/app/lib/auth'
 import prisma from '@/app/lib/prisma'
@@ -11,6 +12,7 @@ export async function GET() {
 }
 
 export async function PATCH(req: NextRequest) {
+  return withAdminActivity(req, async () => {
   const user = await getCurrentUser()
   if (!user || user.role !== 'admin' || user.is_staff === true) {
     return NextResponse.json({ error: 'Only the admin owner can change Product PU expiry.' }, { status: 403 })
@@ -41,4 +43,6 @@ export async function PATCH(req: NextRequest) {
     console.error('[PRODUCT PU EXPIRY POLICY]', error)
     return NextResponse.json({ error: 'Unable to save Product PU expiry.' }, { status: 500 })
   }
+
+  })
 }

@@ -1,11 +1,14 @@
+import { withAdminActivity } from '@/app/lib/adminActivity'
 import { NextRequest, NextResponse } from 'next/server'
 import { deleteAuthCookie, getCurrentUser, verifyPassword, hashPassword } from '@/app/lib/auth'
 import prisma from '@/app/lib/prisma'
+import { createRequiredAuditLog, getClientInfo } from '@/app/lib/auditLog'
 
 export async function PATCH(req: NextRequest) {
+  return withAdminActivity(req, async () => {
   try {
     const user = await getCurrentUser()
-    if (!user || user.role !== 'admin') {
+    if (!user || user.role !== 'admin' || user.is_staff) {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
     }
 
@@ -46,9 +49,17 @@ export async function PATCH(req: NextRequest) {
 
     // ── Hash and update new password ──
     const newHash = await hashPassword(new_password)
-    await prisma.user.update({
-      where: { id: user.id },
-      data: { password_hash: newHash, password_changed_at: new Date() },
+    await prisma.$transaction(async (tx) => {
+      await tx.user.update({
+        where: { id: user.id },
+        data: { password_hash: newHash, password_changed_at: new Date() },
+      })
+      await createRequiredAuditLog(tx, {
+        user_id: user.id, user_name: user.full_name, user_role: 'admin',
+        activity_type: 'password_changed', category: 'auth',
+        description: 'Admin changed their password; existing sessions were invalidated.',
+        metadata: { target_id: user.id }, risk_level: 'high', status: 'completed', ...getClientInfo(req),
+      })
     })
     await deleteAuthCookie()
 
@@ -60,4 +71,6 @@ export async function PATCH(req: NextRequest) {
     console.error('[SETTINGS PASSWORD ERROR]', error)
     return NextResponse.json({ error: 'Something went wrong.' }, { status: 500 })
   }
+
+  })
 }

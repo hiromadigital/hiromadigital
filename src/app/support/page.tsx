@@ -20,7 +20,7 @@ export default function PublicSupportPage() {
       <div className="absolute inset-0 shadow-[inset_0_0_180px_rgba(0,0,0,0.58)]" />
     </div>
     <div className="relative z-10 mx-auto max-w-4xl">
-      <Link href="/" className="text-sm font-semibold text-[#E8C96A] transition-colors hover:text-[#fff1b3]">← Back to Hiroma</Link>
+      <Link href="/login/member" className="text-sm font-semibold text-[#E8C96A] transition-colors hover:text-[#fff1b3]">← Back to login</Link>
       <div className="mt-6 grid overflow-hidden rounded-3xl border border-[#E8C96A]/25 bg-white/95 shadow-[0_35px_100px_-30px_rgba(0,0,0,0.9),0_0_70px_-28px_rgba(201,168,76,0.38)] ring-1 ring-white/15 backdrop-blur-2xl lg:grid-cols-[0.7fr_1.3fr]">
         <aside className="bg-[radial-gradient(circle_at_20%_0%,rgba(40,83,170,0.28),transparent_38%),linear-gradient(155deg,#071331_0%,#010521_72%)] p-8 text-white lg:p-10">
           <p className="text-xs font-semibold uppercase tracking-[0.2em] text-[#C9A84C]">Help us improve</p>

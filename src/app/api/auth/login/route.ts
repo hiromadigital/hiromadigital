@@ -4,7 +4,7 @@ import {
   verifyPassword, signToken, setAuthCookie,
   getDashboardRoute, JWTPayload, UserRole, setTwoFactorChallengeCookie,
 } from '@/app/lib/auth'
-import { createAuditLog, getClientInfo, formatMemberId } from '@/app/lib/auditLog'
+import { createRequiredAuditLog, createAuditLog, getClientInfo, formatMemberId } from '@/app/lib/auditLog'
 import { isLoginPortal, isRoleAllowedInPortal, portalAccessError } from '@/app/lib/loginPortal'
 import { isSecurityPinEligibleRole } from '@/app/lib/securityPinPolicy'
 import { firstAdminStaffRoute, firstCityStaffRoute } from '@/app/lib/staffPermissions'
@@ -112,7 +112,7 @@ export async function POST(req: NextRequest) {
 
     // During a protected deployment only the actual Admin owner may sign in.
     // Staff accounts whose owner is Admin are intentionally not a recovery path.
-    if (user.role !== 'admin') {
+    if (user.role !== 'admin' || user.admin_access_managed) {
       try {
         const maintenance = await getMaintenanceState()
         if (maintenance.enabled) {
@@ -199,21 +199,23 @@ export async function POST(req: NextRequest) {
       : { id: user.id, username: user.username, role: user.role as UserRole, full_name: user.full_name }
     const token = await signToken(payload)
     await resetLoginAccountFailures(normalizedUsername)
-    await setAuthCookie(token)
 
-    // Log successful login
-    createAuditLog({
+    // Persist sign-in evidence before issuing the session cookie.
+    await createRequiredAuditLog(prisma, {
       user_id:       user.id,
       user_name:     user.full_name,
       user_role:     user.role,
       member_id:     formatMemberId(user.id, user.role),
       activity_type: 'login',
+      metadata: { actor_id: user.id, actor_name: user.full_name, actor_username: user.username, actor_role: user.role, owner_id: owner.id, effective_role: owner.role, admin_access_managed: user.admin_access_managed },
       category:      'auth',
       description:   `${user.full_name} logged in successfully`,
       ip_address, device,
       risk_level:    'low',
       status:        'normal',
     })
+
+    await setAuthCookie(token)
 
     const staffRedirect = user.role === 'staff' && staffProfile?.staff_type === 'area_manager'
       ? '/dashboard/area-manager'

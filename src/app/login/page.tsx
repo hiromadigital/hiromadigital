@@ -251,22 +251,22 @@ export function LoginPortal({ portal = 'legacy' }: LoginPageProps) {
         {/* Left panel */}
         <div className={`${styles.heroPanel} bg-[#010521] md:w-1/2 p-8 flex flex-col justify-between border-r border-white/5`}>
           <div>
-            <Link href="/" className="flex items-center gap-3 mb-8">
+            <div className="flex items-center gap-3 mb-8">
               <div className="w-10 h-10 relative flex-shrink-0">
                 <Image src="/hiroma-logo.jpg" alt="Hiroma logo" fill className="object-contain rounded-lg" priority />
               </div>
               <span className="text-white font-medium text-base tracking-[0.25em]">HIROMA</span>
-            </Link>
+            </div>
 
             <p className="text-[#C9A84C] text-xs italic mb-6">Long lasting oil rich fragrance</p>
 
             <div className="flex flex-col gap-5">
               {[
-                { icon: '\u{1F333}', text: 'Manage your downline & binary tree' },
-                { icon: '\u{1F4B0}', text: 'Track commissions, points & earnings' },
-                { icon: '\u{1F4E6}', text: 'Order products online & offline' },
-                { icon: '\u{1F69A}', text: 'Monitor your distribution network' },
-                { icon: '\u{1F4B3}', text: 'Real-time wallet & payout requests' },
+                { icon: '\u{1F464}', text: 'Manage your Hiroma account' },
+                { icon: '\u{1F4CA}', text: 'View your activity and rewards' },
+                { icon: '\u{1F4E6}', text: 'Browse products and place orders' },
+                { icon: '\u{1F69A}', text: 'Track your orders and deliveries' },
+                { icon: '\u{1F4B3}', text: 'Manage your wallet and transactions' },
               ].map((item) => (
                 <div key={item.text} className="flex items-center gap-3">
                   <span className="text-lg">{item.icon}</span>

@@ -2,6 +2,7 @@ import bcrypt from 'bcryptjs'
 import { SignJWT, jwtVerify } from 'jose'
 import { cookies, headers } from 'next/headers'
 import prisma from '@/app/lib/prisma'
+import { ADMIN_VIEW_PERMISSIONS, canDelegateAccess, isAdminAccessRole } from '@/app/lib/adminAccessPolicy'
 import { isAccountSessionCurrent } from '@/app/lib/accountSession'
 import { isFreshStaffSessionAuthorized } from '@/app/lib/staffSession'
 
@@ -22,6 +23,8 @@ export interface JWTPayload {
   username: string
   role: UserRole
   full_name: string
+  is_admin_delegate?: boolean
+  admin_access_role?: 'maker' | 'approver' | 'viewer'
   is_staff?: boolean
   actor_id?: string
   actor_username?: string
@@ -79,9 +82,16 @@ export async function signToken(payload: JWTPayload): Promise<string> {
   if (!payload.is_staff) {
     const account = await prisma.user.findUnique({
       where: { id: payload.id },
-      select: { password_changed_at: true },
+      select: { password_changed_at: true, admin_access_managed: true },
     })
     sessionPayload.session_epoch = account?.password_changed_at?.getTime()
+    if (payload.role === 'admin' && account?.admin_access_managed) {
+      const access = await prisma.adminAccessAccount.findUnique({ where: { user_id: payload.id } })
+      if (!access?.is_active || !isAdminAccessRole(access.access_role)) throw new Error('Admin access is inactive.')
+      sessionPayload.is_admin_delegate = true
+      sessionPayload.admin_access_role = access.access_role
+      sessionPayload.owner_id = access.owner_id
+    }
   }
 
   return new SignJWT(sessionPayload)
@@ -209,10 +219,25 @@ export async function getCurrentUser(): Promise<JWTPayload | null> {
   }
   const account = await prisma.user.findUnique({
     where: { id: payload.id },
-    select: { role: true, status: true, login_disabled: true, password_changed_at: true },
+    select: { role: true, status: true, login_disabled: true, password_changed_at: true, admin_access_managed: true },
   })
   if (!account || account.status !== 'active' || account.login_disabled || account.role !== payload.role) return null
   if (!isAccountSessionCurrent(payload, account.password_changed_at)) return null
+  if (account.role === 'admin' && account.admin_access_managed) {
+    const access = await prisma.adminAccessAccount.findUnique({ where: { user_id: payload.id } })
+    if (!access?.is_active || !isAdminAccessRole(access.access_role)) return null
+    const owner = await prisma.user.findUnique({ where: { id: access.owner_id }, select: { role: true, status: true, login_disabled: true, admin_access_managed: true } })
+    if (!owner || owner.role !== 'admin' || owner.status !== 'active' || owner.login_disabled || owner.admin_access_managed) return null
+    const requestHeaders = await headers()
+    const path = requestHeaders.get('x-hiroma-request-path')
+    const method = requestHeaders.get('x-hiroma-request-method')
+    if (!path || !method || !canDelegateAccess(path, method)) return null
+    return { ...payload, id: access.owner_id, actor_id: payload.id, actor_name: payload.full_name,
+      actor_username: payload.username, owner_id: access.owner_id, is_admin_delegate: true,
+      admin_access_role: access.access_role, permissions: [...ADMIN_VIEW_PERMISSIONS] }
+  }
+  // A token can never retain delegated privileges after its account classification changes.
+  if (payload.is_admin_delegate) return null
   return payload
 }
 

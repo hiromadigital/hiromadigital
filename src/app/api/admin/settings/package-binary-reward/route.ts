@@ -1,3 +1,4 @@
+import { withAdminActivity } from '@/app/lib/adminActivity'
 import { NextRequest, NextResponse } from 'next/server'
 import { getCurrentUser } from '@/app/lib/auth'
 import prisma from '@/app/lib/prisma'
@@ -43,6 +44,7 @@ export async function GET() {
 }
 
 export async function PATCH(req: NextRequest) {
+  return withAdminActivity(req, async () => {
   const user = await owner()
   if (!user) return NextResponse.json({ error: 'Admin owner access is required.' }, { status: 403 })
   let body
@@ -88,4 +90,6 @@ export async function PATCH(req: NextRequest) {
     console.error('[PACKAGE REWARD POLICY]', error)
     return NextResponse.json({ error: 'Unable to save product reward policy.' }, { status: 500 })
   }
+
+  })
 }

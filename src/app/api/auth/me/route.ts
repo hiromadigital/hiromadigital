@@ -139,11 +139,13 @@ export async function GET() {
         password_change_required: passwordReviewDue,
         password_review_reason: getPasswordReviewReason(user.password_is_temporary, user.password_retention_stage),
         profile_photo: await getProfilePhotoDisplayUrl(user.profile_photo),
-        ...(currentUser.is_staff && {
+        ...((currentUser.is_staff || currentUser.is_admin_delegate) && {
           full_name: currentUser.actor_name || currentUser.full_name,
           username: currentUser.actor_username || currentUser.username,
         }),
         is_staff: Boolean(currentUser.is_staff),
+        is_admin_delegate: Boolean(currentUser.is_admin_delegate),
+        admin_access_role: currentUser.admin_access_role || (currentUser.role === 'admin' && !currentUser.is_staff ? 'owner' : null),
         permissions: currentUser.permissions || [],
         staff_type: currentUser.staff_type || null,
         owner_id: currentUser.owner_id || user.id,

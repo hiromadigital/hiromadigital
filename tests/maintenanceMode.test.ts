@@ -78,7 +78,7 @@ describe('maintenance implementation boundaries', () => {
 
   it('blocks non-owner password logins before a session is issued', () => {
     const login = source('src/app/api/auth/login/route.ts')
-    const maintenanceCheck = login.indexOf("if (user.role !== 'admin')")
+    const maintenanceCheck = login.indexOf("if (user.role !== 'admin' || user.admin_access_managed)")
     const tokenIssue = login.indexOf('const token = await signToken(payload)')
     assert.ok(maintenanceCheck > -1)
     assert.ok(tokenIssue > maintenanceCheck)

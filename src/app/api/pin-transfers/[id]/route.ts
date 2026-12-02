@@ -1,3 +1,4 @@
+import { withAdminActivity } from '@/app/lib/adminActivity'
 import { NextRequest, NextResponse } from 'next/server'
 import { createRequiredAuditLog, getClientInfo } from '@/app/lib/auditLog'
 import { getCurrentUser } from '@/app/lib/auth'
@@ -7,6 +8,7 @@ export async function PATCH(
   req: NextRequest,
   { params }: { params: Promise<{ id: string }> },
 ) {
+  return withAdminActivity(req, async () => {
   try {
     const user = await getCurrentUser()
     if (!user || user.role !== 'city') {
@@ -121,4 +123,6 @@ export async function PATCH(
     console.error('[PIN TRANSFER PATCH ERROR]', error)
     return NextResponse.json({ error: 'Unable to resolve PIN transfer.' }, { status: 500 })
   }
+
+  })
 }

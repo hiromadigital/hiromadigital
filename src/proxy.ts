@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import { jwtVerify, type JWTPayload as JoseJWTPayload } from 'jose'
 import { adminStaffPermissionForPath, firstAdminStaffRoute, firstCityStaffRoute } from '@/app/lib/staffPermissions'
 import { decideMaintenanceAccess } from '@/app/lib/maintenancePolicy'
+import { canDelegateAccess } from '@/app/lib/adminAccessPolicy'
 import { getMaintenanceState } from '@/app/lib/maintenanceMode'
 
 // ============================================================
@@ -142,7 +143,7 @@ export async function proxy(req: NextRequest) {
   }
 
   const payload = await readVerifiedPayload(req)
-  const isOwnerAdmin = payload?.role === 'admin' && payload.is_staff !== true
+  const isOwnerAdmin = payload?.role === 'admin' && payload.is_staff !== true && payload.is_admin_delegate !== true
   const maintenance = await readMaintenanceState()
 
   const maintenanceDecision = decideMaintenanceAccess({
@@ -170,6 +171,8 @@ export async function proxy(req: NextRequest) {
   // ── Allow API routes to handle their own auth ──
   if (pathname.startsWith('/api/') && requiredStaffPermission(pathname, req.method) === null) {
     const requestHeaders = new Headers(req.headers)
+    requestHeaders.set('x-hiroma-request-path', pathname)
+    requestHeaders.set('x-hiroma-request-method', req.method)
     requestHeaders.delete('x-hiroma-staff-permission')
     return NextResponse.next({ request: { headers: requestHeaders } })
   }
@@ -210,6 +213,11 @@ export async function proxy(req: NextRequest) {
       return NextResponse.redirect(new URL('/dashboard/admin/resellers', req.url))
     }
 
+    if (payload.is_admin_delegate === true && !canDelegateAccess(pathname, req.method)) {
+      if (pathname.startsWith('/api/')) return NextResponse.json({ error: 'This admin role cannot make direct changes or manage accounts.' }, { status: 403 })
+      return NextResponse.redirect(new URL('/dashboard/admin', req.url))
+    }
+
     if (payload.is_staff === true) {
       if (payload.staff_type === 'area_manager' && pathname.startsWith('/dashboard/') && !pathname.startsWith('/dashboard/area-manager')) {
         return NextResponse.redirect(new URL('/dashboard/area-manager', req.url))
@@ -235,6 +243,8 @@ export async function proxy(req: NextRequest) {
 
     if (pathname.startsWith('/api/')) {
       const requestHeaders = new Headers(req.headers)
+    requestHeaders.set('x-hiroma-request-path', pathname)
+    requestHeaders.set('x-hiroma-request-method', req.method)
       const requiredPermission = requiredStaffPermission(pathname, req.method)
       requestHeaders.delete('x-hiroma-staff-permission')
       if (payload.is_staff === true && requiredPermission) {

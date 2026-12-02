@@ -1,3 +1,4 @@
+import { withAdminActivity } from '@/app/lib/adminActivity'
 import { NextRequest, NextResponse } from 'next/server'
 import { getCurrentUser } from '@/app/lib/auth'
 import prisma from '@/app/lib/prisma'
@@ -100,6 +101,7 @@ export async function GET(req: NextRequest) {
 
 // ── POST create/update rank or period ──
 export async function POST(req: NextRequest) {
+  return withAdminActivity(req, async () => {
   try {
     const user = await getCurrentUser()
     if (!user || user.role !== 'admin') {
@@ -160,10 +162,13 @@ export async function POST(req: NextRequest) {
     console.error('[ADMIN RANKS POST ERROR]', error)
     return NextResponse.json({ error: 'Something went wrong.' }, { status: 500 })
   }
+
+  })
 }
 
 // ── DELETE rank or period ──
 export async function DELETE(req: NextRequest) {
+  return withAdminActivity(req, async () => {
   try {
     const user = await getCurrentUser()
     if (!user || user.role !== 'admin') {
@@ -181,4 +186,6 @@ export async function DELETE(req: NextRequest) {
     console.error('[ADMIN RANKS DELETE ERROR]', error)
     return NextResponse.json({ error: 'Something went wrong.' }, { status: 500 })
   }
+
+  })
 }
