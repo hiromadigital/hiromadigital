@@ -1,6 +1,6 @@
 'use client'
 
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useRef } from 'react'
 import Link from 'next/link'
 import Image from 'next/image'
 import { usePathname, useRouter } from 'next/navigation'
@@ -96,6 +96,7 @@ function Sidebar({
           <Image src="/hiroma-logo.jpg" alt="Hiroma" fill className="object-contain rounded-md" />
         </div>
         <span className="text-white font-medium text-sm tracking-[0.2em]">HIROMA</span>
+        <button type="button" onClick={onClose} aria-label="Close navigation" className="ml-auto grid h-11 w-11 place-items-center rounded-xl text-xl text-white/70 hover:bg-white/10 md:hidden">×</button>
       </div>
 
       {/* Nav */}
@@ -246,6 +247,26 @@ export default function ResellerLayout({ children }: { children: React.ReactNode
     onLogout:  ()     => { setShowWarning(false) },
   })
   const [sidebarOpen, setSidebarOpen]     = useState(false)
+  const drawerRef = useRef<HTMLDivElement>(null)
+  const menuButtonRef = useRef<HTMLButtonElement>(null)
+  useEffect(() => {
+    if (!sidebarOpen) return
+    const drawer = drawerRef.current
+    const focusable = () => Array.from(drawer?.querySelectorAll<HTMLElement>('a[href], button:not([disabled]), select, input, [tabindex="0"]') || []).filter(el => el.getClientRects().length > 0)
+    focusable()[0]?.focus()
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') { setSidebarOpen(false); return }
+      if (event.key !== 'Tab') return
+      const items = focusable(), first = items[0], last = items[items.length - 1]
+      if (event.shiftKey && document.activeElement === first) { event.preventDefault(); last?.focus() }
+      else if (!event.shiftKey && document.activeElement === last) { event.preventDefault(); first?.focus() }
+    }
+    const desktop = window.matchMedia('(min-width: 768px)')
+    const closeOnDesktop = () => { if (desktop.matches) setSidebarOpen(false) }
+    document.addEventListener('keydown', onKey)
+    desktop.addEventListener('change', closeOnDesktop)
+    return () => { document.removeEventListener('keydown', onKey); desktop.removeEventListener('change', closeOnDesktop); menuButtonRef.current?.focus() }
+  }, [sidebarOpen])
   const [profileMenuOpen, setProfileMenuOpen] = useState(false)
   const [user, setUser] = useState<{
     id: string
@@ -325,7 +346,7 @@ export default function ResellerLayout({ children }: { children: React.ReactNode
       data-reseller-theme={theme}
       style={{
         display: 'flex',
-        height: '100vh',
+        height: '100dvh',
         overflow: 'hidden',
         background: themedDashboard ? '#050D20' : '#F0F2F8',
       }}
@@ -337,11 +358,11 @@ export default function ResellerLayout({ children }: { children: React.ReactNode
           ? { ...current, password_change_required: false }
           : current)}
       />
-      <HiroFloatingChat />
+      {!sidebarOpen && <HiroFloatingChat />}
 
       {/* Inactivity warning */}
       {showWarning && (
-        <div className="fixed top-4 left-1/2 -translate-x-1/2 z-[100] bg-[#9a6f1e] text-white text-sm px-6 py-3 rounded-xl shadow-xl flex items-center gap-3 whitespace-nowrap">
+        <div className="fixed top-4 left-1/2 z-[100] flex w-[calc(100%-2rem)] max-w-lg -translate-x-1/2 flex-wrap items-center gap-3 rounded-xl bg-[#9a6f1e] px-4 py-3 text-sm text-white shadow-xl">
           <span>⚠️ You will be logged out in <strong>{countdown}s</strong> due to inactivity. Move your mouse or press any key to stay logged in.</span>
           <button
             onClick={() => setShowWarning(false)}
@@ -373,7 +394,7 @@ export default function ResellerLayout({ children }: { children: React.ReactNode
             className="fixed inset-0 bg-black/50 z-20 md:hidden"
             onClick={() => setSidebarOpen(false)}
           />
-          <div className="fixed inset-y-0 left-0 z-30 max-h-[100dvh] overflow-hidden md:hidden">
+          <div ref={drawerRef} id="reseller-navigation" role="dialog" aria-modal="true" aria-label="Account navigation" className="fixed inset-y-0 left-0 z-30 max-h-[100dvh] overflow-hidden md:hidden">
             <Sidebar
               user={user}
               pathname={pathname}
@@ -389,17 +410,20 @@ export default function ResellerLayout({ children }: { children: React.ReactNode
       )}
 
       {/* Main */}
-      <div style={{ flex: 1, display: 'flex', flexDirection: 'column', minWidth: 0, overflow: 'hidden' }}>
+      <div inert={sidebarOpen || undefined} style={{ flex: 1, display: 'flex', flexDirection: 'column', minWidth: 0, overflow: 'hidden' }}>
 
         {/* Topbar */}
         <header
           className={`${styles.topbar} bg-[#010521] flex items-center justify-between px-4 border-b border-white/5 flex-shrink-0`}
           style={{ height: '56px' }}
         >
-          <div className="flex items-center gap-3">
+          <div className="flex min-w-0 items-center gap-2 sm:gap-3">
             <button
+              ref={menuButtonRef}
+              aria-expanded={sidebarOpen}
+              aria-controls="reseller-navigation"
               aria-label="Open navigation"
-              className="text-white/60 hover:text-white"
+              className="grid h-11 w-11 shrink-0 place-items-center rounded-xl text-white/70 hover:bg-white/10 hover:text-white md:hidden"
               onClick={() => {
                 if (window.innerWidth < 768) setSidebarOpen(!sidebarOpen)
               }}
@@ -408,18 +432,20 @@ export default function ResellerLayout({ children }: { children: React.ReactNode
                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 6h16M4 12h16M4 18h16" />
               </svg>
             </button>
-            <span className="text-white/60 text-sm">{currentLabel}</span>
+            <span className="truncate text-sm font-medium text-white/80">{currentLabel}</span>
           </div>
 
-          <div className="flex items-center gap-3">
+          <div className="flex shrink-0 items-center gap-1 sm:gap-3">
             <NotificationBell userId={user?.id} role="reseller" />
-            <span className="bg-[#C9A84C]/20 text-[#C9A84C] text-xs font-semibold px-3 py-1 rounded-full border border-[#C9A84C]/30 tracking-wide">
+            <span className="hidden sm:inline-flex bg-[#C9A84C]/20 text-[#C9A84C] text-xs font-semibold px-3 py-1 rounded-full border border-[#C9A84C]/30 tracking-wide">
               RESELLER
             </span>
             <div className="relative">
               <button
+                aria-label="Open profile menu"
+                aria-expanded={profileMenuOpen}
                 onClick={() => setProfileMenuOpen(!profileMenuOpen)}
-                className="w-8 h-8 overflow-hidden rounded-full bg-[#1A2F5E] border-2 border-[#C9A84C]/50 flex items-center justify-center hover:border-[#C9A84C] transition-colors">
+                className="w-11 h-11 overflow-hidden rounded-full bg-[#1A2F5E] border-2 border-[#C9A84C]/50 flex items-center justify-center hover:border-[#C9A84C] transition-colors">
                 {user?.profile_photo ? <img src={user.profile_photo} alt="Profile" className="h-full w-full object-cover" /> : <span className="text-[#C9A84C] text-xs font-bold">{user?.full_name?.charAt(0) || 'R'}</span>}
               </button>
               {profileMenuOpen && (
@@ -465,7 +491,7 @@ export default function ResellerLayout({ children }: { children: React.ReactNode
         </header>
 
         {/* Page Content */}
-        <main className={styles.pageContent} style={{ flex: 1, overflowY: 'auto', padding: '24px 32px' }}>
+        <main className={styles.pageContent}>
           {children}
         </main>
       </div>
