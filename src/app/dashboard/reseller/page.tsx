@@ -543,9 +543,9 @@ export default function ResellerDashboardPage() {
             </span>
           )}
         </div>
-        <div className="relative z-10 flex flex-1 flex-col gap-3 lg:flex-row lg:items-center lg:justify-end">
+        <div className={`${styles.welcomeSummary} relative z-10 flex flex-1 flex-col gap-3 lg:flex-row lg:items-center lg:justify-end`}>
           {stats.daily_inspiration?.enabled && !stats.daily_inspiration.hidden_today && (
-            <Link href="/dashboard/reseller/daily-inspiration" className="group relative mx-auto flex max-w-lg flex-1 flex-col items-center px-4 py-2 text-center lg:px-6">
+            <Link href="/dashboard/reseller/daily-inspiration" className={`${styles.desktopInspiration} group relative mx-auto hidden md:flex max-w-lg flex-1 flex-col items-center px-4 py-2 text-center lg:px-6`}>
               <span aria-hidden="true" className="absolute -top-3 text-6xl font-serif leading-none text-[#C9A84C]/30">“</span>
               <p className="relative text-[10px] font-semibold uppercase tracking-[0.18em] text-[#e7cb7a]">✨ Daily Inspiration</p>
               <blockquote className="relative mt-2 text-sm font-semibold leading-5 text-white/90 transition-colors group-hover:text-white sm:text-base sm:leading-6 lg:text-[17px]">{stats.daily_inspiration.quote.text}</blockquote>
@@ -556,7 +556,7 @@ export default function ResellerDashboardPage() {
             </Link>
           )}
           {/* Potential Earnings */}
-          <div className="bg-white/8 backdrop-blur rounded-2xl px-5 py-4 border border-white/10">
+          <div className={`${styles.potentialMetric} bg-white/8 backdrop-blur rounded-2xl px-5 py-4 border border-white/10`}>
             <div className="flex items-center gap-2 mb-1">
               <span className="text-xl">🎁</span>
               <p className="text-white/50 text-xs">Today&apos;s Potential Earnings</p>
@@ -572,7 +572,7 @@ export default function ResellerDashboardPage() {
           </div>
 
           {/* Wallet */}
-          <div className="bg-white/8 backdrop-blur rounded-2xl px-5 py-4 border border-white/10 text-right">
+          <div className={`${styles.walletMetric} bg-white/8 backdrop-blur rounded-2xl px-5 py-4 border border-white/10 text-right`}>
             <p className="text-white/50 text-xs mb-1">Available Wallet Balance</p>
             <p className="text-2xl font-bold text-white">{fmt(walletBal)}</p>
             <Link href="/dashboard/reseller/wallet"
@@ -583,8 +583,19 @@ export default function ResellerDashboardPage() {
         </div>
       </div>
 
+      {stats.daily_inspiration?.enabled && !stats.daily_inspiration.hidden_today && (
+        <details className={styles.mobileInspiration}>
+          <summary><span><span aria-hidden="true">✦</span> Daily Inspiration</span><span className={styles.inspirationHint}>Read today’s note <span aria-hidden="true">⌄</span></span></summary>
+          <div className={styles.inspirationBody}>
+            <blockquote>{stats.daily_inspiration.quote.text}</blockquote>
+            <p>— {stats.daily_inspiration.quote.author}</p>
+            <Link href="/dashboard/reseller/daily-inspiration">Read & reflect →</Link>
+          </div>
+        </details>
+      )}
+
       {/* Clear first-time order entry point */}
-      <div className="rounded-2xl border border-[#C9A84C]/40 bg-gradient-to-r from-[#fffaf0] to-white p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4 shadow-sm">
+      <div className={`${styles.orderPrompt} rounded-2xl border border-[#C9A84C]/40 bg-gradient-to-r from-[#fffaf0] to-white p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4 shadow-sm`}>
         <div className="flex items-start gap-3">
           <div className="w-11 h-11 rounded-xl bg-[#C9A84C]/15 flex items-center justify-center text-2xl flex-shrink-0">🛒</div>
           <div>

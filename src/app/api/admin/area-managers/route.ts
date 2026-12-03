@@ -1,3 +1,4 @@
+import { withAdminActivity } from '@/app/lib/adminActivity'
 import { NextRequest, NextResponse } from 'next/server'
 import prisma from '@/app/lib/prisma'
 import { getCurrentUser, hashPassword } from '@/app/lib/auth'
@@ -65,6 +66,7 @@ export async function GET() {
 }
 
 export async function POST(req: NextRequest) {
+  return withAdminActivity(req, async () => {
   try {
     const admin = await requireAdminOwner()
     if (!admin) return NextResponse.json({ error: 'Unauthorized.' }, { status: 401 })
@@ -103,9 +105,12 @@ export async function POST(req: NextRequest) {
     console.error('[AREA MANAGER CREATE]', error)
     return NextResponse.json({ error: 'Unable to create the Area Manager account.' }, { status: 500 })
   }
+
+  })
 }
 
 export async function PATCH(req: NextRequest) {
+  return withAdminActivity(req, async () => {
   try {
     const admin = await requireAdminOwner()
     if (!admin) return NextResponse.json({ error: 'Unauthorized.' }, { status: 401 })
@@ -130,4 +135,6 @@ export async function PATCH(req: NextRequest) {
     console.error('[AREA MANAGER UPDATE]', error)
     return NextResponse.json({ error: 'Unable to update the Area Manager account.' }, { status: 500 })
   }
+
+  })
 }

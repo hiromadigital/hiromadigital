@@ -1,3 +1,4 @@
+import { withAdminActivity } from '@/app/lib/adminActivity'
 import { NextRequest, NextResponse } from 'next/server'
 import { Prisma } from '@prisma/client'
 import { getCurrentUser } from '@/app/lib/auth'
@@ -350,6 +351,7 @@ export async function GET(req: NextRequest) {
 
 // ── POST — assign stock (creates order + credits inventory) ──
 export async function POST(req: NextRequest) {
+  return withAdminActivity(req, async () => {
   try {
     const user = await getCurrentUser()
     if (!user || user.role !== 'admin') {
@@ -637,10 +639,13 @@ export async function POST(req: NextRequest) {
     }
     return NextResponse.json({ error: 'Something went wrong.' }, { status: 500 })
   }
+
+  })
 }
 
 // ── PATCH — update low stock threshold ──
 export async function PATCH(req: NextRequest) {
+  return withAdminActivity(req, async () => {
   try {
     const user = await getCurrentUser()
     if (!user || user.role !== 'admin') {
@@ -664,10 +669,13 @@ export async function PATCH(req: NextRequest) {
     console.error('[ADMIN INVENTORY PATCH ERROR]', error)
     return NextResponse.json({ error: 'Something went wrong.' }, { status: 500 })
   }
+
+  })
 }
 
 // ── PUT — admin adds new production/received stock ──
 export async function PUT(req: NextRequest) {
+  return withAdminActivity(req, async () => {
   try {
     const user = await getCurrentUser()
     if (!user || user.role !== 'admin') {
@@ -795,4 +803,6 @@ export async function PUT(req: NextRequest) {
     console.error('[ADMIN INVENTORY PUT ERROR]', error)
     return NextResponse.json({ error: 'Something went wrong.' }, { status: 500 })
   }
+
+  })
 }

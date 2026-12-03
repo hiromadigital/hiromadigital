@@ -1,3 +1,4 @@
+import { withAdminActivity } from '@/app/lib/adminActivity'
 import { NextRequest, NextResponse } from 'next/server'
 import { getCurrentUser } from '@/app/lib/auth'
 import prisma from '@/app/lib/prisma'
@@ -46,6 +47,7 @@ export async function PATCH(request: NextRequest, { params }: { params: Promise<
 }
 
 export async function POST(request: NextRequest, { params }: { params: Promise<{ id: string }> }) {
+  return withAdminActivity(request, async () => {
   try {
     const { id } = await params; const result = await accessTicket(id, 'support_center:reply')
     if (!result) return NextResponse.json({ error: 'Ticket not found.' }, { status: 404 })
@@ -66,4 +68,6 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
     ])
     return NextResponse.json({ success: true })
   } catch (error) { console.error('[SUPPORT REPLY POST]', error); return NextResponse.json({ error: 'Unable to send reply.' }, { status: 500 }) }
+
+  })
 }

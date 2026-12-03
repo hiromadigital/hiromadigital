@@ -1,3 +1,4 @@
+import { withAdminActivity } from '@/app/lib/adminActivity'
 import { NextRequest, NextResponse } from 'next/server'
 import { getCurrentUser } from '@/app/lib/auth'
 import prisma from '@/app/lib/prisma'
@@ -9,9 +10,10 @@ import {
 import { createRequiredAuditLog, formatMemberId, getClientInfo } from '@/app/lib/auditLog'
 
 export async function PATCH(req: NextRequest) {
+  return withAdminActivity(req, async () => {
   try {
     const user = await getCurrentUser()
-    if (!user || user.role !== 'admin') {
+    if (!user || user.role !== 'admin' || user.is_staff) {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
     }
 
@@ -47,6 +49,8 @@ export async function PATCH(req: NextRequest) {
     }
 
     const updated = await prisma.$transaction(async (tx) => {
+      await tx.$queryRaw`SELECT id FROM users WHERE id::text = ${user.id} FOR UPDATE`
+      const before = await tx.user.findUniqueOrThrow({ where: { id: user.id }, select: { full_name: true, email: true, mobile: true } })
       const result = await tx.user.update({
         where: { id: user.id },
         data: {
@@ -70,7 +74,7 @@ export async function PATCH(req: NextRequest) {
         activity_type: 'sensitive_profile_updated',
         category: 'admin',
         description: 'Admin owner confirmed a sensitive profile update with the Security PIN.',
-        metadata: { protected_fields: ['full_name', 'email', 'mobile'] },
+        metadata: { target_id: user.id, before, after: { full_name: result.full_name, email: result.email, mobile: result.mobile } },
         risk_level: 'medium',
         status: 'completed',
         ...getClientInfo(req),
@@ -83,4 +87,6 @@ export async function PATCH(req: NextRequest) {
     console.error('[SETTINGS PROFILE ERROR]', error)
     return NextResponse.json({ error: 'Something went wrong.' }, { status: 500 })
   }
+
+  })
 }

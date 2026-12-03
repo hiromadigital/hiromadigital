@@ -7,7 +7,7 @@ import { consumePasskeyChallenge, getPasskeyConfig, passkeyAuditMetadata } from 
 import { isPasskeyEligible } from '@/app/lib/passkeyPolicy'
 import { isRealPasskeyChallenge } from '@/app/lib/passkeyAuthentication'
 import { persistVerifiedPasskeyCounter } from '@/app/lib/passkeyCounter'
-import { createAuditLog, formatMemberId, getClientInfo } from '@/app/lib/auditLog'
+import { createRequiredAuditLog, formatMemberId, getClientInfo } from '@/app/lib/auditLog'
 import { isLoginPortal, isRoleAllowedInPortal } from '@/app/lib/loginPortal'
 
 const authenticationFailed = () => NextResponse.json(
@@ -41,8 +41,8 @@ export async function POST(req: NextRequest) {
       args => prisma.passkeyCredential.updateMany(args),
     )
     if (!persisted) return authenticationFailed()
+    await createRequiredAuditLog(prisma, { user_id: credential.user.id, user_name: credential.user.full_name, user_role: role, member_id: formatMemberId(credential.user.id, role), activity_type: 'passkey_login', category: 'auth', description: credential.user.full_name + ' logged in with a passkey', metadata: passkeyAuditMetadata(credential.credential_id), ...client })
     await setAuthCookie(await signToken({ id: credential.user.id, username: credential.user.username, role, full_name: credential.user.full_name }))
-    createAuditLog({ user_id: credential.user.id, user_name: credential.user.full_name, user_role: role, member_id: formatMemberId(credential.user.id, role), activity_type: 'passkey_login', category: 'auth', description: credential.user.full_name + ' logged in with a passkey', metadata: passkeyAuditMetadata(credential.credential_id), ...client })
     return NextResponse.json({ success: true, redirect: getDashboardRoute(role) })
   } catch (error) {
     console.error('[PASSKEY AUTH VERIFY ERROR]', error)

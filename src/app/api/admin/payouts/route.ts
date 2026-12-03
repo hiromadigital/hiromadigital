@@ -1,3 +1,4 @@
+import { withAdminActivity } from '@/app/lib/adminActivity'
 import { NextRequest, NextResponse } from 'next/server'
 import { createRequiredAuditLog, formatMemberId, getClientInfo } from '@/app/lib/auditLog'
 import { getCurrentUser } from '@/app/lib/auth'
@@ -101,6 +102,7 @@ export async function GET(req: NextRequest) {
 
 // ── PATCH approve or reject payout ──
 export async function PATCH(req: NextRequest) {
+  return withAdminActivity(req, async () => {
   try {
     const user = await getCurrentUser()
     if (!user || user.role !== 'admin') {
@@ -205,4 +207,6 @@ export async function PATCH(req: NextRequest) {
     console.error('[ADMIN PAYOUTS PATCH ERROR]', error)
     return NextResponse.json({ error: 'Something went wrong.' }, { status: 500 })
   }
+
+  })
 }

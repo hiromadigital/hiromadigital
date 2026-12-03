@@ -1,3 +1,4 @@
+import { withAdminActivity } from '@/app/lib/adminActivity'
 import { NextRequest, NextResponse } from 'next/server'
 import { getCurrentUser } from '@/app/lib/auth'
 import { createRequiredAuditLog, getClientInfo } from '@/app/lib/auditLog'
@@ -23,6 +24,7 @@ export async function GET() {
 }
 
 export async function PATCH(req: NextRequest) {
+  return withAdminActivity(req, async () => {
   const user = await getOwner()
   if (!user || req.headers.get('origin') !== req.nextUrl.origin) {
     return NextResponse.json({ error: 'Admin owner access and a valid request origin are required.' }, { status: 403 })
@@ -62,4 +64,6 @@ export async function PATCH(req: NextRequest) {
     })
   })
   return NextResponse.json({ levels })
+
+  })
 }

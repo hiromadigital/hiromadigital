@@ -21,6 +21,7 @@ model User {
   mobile                            String
   profile_photo                     String?
   password_hash                     String
+  admin_access_managed              Boolean                 @default(false)
   login_disabled                    Boolean                 @default(false)
   password_change_required          Boolean                 @default(false)
   temporary_password_retained_at    DateTime?
@@ -2626,4 +2627,18 @@ model PackageBinaryCarryoverPolicy {
  created_at DateTime @default(now()) @db.Timestamptz(6)
  @@index([package_id,effective_day(sort: Desc),revision(sort: Desc)])
  @@map("package_binary_carryover_policies")
+}
+
+
+// Governance identities are separate from employee StaffProfile accounts.
+model AdminAccessAccount {
+  user_id     String   @id
+  owner_id    String
+  access_role String
+  is_active   Boolean  @default(true)
+  created_at  DateTime @default(now()) @db.Timestamptz(6)
+  updated_at  DateTime @updatedAt @db.Timestamptz(6)
+
+  @@index([owner_id, created_at])
+  @@map("admin_access_accounts")
 }

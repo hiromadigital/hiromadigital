@@ -1,3 +1,4 @@
+import { withAdminActivity } from '@/app/lib/adminActivity'
 // src/app/api/admin/resellers/[id]/status/route.ts
 import { NextRequest, NextResponse } from 'next/server'
 import { createRequiredAuditLog, formatMemberId, getClientInfo } from '@/app/lib/auditLog'
@@ -13,6 +14,7 @@ import { appendWalletLedgerEntryExactlyOnce, lockFinancialUser } from '@/app/lib
 import { recordCommissionExactlyOnce } from '@/app/lib/commissionCredit'
 
 export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
+  return withAdminActivity(req, async () => {
   try {
     const user = await getCurrentUser()
     if (!user || user.role !== 'admin') {
@@ -217,4 +219,6 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
     console.error('[RESELLER STATUS ERROR]', message)
     return NextResponse.json({ error: message }, { status: 500 })
   }
+
+  })
 }

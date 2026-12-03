@@ -1,3 +1,4 @@
+import { withAdminActivity } from '@/app/lib/adminActivity'
 import { NextRequest, NextResponse } from 'next/server'
 import { getCurrentUser } from '@/app/lib/auth'
 import prisma from '@/app/lib/prisma'
@@ -27,6 +28,7 @@ export async function GET(){
  }catch(error){console.error('[BINARY CAP POLICY]',error);return NextResponse.json({error:'Unable to load cap policy.'},{status:500,headers})}
 }
 export async function PATCH(req:NextRequest){
+  return withAdminActivity(req, async () => {
  const user=await owner();if(!user)return NextResponse.json({error:'Admin owner access is required.'},{status:403,headers})
  if(req.headers.get('origin')!==req.nextUrl.origin)return NextResponse.json({error:'Invalid request origin.'},{status:403,headers})
  let body,policy,date,carryover
@@ -65,4 +67,6 @@ export async function PATCH(req:NextRequest){
   console.error('[BINARY CAP SCHEDULE]',message)
   return NextResponse.json({error:stale?'Policy changed since you loaded it. Reload before saving.':tooSmall?'The point limit must allow one pair for every package.':invalid?'The Starter package and a future Philippine effective date are required.':'Unable to schedule cap policy.'},{status:stale?409:invalid?400:500,headers})
  }
+
+  })
 }

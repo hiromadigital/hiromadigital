@@ -10,7 +10,7 @@ import {
   signToken,
 } from '@/app/lib/auth'
 import { verifyResellerSecurityPin } from '@/app/lib/resellerSecurityPin'
-import { createAuditLog, formatMemberId, getClientInfo } from '@/app/lib/auditLog'
+import { createRequiredAuditLog, createAuditLog, formatMemberId, getClientInfo } from '@/app/lib/auditLog'
 import { isSecurityPinEligibleRole } from '@/app/lib/securityPinPolicy'
 import { isAccountSessionCurrent } from '@/app/lib/accountSession'
 import { canCompleteMaintenanceSecurityPin } from '@/app/lib/maintenancePolicy'
@@ -26,7 +26,7 @@ export async function POST(req: NextRequest) {
 
     try {
       const maintenance = await getMaintenanceState()
-      if (!canCompleteMaintenanceSecurityPin({ active: maintenance.enabled, challengeRole: challenge.role })) {
+      if (!canCompleteMaintenanceSecurityPin({ active: maintenance.enabled, challengeRole: challenge.role }) || (maintenance.enabled && challenge.is_admin_delegate)) {
         await deleteTwoFactorChallengeCookie()
         createAuditLog({
           user_id: challenge.id,
@@ -88,10 +88,7 @@ export async function POST(req: NextRequest) {
       role: user.role as UserRole,
       full_name: user.full_name,
     }
-    await setAuthCookie(await signToken(payload))
-    await deleteTwoFactorChallengeCookie()
-
-    createAuditLog({
+    await createRequiredAuditLog(prisma, {
       user_id: user.id,
       user_name: user.full_name,
       user_role: user.role,
@@ -104,6 +101,9 @@ export async function POST(req: NextRequest) {
       risk_level: 'low',
       status: 'normal',
     })
+
+    await setAuthCookie(await signToken(payload))
+    await deleteTwoFactorChallengeCookie()
 
     return NextResponse.json({ success: true, redirect: getDashboardRoute(user.role as UserRole) })
   } catch (error) {

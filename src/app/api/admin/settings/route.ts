@@ -1,6 +1,8 @@
+import { withAdminActivity } from '@/app/lib/adminActivity'
 import { NextRequest, NextResponse } from 'next/server'
 import { getCurrentUser } from '@/app/lib/auth'
 import prisma from '@/app/lib/prisma'
+import { createRequiredAuditLog, getClientInfo } from '@/app/lib/auditLog'
 import { DEFAULT_MINIMUM_PAYOUT, DEFAULT_PAYOUT_CUTOFF_DAYS, validatePayoutSchedule } from '@/app/lib/payoutSchedule'
 
 // Default cutoff days if not set
@@ -117,6 +119,7 @@ export async function GET(req: NextRequest) {
 
 // ── PATCH update settings ──
 export async function PATCH(req: NextRequest) {
+  return withAdminActivity(req, async () => {
   try {
     const user = await getCurrentUser()
     if (!user || user.role !== 'admin') {
@@ -125,77 +128,59 @@ export async function PATCH(req: NextRequest) {
 
     const { payout_cutoff_days, payout_date_map, minimum_payout_amount, pu_reset_month, pu_reset_day } = await req.json()
 
-    if (payout_cutoff_days !== undefined || payout_date_map !== undefined) {
-      try {
-        const cutoffDays = String(payout_cutoff_days).split(',').map((value) => Number(value.trim()))
-        const dateMap = typeof payout_date_map === 'string' ? JSON.parse(payout_date_map) : payout_date_map
-        validatePayoutSchedule(cutoffDays, dateMap)
-      } catch (error) {
-        return NextResponse.json({ error: error instanceof Error ? error.message : 'Invalid payout schedule.' }, { status: 400 })
-      }
-    }
-
-    if (payout_cutoff_days !== undefined) {
-      // Validate: must be comma-separated numbers between 1-31
-      const days = String(payout_cutoff_days).split(',').map((d) => parseInt(d.trim())).filter(Boolean)
-      if (days.length === 0 || days.some((d) => d < 1 || d > 31)) {
-        return NextResponse.json({ error: 'Invalid cutoff days. Use numbers 1–31 separated by commas.' }, { status: 400 })
-      }
-      await prisma.$executeRaw`
-        INSERT INTO system_settings (id, key, value, updated_at, updated_by)
-        VALUES (gen_random_uuid(), 'payout_cutoff_days', ${days.join(',')}, NOW(), ${user.id})
-        ON CONFLICT (key) DO UPDATE SET value = ${days.join(',')}, updated_at = NOW(), updated_by = ${user.id}
-      `
-    }
-
+    const updates: Record<string, string> = {}
+    if (payout_cutoff_days !== undefined) updates.payout_cutoff_days = String(payout_cutoff_days)
     if (payout_date_map !== undefined) {
-      const mapValue = JSON.stringify(typeof payout_date_map === 'string' ? JSON.parse(payout_date_map) : payout_date_map)
-      await prisma.$executeRaw`
-        INSERT INTO system_settings (id, key, value, updated_at, updated_by)
-        VALUES (gen_random_uuid(), 'payout_date_map', ${mapValue}, NOW(), ${user.id})
-        ON CONFLICT (key) DO UPDATE SET value = ${mapValue}, updated_at = NOW(), updated_by = ${user.id}
-      `
+      try { updates.payout_date_map = JSON.stringify(typeof payout_date_map === 'string' ? JSON.parse(payout_date_map) : payout_date_map) }
+      catch { return NextResponse.json({ error: 'Invalid payout date map.' }, { status: 400 }) }
     }
-
     if (minimum_payout_amount !== undefined) {
       const amount = Number(minimum_payout_amount)
-      if (!Number.isFinite(amount) || amount <= 0 || amount > 1_000_000 || Math.round(amount * 100) !== amount * 100) {
+      if (!Number.isFinite(amount) || amount <= 0 || amount > 1_000_000 || Math.abs(amount * 100 - Math.round(amount * 100)) > 1e-7) {
         return NextResponse.json({ error: 'Minimum payout must be a valid amount from ₱0.01 to ₱1,000,000.00.' }, { status: 400 })
       }
-      await prisma.$executeRaw`
-        INSERT INTO system_settings (id, key, value, updated_at, updated_by)
-        VALUES (gen_random_uuid(), 'minimum_payout_amount', ${amount.toFixed(2)}, NOW(), ${user.id})
-        ON CONFLICT (key) DO UPDATE SET value = ${amount.toFixed(2)}, updated_at = NOW(), updated_by = ${user.id}
-      `
+      updates.minimum_payout_amount = amount.toFixed(2)
     }
-
-    if (pu_reset_month !== undefined) {
-      const month = parseInt(String(pu_reset_month))
-      if (month >= 1 && month <= 12) {
-        await prisma.$executeRaw`
-          INSERT INTO system_settings (id, key, value, updated_at, updated_by)
-          VALUES (gen_random_uuid(), 'pu_reset_month', ${String(month)}, NOW(), ${user.id})
-          ON CONFLICT (key) DO UPDATE SET value = ${String(month)}, updated_at = NOW(), updated_by = ${user.id}
-        `
+    for (const [key, value, max] of [['pu_reset_month', pu_reset_month, 12], ['pu_reset_day', pu_reset_day, 31]] as const) {
+      if (value !== undefined) {
+        const number = Number(value)
+        if (!Number.isInteger(number) || number < 1 || number > max) return NextResponse.json({ error: `Invalid ${key}.` }, { status: 400 })
+        updates[key] = String(number)
       }
     }
-
-    if (pu_reset_day !== undefined) {
-      const day = parseInt(String(pu_reset_day))
-      if (day >= 1 && day <= 31) {
-        await prisma.$executeRaw`
-          INSERT INTO system_settings (id, key, value, updated_at, updated_by)
-          VALUES (gen_random_uuid(), 'pu_reset_day', ${String(day)}, NOW(), ${user.id})
-          ON CONFLICT (key) DO UPDATE SET value = ${String(day)}, updated_at = NOW(), updated_by = ${user.id}
-        `
+    if (Object.keys(updates).length === 0) return NextResponse.json({ error: 'No settings supplied.' }, { status: 400 })
+    const result = await prisma.$transaction(async (tx) => {
+      await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext('admin-system-settings'))`
+      const rows = await tx.systemSetting.findMany({ where: { key: { in: Object.keys(updates).concat(['payout_cutoff_days', 'payout_date_map']) } } })
+      const before = Object.fromEntries(rows.map(row => [row.key, row.value]))
+      if ('payout_cutoff_days' in updates || 'payout_date_map' in updates) {
+        try {
+          validatePayoutSchedule(
+            (updates.payout_cutoff_days ?? before.payout_cutoff_days ?? '15,31').split(',').map(Number),
+            JSON.parse(updates.payout_date_map ?? before.payout_date_map ?? '{"15":"18","31":"3"}'),
+          )
+        } catch (error) { return { error: error instanceof Error ? error.message : 'Invalid payout schedule.' } }
       }
-    }
+      for (const [key, value] of Object.entries(updates)) {
+        await tx.systemSetting.upsert({ where: { key }, create: { key, value, updated_by: user.id }, update: { value, updated_by: user.id, updated_at: new Date() } })
+      }
+      await createRequiredAuditLog(tx, {
+        user_id: user.id, user_name: user.full_name, user_role: 'admin',
+        activity_type: 'system_settings_updated', category: 'admin', description: 'Updated system settings.',
+        metadata: { target_type: 'system_settings', before: Object.fromEntries(Object.keys(updates).map(key => [key, before[key] ?? null])), after: updates },
+        status: 'completed', risk_level: 'high', ...getClientInfo(req),
+      })
+      return { error: null }
+    })
+    if (result.error) return NextResponse.json({ error: result.error }, { status: 400 })
 
         return NextResponse.json({ success: true, message: 'Settings updated.' })
   } catch (error) {
     console.error('[ADMIN SETTINGS PATCH ERROR]', error)
     return NextResponse.json({ error: 'Something went wrong.' }, { status: 500 })
   }
+
+  })
 }
 
 export async function getMinimumPayoutAmount(): Promise<number> {

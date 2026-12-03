@@ -1,3 +1,4 @@
+import { withAdminActivity } from '@/app/lib/adminActivity'
 import { NextRequest, NextResponse } from 'next/server'
 import { Resend } from 'resend'
 import { getCurrentUser } from '@/app/lib/auth'
@@ -12,6 +13,7 @@ import { createRequiredAuditLog, formatMemberId, getClientInfo } from '@/app/lib
 import { ApplicationUrlConfigurationError, resolveApplicationUrl } from '@/app/lib/applicationUrl'
 
 export async function POST(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
+  return withAdminActivity(req, async () => {
   try {
     const admin = await getCurrentUser()
     if (!admin || admin.role !== 'admin' || admin.is_staff) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
@@ -102,4 +104,6 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
         : 'Unable to create the password reset request.',
     }, { status: 500 })
   }
+
+  })
 }
