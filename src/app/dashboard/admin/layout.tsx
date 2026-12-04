@@ -137,6 +137,7 @@ const navItems = [
       },
       { label: 'Account Security', href: '/dashboard/admin/account-security', icon: '🔑' },
       { label: 'Admin Access', href: '/dashboard/admin/admin-access', icon: '🔐' },
+      { label: 'Change Approvals', href: '/dashboard/admin/change-requests', icon: '✅' },
       { label: 'Audit Logs', href: '/dashboard/admin/audit-logs', icon: '🛡️' },
       {
         label: 'Support Center',
@@ -639,7 +640,7 @@ export default function AdminLayout({
 
         {/* Page Content */}
         <main style={{ flex: 1, overflowY: 'auto', padding: '20px' }}>
-          {user?.is_admin_delegate && <div role="status" className="mb-4 rounded-xl border border-[#C9A84C]/30 bg-[#C9A84C]/10 px-4 py-3 text-xs text-[#0D1B3E]"><strong className="capitalize">{user.admin_access_role} access</strong> · Read only. Direct system changes are blocked. {user.admin_access_role !== 'viewer' && 'Maker–Approver processing will be available when the approval workflow is enabled.'}</div>}
+          {user?.is_admin_delegate && <div role="status" className="mb-4 rounded-xl border border-[#C9A84C]/30 bg-[#C9A84C]/10 px-4 py-3 text-xs text-[#0D1B3E]"><strong className="capitalize">{user.admin_access_role} access</strong> · Direct system changes are blocked. {user.admin_access_role === 'viewer' ? 'You can view records and approval history.' : 'Use Change Approvals for Product and System Settings requests.'} <Link href="/dashboard/admin/change-requests" className="font-semibold underline">Open Change Approvals</Link></div>}
           {children}
         </main>
       </div>

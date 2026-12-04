@@ -18,7 +18,7 @@ function load(file: string, mocks: Record<string, unknown>) {
   fn(exports, (name: string) => name in mocks ? mocks[name] : localRequire(name))
   return exports as any
 }
-function activityHarness(user: unknown = staff, failAt = 0) {
+function activityHarness(user: unknown = staff, failAt = 0, path = '/api/admin/products') {
   const logs: any[] = []
   const { withAdminActivity } = load('src/app/lib/adminActivity.ts', {
     './auth': { getCurrentUser: async () => user },
@@ -28,7 +28,7 @@ function activityHarness(user: unknown = staff, failAt = 0) {
     './prisma': { default: {} },
     'next/server': { NextResponse: { json: (data: unknown, init: ResponseInit) => Response.json(data, init) } },
   })
-  const req = { method: 'PATCH', nextUrl: new URL('https://test/api/admin/products?token=SECRET') }
+  const req = { method: 'PATCH', nextUrl: new URL(`https://test${path}?token=SECRET`) }
   return { run: (action: () => Promise<Response>) => withAdminActivity(req, action), logs }
 }
 
@@ -86,6 +86,16 @@ test('non-admin requests still reach the original authorization checks', async (
   const h = activityHarness(null)
   assert.equal((await h.run(async () => new Response(null, { status: 401 }))).status, 401)
   assert.equal(h.logs.length, 0)
+})
+
+test('delegated workflow requests are audited without opening direct mutation routes', async () => {
+  const delegate={...owner,is_admin_delegate:true,actor_id:'maker',admin_access_role:'maker'}
+  const workflow=activityHarness(delegate,0,'/api/admin/change-requests')
+  assert.equal((await workflow.run(async()=>new Response(null,{status:201}))).status,201)
+  assert.equal(workflow.logs[0].user_id,'maker')
+  const direct=activityHarness(delegate)
+  assert.equal((await direct.run(async()=>{assert.fail('Direct writes must stay blocked');return new Response()})).status,403)
+  assert.equal(direct.logs.length,0)
 })
 test('every active admin mutation handler has the shared audit boundary', () => {
   function scan(dir: string) { for (const entry of readdirSync(dir, { withFileTypes: true })) {
