@@ -195,8 +195,8 @@ function Sidebar({
       items: group.items.filter((item) => {
         if (!user) return false
         if (!user.is_staff && !user.is_admin_delegate) return true
-        if (user.is_admin_delegate) return canDelegateAccess(item.href, 'GET')
         if ('children' in item) return false
+        if (user.is_admin_delegate) return canDelegateAccess(item.href, 'GET')
         const required = adminStaffPermissionForPath(item.href)
         return (
           required !== '__owner_only__' &&

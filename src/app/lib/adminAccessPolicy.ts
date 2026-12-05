@@ -13,7 +13,8 @@ export function isAdminOwner(user: { role: string; is_staff?: boolean; is_admin_
   return Boolean(user?.role === 'admin' && !user.is_staff && !user.is_admin_delegate)
 }
 
-export function canDelegateAccess(path: string, method: string): boolean {
+export function canDelegateAccess(path: string | undefined, method: string): boolean {
+  if (!path) return false
   // The handler checks the fresh role, owner, and independent actor before any write.
   if (path === '/api/admin/change-requests' && ['GET','POST','PATCH'].includes(method)) return true
   if (path === '/dashboard/admin/change-requests' && method === 'GET') return true

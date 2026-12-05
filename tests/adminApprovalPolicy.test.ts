@@ -16,6 +16,8 @@ test('approval roles enforce separation of duties, including owner self-approval
   assert.equal(canReviewApproval({id:'owner',role:'admin'},'maker'),true)
 })
 test('workflow paths do not open employee access or direct writes',()=>{
+  assert.equal(canDelegateAccess(undefined,'GET'),false,'Menu groups without a URL must fail closed without crashing')
+  assert.equal(canDelegateAccess('','GET'),false)
   assert.equal(canDelegateAccess('/api/admin/change-requests','POST'),true)
   assert.equal(canDelegateAccess('/api/admin/change-requests/arbitrary','POST'),false)
   assert.equal(canDelegateAccess('/api/admin/change-requests','DELETE'),false)
