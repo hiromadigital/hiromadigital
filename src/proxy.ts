@@ -4,6 +4,7 @@ import { adminStaffPermissionForPath, firstAdminStaffRoute, firstCityStaffRoute 
 import { decideMaintenanceAccess } from '@/app/lib/maintenancePolicy'
 import { canDelegateAccess } from '@/app/lib/adminAccessPolicy'
 import { getMaintenanceState } from '@/app/lib/maintenanceMode'
+import { requestHostname, domainLoginDecision, domainLoginPath, isRoleAllowedOnHost } from '@/app/lib/portalDomain'
 
 // ============================================================
 // CONFIG
@@ -132,6 +133,14 @@ function requiredStaffPermission(pathname: string, method: string): string | nul
 
 export async function proxy(req: NextRequest) {
   const { pathname } = req.nextUrl
+  const loginPath = domainLoginPath(requestHostname(req))
+  const loginUrl = new URL(loginPath,req.url)
+  if (loginPath !== '/login') loginUrl.host = req.headers.get('host') || requestHostname(req)
+  const domainDecision = domainLoginDecision(requestHostname(req),pathname)
+  if (domainDecision==='not-found') {
+    return new NextResponse('Page not found.',{status:404,headers:{'Cache-Control':'no-store','Content-Type':'text/plain; charset=utf-8'}})
+  }
+  if (domainDecision==='redirect') return NextResponse.redirect(loginUrl)
 
   // Static assets and the status probe must never recurse through the
   // maintenance check.
@@ -143,6 +152,14 @@ export async function proxy(req: NextRequest) {
   }
 
   const payload = await readVerifiedPayload(req)
+  // Host-only cookies normally isolate these sessions. Also reject a valid
+  // wrong-role cookie when a caller manually copies it to another domain.
+  if (payload && typeof payload.role==='string' && !isRoleAllowedOnHost(requestHostname(req),payload.role) &&
+    (pathname.startsWith('/dashboard') || (pathname.startsWith('/api/') && !pathname.startsWith('/api/auth/')))) {
+    return pathname.startsWith('/api/')
+      ? NextResponse.json({error:'This account cannot use this portal domain.'},{status:403})
+      : NextResponse.redirect(loginUrl)
+  }
   const isOwnerAdmin = payload?.role === 'admin' && payload.is_staff !== true && payload.is_admin_delegate !== true
   const maintenance = await readMaintenanceState()
 
@@ -191,7 +208,7 @@ export async function proxy(req: NextRequest) {
     if (pathname.startsWith('/api/')) {
       return NextResponse.json({ error: 'Your session has expired. Please sign in again.' }, { status: 401 })
     }
-    return NextResponse.redirect(new URL('/login', req.url))
+    return NextResponse.redirect(loginUrl)
   }
 
   // ── Verify JWT token ──
@@ -203,7 +220,7 @@ export async function proxy(req: NextRequest) {
       if (pathname.startsWith('/api/')) {
         return NextResponse.json({ error: 'Your session is invalid. Please sign in again.' }, { status: 401 })
       }
-      return NextResponse.redirect(new URL('/login', req.url))
+      return NextResponse.redirect(loginUrl)
     }
 
     // Keep operational reseller registrations out of the Admin channel. The
@@ -282,7 +299,7 @@ export async function proxy(req: NextRequest) {
     // ── Invalid or expired token ──
     const response = pathname.startsWith('/api/')
       ? NextResponse.json({ error: 'Your session has expired. Please sign in again.' }, { status: 401 })
-      : NextResponse.redirect(new URL('/login', req.url))
+      : NextResponse.redirect(loginUrl)
     response.cookies.delete(COOKIE_NAME)
     return response
   }

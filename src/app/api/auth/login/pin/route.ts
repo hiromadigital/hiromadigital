@@ -15,6 +15,7 @@ import { isSecurityPinEligibleRole } from '@/app/lib/securityPinPolicy'
 import { isAccountSessionCurrent } from '@/app/lib/accountSession'
 import { canCompleteMaintenanceSecurityPin } from '@/app/lib/maintenancePolicy'
 import { getMaintenanceState } from '@/app/lib/maintenanceMode'
+import { requestHostname, isRoleAllowedOnHost } from '@/app/lib/portalDomain'
 
 export async function POST(req: NextRequest) {
   const { ip_address, device } = getClientInfo(req)
@@ -22,6 +23,10 @@ export async function POST(req: NextRequest) {
     const challenge = await getTwoFactorChallenge()
     if (!challenge || !isSecurityPinEligibleRole(challenge.role)) {
       return NextResponse.json({ error: 'Your sign-in verification has expired. Please sign in again.' }, { status: 401 })
+    }
+    if (!isRoleAllowedOnHost(requestHostname(req),challenge.role)) {
+      await deleteTwoFactorChallengeCookie()
+      return NextResponse.json({error:'This account cannot use this portal domain.'},{status:403})
     }
 
     try {
