@@ -615,7 +615,7 @@ export default function ResellerDashboardPage() {
           { label: 'Total Earned',     value: fmt(walletEarned),            sub: 'Lifetime earnings', color: '#168052', foreground: '#FFFFFF', icon: '💰', href: '/dashboard/reseller/wallet' },
           { label: 'Available Balance', value: fmt(walletBal),              sub: 'Unreserved wallet funds', color: '#A17820', foreground: '#FFFFFF', icon: '💳', href: '/dashboard/reseller/wallet' },
           { label: 'Product Binary Earned', value: fmt(stats.lifetime_earnings?.product_binary || 0), sub: 'Lifetime credited earnings', color: '#2563EB', foreground: '#FFFFFF', icon: '📦', href: '/dashboard/reseller/commissions' },
-          { label: 'Unilevel Earned', value: fmt(stats.lifetime_earnings?.unilevel || 0), sub: 'Lifetime credited earnings', color: '#7C3AED', foreground: '#FFFFFF', icon: '🏆', href: '/dashboard/reseller/commissions' },
+          { label: 'Unilevel Earned', value: fmt(stats.lifetime_earnings?.unilevel || 0), sub: 'Lifetime credited earnings', color: '#7C3AED', foreground: '#FFFFFF', icon: '🏆', href: '/dashboard/reseller/commissions?type=multilevel' },
         ].map((s) => (
           <Link key={s.label} href={s.href}
             className={`group relative min-h-32 overflow-hidden rounded-xl border p-4 transition-all duration-300 hover:-translate-y-1 hover:shadow-xl ${styles.statCard}`}
