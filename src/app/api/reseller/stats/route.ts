@@ -1,3 +1,4 @@
+import { availableWalletBalance, lifetimeResellerEarningsQuery } from '@/app/lib/resellerEarnings'
 import { NextResponse } from 'next/server'
 import { getCurrentUser } from '@/app/lib/auth'
 import { getRanksForPackage } from '@/app/api/admin/ranks/route'
@@ -43,7 +44,7 @@ export async function GET() {
       // Wallet balance
       prisma.wallet.findUnique({
         where: { user_id: user.id },
-        select: { balance: true, total_earned: true, total_withdrawn: true },
+        select: { balance: true, reserved_balance: true, total_earned: true, total_withdrawn: true },
       }),
 
       // Binary tree node — left/right counts
@@ -86,6 +87,7 @@ export async function GET() {
         where: { recipient_user_id: user.id },
         _sum: { source_points: true, source_points_flushed: true },
       }),
+      prisma.$queryRaw<Array<{product_binary:unknown;unilevel:unknown}>>(lifetimeResellerEarningsQuery(user.id)),
     ])
 
     const profileBase       = results[0] as any
@@ -208,7 +210,13 @@ export async function GET() {
       },
       package:  profile?.package  || null,
       city_dist: profile?.city_dist || null,
+      lifetime_earnings: {
+        product_binary: Number(results[6][0]?.product_binary || 0),
+        unilevel: Number(results[6][0]?.unilevel || 0),
+      },
       wallet: {
+        reserved_balance: Number(wallet?.reserved_balance || 0),
+        available_balance: availableWalletBalance(Number(wallet?.balance || 0),Number(wallet?.reserved_balance || 0)),
         balance:         Number(wallet?.balance        || 0),
         total_earned:    Number(wallet?.total_earned   || 0),
         total_withdrawn: Number(wallet?.total_withdrawn || 0),
