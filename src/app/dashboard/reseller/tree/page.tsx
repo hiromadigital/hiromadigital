@@ -335,7 +335,7 @@ export default function ResellerTreePage() {
       </div>
 
       <div className="flex flex-col gap-3 rounded-2xl border border-[#0D1B3E]/8 bg-white p-3 shadow-sm sm:flex-row sm:items-center sm:justify-between">
-        <div className="inline-flex rounded-xl bg-[#f1f4f9] p-1" role="group" aria-label="Binary tree viewing mode">
+        <div className="inline-flex rounded-xl bg-[#f1f4f9] p-1" role="group" aria-label="Team structure viewing mode">
           <button type="button" onClick={() => changeMode('package')} className={`min-h-10 rounded-lg px-4 text-sm font-semibold transition ${mode === 'package' ? 'bg-[#0D1B3E] text-white shadow-sm' : 'text-gray-500 hover:text-[#0D1B3E]'}`}>Package Binary</button>
           <button type="button" onClick={() => changeMode('product')} className={`min-h-10 rounded-lg px-4 text-sm font-semibold transition ${mode === 'product' ? 'bg-[#0D1B3E] text-white shadow-sm' : 'text-gray-500 hover:text-[#0D1B3E]'}`}>Product Binary</button>
         </div>

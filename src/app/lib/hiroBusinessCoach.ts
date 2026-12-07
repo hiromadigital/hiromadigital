@@ -87,9 +87,9 @@ export function buildHiroBusinessBrief(input: HiroBusinessCoachInput, hour = new
 
   if (weakerSide) {
     const gap = Math.abs(input.leftMembers - input.rightMembers)
-    dailyActions.push({ kind: 'network', text: `Support your ${weakerSide} Team today.`, reason: `It currently has ${gap} fewer member${gap === 1 ? '' : 's'} than your other team.`, actionLabel: 'Open Binary Tree', href: '/dashboard/reseller/tree', question: `Why should I focus on my ${weakerSide} Team today, and what practical steps should I take?` })
+    dailyActions.push({ kind: 'network', text: `Support your ${weakerSide} Team today.`, reason: `It currently has ${gap} fewer member${gap === 1 ? '' : 's'} than your other team.`, actionLabel: 'Open Team Structure', href: '/dashboard/reseller/tree', question: `Why should I focus on my ${weakerSide} Team today, and what practical steps should I take?` })
   } else {
-    dailyActions.push({ kind: 'network', text: 'Review activity on both network teams.', reason: 'Your member counts are balanced, so actual eligible activity and points should guide your next action.', actionLabel: 'Open Binary Tree', href: '/dashboard/reseller/tree', question: 'My network member counts are balanced. What activity should I review on both teams today?' })
+    dailyActions.push({ kind: 'network', text: 'Review activity on both network teams.', reason: 'Your member counts are balanced, so actual eligible activity and points should guide your next action.', actionLabel: 'Open Team Structure', href: '/dashboard/reseller/tree', question: 'My network member counts are balanced. What activity should I review on both teams today?' })
   }
 
   insights.push({
@@ -101,7 +101,7 @@ export function buildHiroBusinessBrief(input: HiroBusinessCoachInput, hour = new
     explanation: weakerSide
       ? `Your ${weakerSide} Team currently has fewer members, so it is the side that needs more attention. A healthier balance can create more opportunities for matching activity, but results still depend on qualified members and actual volume. Focus on helping your existing ${weakerSide} Team become active, follow up with interested prospects, and place future qualified members carefully instead of recruiting only to create a pair.`
       : 'Your Left and Right Teams currently have the same number of members. Keep supporting activity on both sides and monitor actual points or volume, because equal member counts do not always mean equal binary volume.',
-    actionLabel: 'Open Binary Tree',
+    actionLabel: 'Open Team Structure',
     href: '/dashboard/reseller/tree',
   })
 

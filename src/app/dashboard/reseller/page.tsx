@@ -418,7 +418,7 @@ export default function ResellerDashboardPage() {
                 <div><dt>Position</dt><dd>{stats.tree?.position || '—'}</dd></div>
                 <div><dt>Sponsor</dt><dd>{stats.tree?.sponsor?.full_name || 'Hiroma'}</dd></div>
               </dl>
-              <Link className={styles.treeButton} href="/dashboard/reseller/tree">🌳 View Binary Tree</Link>
+              <Link className={styles.treeButton} href="/dashboard/reseller/tree">🌳 View Team Structure</Link>
             </section>
 
             <section className={`${styles.premiumPanel} ${styles.premiumCommissions}`}>
@@ -914,7 +914,7 @@ export default function ResellerDashboardPage() {
 
 const DASHBOARD_SEARCH_ITEMS = [
   { id: 'nav-dashboard', title: 'Dashboard overview', description: 'Account summary and performance', href: '/dashboard/reseller', keywords: 'home overview account performance', category: 'Page' },
-  { id: 'nav-tree', title: 'Binary Tree', description: 'View your left and right affiliate network', href: '/dashboard/reseller/tree', keywords: 'genealogy left right network team downline', category: 'Page' },
+  { id: 'nav-tree', title: 'Team Structure', description: 'View your left and right affiliate network', href: '/dashboard/reseller/tree', keywords: 'genealogy left right network team downline', category: 'Page' },
   { id: 'nav-affiliates', title: 'Affiliates', description: 'View your registered affiliates', href: '/dashboard/reseller/genealogy', keywords: 'referrals members genealogy downline', category: 'Page' },
   { id: 'nav-rank', title: 'Rank Advancement', description: 'Review your quarterly PU goal and rank progress', href: '/dashboard/reseller/rank-advancement', keywords: 'rank points pu bronze silver gold progress quarter goal', category: 'Page' },
   { id: 'nav-wallet', title: 'Wallet & Earnings', description: 'Balances and commission history', href: '/dashboard/reseller/wallet', keywords: 'wallet balance income earnings commission direct referral binary product binary', category: 'Page' },

@@ -1,6 +1,7 @@
 'use client'
 
 import { useState, useEffect, useCallback } from 'react'
+import SponsorExplorer from '@/app/components/network/SponsorExplorer'
 import Pagination, { PaginationMeta } from '@/app/components/ui/Pagination'
 
 // ============================================================
@@ -39,6 +40,7 @@ const PAGE_SIZE = 15
 // ============================================================
 
 export default function ResellerGenealogyPage() {
+  const [view,setView] = useState<'members'|'sponsors'>('members')
   const [downline, setDownline]   = useState<DownlineNode[]>([])
   const [summary, setSummary]     = useState<Summary>({ total: 0, left: 0, right: 0 })
   const [meta, setMeta]           = useState<PaginationMeta>({ total: 0, page: 1, pageSize: PAGE_SIZE, totalPages: 1 })
@@ -84,6 +86,11 @@ export default function ResellerGenealogyPage() {
         <p className="text-sm text-gray-400 mt-0.5">All resellers in your network</p>
       </div>
 
+      <div role="group" aria-label="Genealogy view" className="mb-5 flex flex-wrap gap-2">
+        <button type="button" aria-pressed={view==='members'} onClick={()=>setView('members')} className={`rounded-lg border px-4 py-2 text-sm ${view==='members'?'bg-[#0D1B3E] text-white':'bg-white'}`}>Team Members</button>
+        <button type="button" aria-pressed={view==='sponsors'} onClick={()=>setView('sponsors')} className={`rounded-lg border px-4 py-2 text-sm ${view==='sponsors'?'bg-[#0D1B3E] text-white':'bg-white'}`}>Sponsor View</button>
+      </div>
+      {view==='sponsors'?<SponsorExplorer endpoint="/api/reseller/genealogy/sponsors" />:<>
       {/* Summary cards */}
       <div className="grid grid-cols-3 gap-4 mb-6">
         {[
@@ -221,7 +228,7 @@ export default function ResellerGenealogyPage() {
                       </p>
                     </div>
                     <div>
-                      <p className="text-gray-400 mb-0.5">Parent Node</p>
+                      <p className="text-gray-400 mb-0.5">Placement parent</p>
                       <p className="font-medium text-[#0D1B3E]">
                         {node.parent ? `${node.parent.user.full_name} (@${node.parent.user.username})` : '—'}
                       </p>
@@ -235,6 +242,7 @@ export default function ResellerGenealogyPage() {
 
         <Pagination meta={meta} onPageChange={setPage} />
       </div>
+      </>}
     </div>
   )
 }

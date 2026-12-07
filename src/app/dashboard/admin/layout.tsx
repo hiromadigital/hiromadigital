@@ -34,7 +34,7 @@ const navItems = [
   {
     section: 'Network',
     items: [
-      { label: 'Binary Tree', href: '/dashboard/admin/network', icon: '🌳' },
+      { label: 'Team Structure', href: '/dashboard/admin/network', icon: '🌳' },
     ],
   },
   {
