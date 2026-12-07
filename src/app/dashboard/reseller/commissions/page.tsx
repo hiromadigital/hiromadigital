@@ -48,10 +48,10 @@ const COMMISSION_META: Record<string, { label: string; color: string; bg: string
     desc:  'Funded commissions from qualified repeat orders in your sponsor network',
   },
   sponsor_point: {
-    label: 'Sponsor Point',
+    label: 'Product Binary',
     color: '#1a7a4a',
     bg:    '#e8f7ef',
-    desc:  'Points converted when both legs meet the matching requirement',
+    desc:  'Commissions earned from eligible product volume matched across both teams',
   },
 }
 
