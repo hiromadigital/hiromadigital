@@ -26,7 +26,7 @@ function initials(name: string) {
 }
 
 function registeredDate(date: string) {
-  return new Intl.DateTimeFormat('en-PH', { month: 'long', day: 'numeric', year: 'numeric' }).format(new Date(date))
+  return new Intl.DateTimeFormat('en-PH', { month: 'long', day: 'numeric', year: 'numeric', timeZone: 'Asia/Manila' }).format(new Date(date))
 }
 
 export default function DigitalIdPage() {
@@ -262,19 +262,20 @@ export default function DigitalIdPage() {
           >
             <div className={styles.modalHeader}>
               <h2 id={enlargedView === 'id' ? 'enlarge-id-title' : 'enlarge-qr-title'}>{enlargedView === 'id' ? 'Digital Member ID' : 'Member verification QR'}</h2>
-              <button type="button" className={styles.closeModal} onClick={() => setEnlargedView(null)} aria-label="Close enlarged view">×</button>
+              <button type="button" className={styles.closeModal} onClick={() => { setShowBack(false); setEnlargedView(null) }} aria-label="Close enlarged view">×</button>
             </div>
 
             {enlargedView === 'id' ? (
               <div ref={modalCardStageRef} className={styles.modalCardViewport}>
                 <div className={styles.modalCardStage} style={{ height: `${(rotateModalCardForPortrait ? 860 : (860 * 638 / 1011)) * modalCardScale}px` }}>
                   <div className={`${styles.flipScene} ${showBack ? styles.isFlipped : ''}`} style={{ transform: rotateModalCardForPortrait ? `translateX(${(860 * 638 / 1011) * modalCardScale}px) rotate(90deg) scale(${modalCardScale})` : `scale(${modalCardScale})` }}>
-                  <div className={styles.flipInner}>
+                  <div className={`${styles.flipInner} ${styles.memberFlip}`}>
                     <article
+                      hidden={showBack}
                       className={`${styles.idCard} ${styles.frontCard} ${styles.flipFace} ${styles.flipFront}`}
                       role="button"
                       tabIndex={0}
-                      aria-label="Flip to the back of your digital ID"
+                      aria-label="Show the back of your digital ID"
                       onClick={() => setShowBack((isBack) => !isBack)}
                       onKeyDown={(event) => {
                         if (event.key === 'Enter' || event.key === ' ') {
@@ -313,10 +314,11 @@ export default function DigitalIdPage() {
                       <footer className={styles.frontFooter}>One Vision. One Community. <b>One Hiroma.</b></footer>
                     </article>
                     <article
-                      className={`${styles.idCard} ${styles.backCard} ${styles.flipFace} ${styles.flipBack}`}
+                      hidden={!showBack}
+                      className={`${styles.idCard} ${styles.backCard} ${styles.flipFace} ${styles.flipBack} ${styles.memberBack} ${rotateModalCardForPortrait ? styles.portraitMemberBack : ''}`}
                       role="button"
                       tabIndex={0}
-                      aria-label="Flip to the front of your digital ID"
+                      aria-label="Show the front of your digital ID"
                       onClick={() => setShowBack((isBack) => !isBack)}
                       onKeyDown={(event) => {
                         if (event.key === 'Enter' || event.key === ' ') {
@@ -329,10 +331,21 @@ export default function DigitalIdPage() {
                         <div className={styles.backCrest}><img src="/hiroma-crest.png" alt="" /></div>
                         <span>HIROMA DIGITAL</span>
                       </div>
-                      <div className={styles.backContent}>
-                        <span>Digital Member ID</span>
-                        <strong>Back ID design</strong>
-                        <p>This side is reserved for future member information.</p>
+                      <div className={styles.memberBackContent}>
+                        <div className={styles.backVerification}>
+                          {qrDataUrl ? <img src={qrDataUrl} alt={`Verify member ${memberId}`} /> : <div className={styles.backQrPending}>QR available after ID activation</div>}
+                          <strong>SCAN TO VERIFY</strong>
+                        </div>
+                        <div className={styles.backMemberDetails}>
+                          <h3>Member verification</h3>
+                          <dl>
+                            <div><dt>Member ID</dt><dd>{memberId}</dd></div>
+                            <div><dt>Full name</dt><dd>{member.full_name}</dd></div>
+                            <div><dt>Username</dt><dd>@{member.username}</dd></div>
+                            <div><dt>Account status</dt><dd className={styles.backStatus}>{member.status}</dd></div>
+                          </dl>
+                          <p>Scan the QR code to check this member’s current Hiroma record. This digital card identifies a Hiroma member; it is not a government-issued ID.</p>
+                        </div>
                       </div>
                       <footer className={styles.backFooter}>One Vision. One Community. <b>One Hiroma.</b></footer>
                     </article>
