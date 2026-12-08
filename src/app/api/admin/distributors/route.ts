@@ -1,3 +1,4 @@
+import { nextDistributorStatus } from '@/app/lib/distributorStatus'
 import { withAdminActivity } from '@/app/lib/adminActivity'
 import { NextRequest, NextResponse } from 'next/server'
 import { getCurrentUser, hashPassword } from '@/app/lib/auth'
@@ -516,7 +517,7 @@ export async function PATCH(req: NextRequest) {
 
     const profile = await prisma.distributorProfile.findUnique({
       where: { user_id: distributor_id },
-      select: { dist_level: true, id: true },
+      select: { dist_level: true, id: true, is_active: true },
     })
     if (!profile) {
       return NextResponse.json(
@@ -531,7 +532,7 @@ export async function PATCH(req: NextRequest) {
         where: { id: distributor_id },
         select: { status: true },
       })
-      const newStatus = current?.status === 'active' ? 'inactive' : 'active'
+      const newStatus = nextDistributorStatus(current?.status || 'inactive',profile.is_active)
       await prisma.$transaction(async tx => {
         await tx.user.update({ where: { id: distributor_id }, data: { status: newStatus } })
         await tx.distributorProfile.update({ where: { user_id: distributor_id }, data: { is_active: newStatus === 'active' } })
