@@ -1,6 +1,7 @@
 'use client'
 
 import { useState, useEffect, useCallback, useRef } from 'react'
+import { validateIdentityDocument } from '@/app/lib/identityDocumentInput'
 import { useRouter } from 'next/navigation'
 import {
   buildPersonName,
@@ -461,6 +462,13 @@ export default function AdminRegisterResellerPage() {
 
   // Step 4 — Register
   const handleRegister = async () => {
+    try {
+      validateIdentityDocument(form.identity_document_type,form.identity_document_number)
+    } catch(error) {
+      setFormError(error instanceof Error ? error.message : 'Please check the presented ID.')
+      return
+    }
+
     if (
       !form.full_name ||
       !form.username ||
