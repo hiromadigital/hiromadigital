@@ -1,10 +1,11 @@
 "use client";
 
 import { validateIdentityDocument } from '@/app/lib/identityDocumentInput'
+import { REGISTRATION_DRAFT_PREFIX, readRegistrationDraft, sanitizeRegistrationDraft } from '@/app/lib/registrationDraft'
 import { recoverableFinancialFetch } from '@/app/lib/recoverableFinancialRequest'
 import FinancialOperationRecovery from '@/app/components/registration/FinancialOperationRecovery'
 
-import { useState, useEffect, useCallback, Suspense } from "react";
+import { useState, useEffect, useCallback, useRef, Suspense } from "react";
 import { useSearchParams } from "next/navigation";
 import { useRouter } from "next/navigation";
 import {
@@ -160,6 +161,73 @@ function CityRegisterResellerPageInner() {
     message: string;
   } | null>(null);
 
+  const draftKey = useRef('');
+  const draftRestored = useRef(false);
+  const [draftReady,setDraftReady] = useState(false);
+  const [draftNotice,setDraftNotice] = useState('');
+  const [draftPinBlocked,setDraftPinBlocked] = useState(false);
+  const [draftRetry,setDraftRetry] = useState(0);
+
+  useEffect(()=>{
+    let cancelled=false;
+    void (async()=>{
+      try {
+        const auth=await fetch('/api/auth/me',{cache:'no-store'});
+        const me=await auth.json();
+        if(!auth.ok || !me.user?.id) throw new Error('Sign in again to restore your registration draft.');
+        const actor=`${me.user.id}:${me.user.username}`;
+        const key=REGISTRATION_DRAFT_PREFIX+actor+':'+(searchParams.get('pos_intake')||'direct');
+        if(cancelled)return;
+        draftKey.current=key;
+        // A different signed-in encoder must not inherit this tab's applicant details.
+        for(let i=sessionStorage.length-1;i>=0;i--){const k=sessionStorage.key(i);if(k?.startsWith(REGISTRATION_DRAFT_PREFIX)&&k!==key)sessionStorage.removeItem(k)}
+        const draft=readRegistrationDraft(sessionStorage.getItem(key));
+        if(!draft){sessionStorage.removeItem(key);return;}
+        draftRestored.current=true;
+        setForm(current=>({...current,...draft.form,password:'',confirmPassword:'',identity_document_number:''}) as typeof current);
+        setLocation(current=>({...current,...draft.location}) as typeof current);
+        setStep(draft.step as 1|2|3|4);
+        setReferralInput(draft.referralInput);
+        setReferralData(draft.referralData as unknown as VerifiedReferral);
+        setSelectedSlot(draft.selectedSlot as unknown as SelectedSlot);
+        setPosIntakeId(String(draft.pos.id||''));setPosIntakeReceipt(String(draft.pos.receipt||''));
+        setPosSponsorFullName(String(draft.pos.sponsorName||''));setPosRequestedUpline(String(draft.pos.upline||''));
+        setPosUplineFullName(String(draft.pos.uplineName||''));setPosRequestedPosition((draft.pos.position||'') as 'left'|'right'|'');
+        setDraftNotice('Draft restored at your previous step. Re-enter the ID number and review/generated password before submitting. Your PIN and placement will be rechecked; nothing is submitted automatically.');
+        if(draft.pinId){
+          setDraftPinBlocked(true);
+          const receipt=await fetch(`/api/city/financial-operations?kind=registration&source_id=${encodeURIComponent(draft.pinId)}`,{cache:'no-store'});
+          const recovery=await receipt.json();
+          if(!receipt.ok)throw new Error('Draft saved, but the original transaction cannot be checked. Use Transaction Recovery before continuing.');
+          if(recovery.state==='completed'){
+            if(cancelled)return;
+            setSuccessData({...recovery.result.reseller,address:['street','barangay_name','city_muni_name','province_name','region_name','zip_code'].map(key=>draft.location[key]).filter(Boolean).join(', '),birthday:String(draft.form.birthday||''),package:recovery.result.package||null});
+            sessionStorage.removeItem(key);setDraftNotice('The original registration already completed. Its result was recovered without creating another account.');return;
+          }
+          const response=await fetch('/api/city/pins/verify',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({pin_id:draft.pinId})});
+          const verified=await response.json();
+          if(cancelled)return;
+          if(!response.ok)throw new Error(verified.error||'The saved PIN is no longer available. Check Transaction Recovery.');
+          setPinData(verified.pin);setPinInput(verified.pin.pin_code);setDraftPinBlocked(false);
+        }
+      }catch(error){if(!cancelled)setDraftNotice(error instanceof Error?error.message:'Unable to restore draft.');}
+      finally{if(!cancelled)setDraftReady(true);}
+    })();
+    return()=>{cancelled=true};
+  },[draftRetry]);
+
+  useEffect(()=>{
+    if(!draftReady || !draftKey.current)return;
+    try{
+      const previous=readRegistrationDraft(sessionStorage.getItem(draftKey.current));
+      if(successData || (!pinData && !previous?.pinId && !form.full_name && !location.street && !referralInput)) {sessionStorage.removeItem(draftKey.current);return;}
+      // During a failed PIN recheck, preserve its original reference for recovery.
+      const draft=sanitizeRegistrationDraft({step,form,location,pinId:pinData?.id||previous?.pinId||'',referralInput,referralData,selectedSlot,
+        pos:{id:posIntakeId,receipt:posIntakeReceipt,sponsorName:posSponsorFullName,upline:posRequestedUpline,uplineName:posUplineFullName,position:posRequestedPosition}});
+      sessionStorage.setItem(draftKey.current,JSON.stringify(draft));
+    }catch{setDraftNotice('This browser cannot save the draft. Keep this tab open; refreshing may lose your entries.');}
+  },[draftReady,step,form,location,pinData,referralInput,referralData,selectedSlot,posIntakeId,posIntakeReceipt,posSponsorFullName,posRequestedUpline,posUplineFullName,posRequestedPosition,successData]);
+
   // Load regions
   useEffect(() => {
     fetch("https://psgc.gitlab.io/api/regions/")
@@ -291,6 +359,8 @@ function CityRegisterResellerPageInner() {
     .join(", ");
 
   const resetForm = useCallback(() => {
+    if(draftKey.current)sessionStorage.removeItem(draftKey.current);
+    setDraftNotice('');setDraftPinBlocked(false);draftRestored.current=false;
     setStep(1);
     setPinInput("");
     setPinData(null);
@@ -346,6 +416,7 @@ function CityRegisterResellerPageInner() {
   // upline, and leg are immutable; PIN verification and final review remain
   // deliberate encoder actions.
   useEffect(() => {
+    if(!draftReady || draftRestored.current)return;
     const intakeId = searchParams.get("pos_intake");
     if (!intakeId) return;
     fetch(
@@ -412,11 +483,12 @@ function CityRegisterResellerPageInner() {
             : "Unable to load POS registration handoff.",
         ),
       );
-  }, [searchParams]);
+  }, [searchParams,draftReady]);
 
   // Step 1 — Verify PIN
   // Auto-fill and verify PIN from URL param
   useEffect(() => {
+    if(!draftReady || draftRestored.current)return;
     const pinFromUrl = searchParams.get("pin");
     if (pinFromUrl) {
       setPinInput(pinFromUrl.toUpperCase());
@@ -435,7 +507,7 @@ function CityRegisterResellerPageInner() {
         }
       }, 300);
     }
-  }, []);
+  }, [draftReady]);
 
   const verifyPin = async () => {
     if (!pinInput.trim()) {
@@ -570,6 +642,8 @@ function CityRegisterResellerPageInner() {
   };
   // Step 4 — Register
   const handleRegister = async () => {
+    if(draftPinBlocked){setFormError('Check the saved PIN and original transaction before continuing.');return;}
+
     try {
       validateIdentityDocument(form.identity_document_type,form.identity_document_number)
     } catch(error) {
@@ -752,8 +826,11 @@ function CityRegisterResellerPageInner() {
     );
   };
 
+  if(!draftReady)return <p role="status" className="p-6 text-sm text-gray-500">Restoring registration draft…</p>;
+
   return (
     <div className="max-w-2xl mx-auto">
+      {draftNotice && <div role="status" className="mb-4 rounded-xl border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900">{draftNotice}{draftPinBlocked && <button type="button" className="ml-2 underline" onClick={()=>{setDraftReady(false);setDraftRetry(x=>x+1)}}>Recheck original PIN</button>}</div>}
       <FinancialOperationRecovery />
       {posIntakeReceipt && (
         <div className="mb-4 rounded-xl border border-emerald-200 bg-emerald-50 p-4 text-sm text-emerald-900">
@@ -1812,9 +1889,9 @@ function CityRegisterResellerPageInner() {
                   <div className="flex justify-between text-xs">
                     <span className="text-gray-500">Birth date</span>
                     <span className="font-medium text-[#0D1B3E]">
-                      {new Intl.DateTimeFormat("en-PH", {
+                      {successData.birthday && !Number.isNaN(Date.parse(`${successData.birthday}T00:00:00`)) ? new Intl.DateTimeFormat("en-PH", {
                         dateStyle: "long",
-                      }).format(new Date(`${successData.birthday}T00:00:00`))}
+                      }).format(new Date(`${successData.birthday}T00:00:00`)) : "—"}
                     </span>
                   </div>
                   <div className="flex justify-between text-xs">
