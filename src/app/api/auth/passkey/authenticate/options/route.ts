@@ -4,6 +4,7 @@ import prisma from '@/app/lib/prisma'
 import { getPasskeyConfig, issuePasskeyChallenge } from '@/app/lib/passkeys'
 import { getPasskeyAuthenticationUserId, normalizePasskeyResponseTiming } from '@/app/lib/passkeyAuthentication'
 import { isLoginPortal } from '@/app/lib/loginPortal'
+import { requestHostname, isPortalAllowedOnHost } from '@/app/lib/portalDomain'
 
 export async function POST(req: NextRequest) {
   const startedAt = performance.now()
@@ -12,7 +13,7 @@ export async function POST(req: NextRequest) {
     let memberPortal = false
     try {
       const body = await req.json()
-      memberPortal = isLoginPortal(body.portal) && (body.portal === 'member' || body.portal === 'distributor' || body.portal === 'admin')
+      memberPortal = isLoginPortal(body.portal) && isPortalAllowedOnHost(requestHostname(req),body.portal)
       if (typeof body.username === 'string') username = body.username.trim().toLowerCase()
     } catch {
       // Malformed requests are rejected below without issuing a challenge.

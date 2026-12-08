@@ -13,7 +13,7 @@ import prisma from './prisma'
 export async function withAdminActivity(req: NextRequest, action: () => Promise<Response>): Promise<Response> {
   const user = await getCurrentUser()
   if (!user || user.role !== 'admin') return action()
-  if (user.is_admin_delegate && req.nextUrl.pathname !== '/api/admin/account-security') return NextResponse.json({ error: 'This admin role cannot make direct changes. An approval workflow is required.' }, { status: 403 })
+  if (user.is_admin_delegate && !['/api/admin/account-security','/api/admin/change-requests'].includes(req.nextUrl.pathname)) return NextResponse.json({ error: 'This admin role cannot make direct changes. An approval workflow is required.' }, { status: 403 })
   const context = {
     ...adminActorMetadata(user), ...getClientInfo(req),
     audit_request_id: randomUUID(), method: req.method, path: req.nextUrl.pathname,

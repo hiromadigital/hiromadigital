@@ -2642,3 +2642,27 @@ model AdminAccessAccount {
   @@index([owner_id, created_at])
   @@map("admin_access_accounts")
 }
+
+model AdminChangeRequest {
+  id                String   @id
+  owner_id          String
+  maker_id          String
+  maker_name        String
+  client_request_id String
+  action            String
+  target_id         String?
+  reason            String
+  before_values     Json
+  proposed_values   Json
+  status            String   @default("pending")
+  reviewer_id       String?
+  reviewer_name     String?
+  decision_reason   String?
+  applied_target_id String?
+  created_at        DateTime @default(now()) @db.Timestamptz(6)
+  decided_at        DateTime? @db.Timestamptz(6)
+
+  @@unique([owner_id, maker_id, client_request_id])
+  @@index([owner_id, status, created_at(sort: Desc)], map: "admin_change_requests_owner_status_created_idx")
+  @@map("admin_change_requests")
+}

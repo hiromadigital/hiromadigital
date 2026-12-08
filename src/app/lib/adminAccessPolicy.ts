@@ -2,8 +2,8 @@ import { ADMIN_STAFF_MODULES, adminStaffPermissionForPath } from './staffPermiss
 
 export const ADMIN_ACCESS_ROLES = [
   { key: 'viewer', label: 'Viewer', description: 'Read dashboards, reports and activity logs.' },
-  { key: 'maker', label: 'Maker', description: 'Prepares proposed changes once approval workflows are enabled. Direct changes are blocked.' },
-  { key: 'approver', label: 'Approver', description: 'Reviews another admin’s requests once approval workflows are enabled. Direct changes are blocked.' },
+  { key: 'maker', label: 'Maker', description: 'Submits Product and System Settings changes for independent approval. Direct changes are blocked.' },
+  { key: 'approver', label: 'Approver', description: 'Approves or rejects another admin’s Product and System Settings requests. Cannot approve their own requests.' },
 ] as const
 export type AdminAccessRole = typeof ADMIN_ACCESS_ROLES[number]['key']
 export const ADMIN_VIEW_PERMISSIONS = ADMIN_STAFF_MODULES.map(({ key }) => `${key}:view`)
@@ -13,7 +13,11 @@ export function isAdminOwner(user: { role: string; is_staff?: boolean; is_admin_
   return Boolean(user?.role === 'admin' && !user.is_staff && !user.is_admin_delegate)
 }
 
-export function canDelegateAccess(path: string, method: string): boolean {
+export function canDelegateAccess(path: string | undefined, method: string): boolean {
+  if (!path) return false
+  // The handler checks the fresh role, owner, and independent actor before any write.
+  if (path === '/api/admin/change-requests' && ['GET','POST','PATCH'].includes(method)) return true
+  if (path === '/dashboard/admin/change-requests' && method === 'GET') return true
   // Authentication includes logout and credential self-service. Each handler enforces its own actor checks.
   if (path === '/api/auth/me' && method === 'GET') return true
   if (path === '/api/auth/logout' && method === 'POST') return true

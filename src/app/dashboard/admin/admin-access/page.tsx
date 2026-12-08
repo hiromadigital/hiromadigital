@@ -41,7 +41,7 @@ export default function AdminAccessPage() {
   return <section className="mx-auto max-w-6xl space-y-5">
     <div><p className="text-[10px] font-semibold uppercase tracking-[.2em] text-[#C9A84C]">Hiroma HQ · Security</p><h1 className="mt-1 text-2xl font-semibold text-[#0D1B3E]">Admin Access</h1><p className="mt-1 text-sm text-gray-500">Manage individual governance accounts. Employee accounts remain in Staff Access.</p></div>
     <div className="grid gap-3 sm:grid-cols-3">{ADMIN_ACCESS_ROLES.map(role => <div key={role.key} className="rounded-2xl border border-[#0D1B3E]/10 bg-white p-4"><h2 className="text-sm font-semibold text-[#0D1B3E]">{role.label}</h2><p className="mt-1 text-xs leading-relaxed text-gray-500">{role.description}</p></div>)}</div>
-    <p className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-xs leading-relaxed text-amber-900">Viewer access is available. Maker and Approver accounts currently have read-only access too; submitting and approving changes will require the approval workflow. No delegated admin can process changes directly.</p>
+    <p className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-xs leading-relaxed text-amber-900">Makers submit Product and System Settings changes in Change Approvals. An independent Approver or Owner must approve before changes take effect. Viewers can read requests and history. Other delegated actions remain read-only.</p>
     {error && <p role="alert" className="rounded-xl bg-red-50 p-3 text-sm text-red-700">{error}</p>}
     {success && <p role="status" className="rounded-xl bg-green-50 p-3 text-sm text-green-700">{success}</p>}
     <div className="grid gap-5 xl:grid-cols-[1fr_1fr]">

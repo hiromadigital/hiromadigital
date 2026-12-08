@@ -25,7 +25,7 @@ test('employee staff and delegated admins cannot manage admin accounts', () => {
   assert.equal(isAdminAccessRole('maker'), true)
   assert.equal(isAdminAccessRole('approver'), true)
 })
-test('delegated admin roles are read only until the approval workflow exists', () => {
+test('delegated admin direct writes remain blocked outside dedicated self-service and approvals', () => {
   for (const path of ['/api/admin/products', '/api/admin/payouts', '/api/admin/settings', '/api/payment-methods', '/api/pin-requests']) {
     for (const method of ['POST','PATCH','PUT','DELETE']) assert.equal(canDelegateAccess(path, method), false)
   }

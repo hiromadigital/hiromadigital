@@ -11,6 +11,7 @@ import { firstAdminStaffRoute, firstCityStaffRoute } from '@/app/lib/staffPermis
 import { consumeLoginAllowance, resetLoginAccountFailures } from '@/app/lib/loginRateLimit'
 import { normalizeLoginIdentifier } from '@/app/lib/loginRateLimitPolicy'
 import { getMaintenanceState } from '@/app/lib/maintenanceMode'
+import { requestHostname, isPortalAllowedOnHost } from '@/app/lib/portalDomain'
 
 const LOGIN_TIMING_DECOY_HASH = '$2b$12$Z2wP7Y3VVNwvktXxUkqwaunHHoM0EztrFeg3tHL.AHH.qQ5/3rovO'
 
@@ -23,6 +24,9 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: 'Invalid login portal.' }, { status: 400 })
     }
     const portal = requestedPortal === undefined ? 'legacy' : requestedPortal
+    if (!isPortalAllowedOnHost(requestHostname(req),portal)) {
+      return NextResponse.json({error:'Use the login page assigned to this portal domain.'},{status:403})
+    }
 
     if (typeof username !== 'string' || typeof password !== 'string' || !username.trim() || !password || username.length > 100 || password.length > 1024) {
       return NextResponse.json({ error: 'Username and password are required.' }, { status: 400 })

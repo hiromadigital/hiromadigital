@@ -9,6 +9,7 @@ import { isRealPasskeyChallenge } from '@/app/lib/passkeyAuthentication'
 import { persistVerifiedPasskeyCounter } from '@/app/lib/passkeyCounter'
 import { createRequiredAuditLog, formatMemberId, getClientInfo } from '@/app/lib/auditLog'
 import { isLoginPortal, isRoleAllowedInPortal } from '@/app/lib/loginPortal'
+import { requestHostname, isPortalAllowedOnHost } from '@/app/lib/portalDomain'
 
 const authenticationFailed = () => NextResponse.json(
   { error: 'Passkey sign-in failed. Use your password or try again.' },
@@ -22,6 +23,7 @@ export async function POST(req: NextRequest) {
     if (!challenge || !isRealPasskeyChallenge(challenge.user_id)) return authenticationFailed()
     const body = await req.json() as AuthenticationResponseJSON & { portal?: unknown }
     if (!isLoginPortal(body.portal) || (body.portal !== 'member' && body.portal !== 'distributor' && body.portal !== 'admin')) return authenticationFailed()
+    if (!isPortalAllowedOnHost(requestHostname(req),body.portal)) return authenticationFailed()
     const response = body as AuthenticationResponseJSON
     const credential = await prisma.passkeyCredential.findUnique({ where: { credential_id: response.id }, include: { user: true } })
     if (!credential || credential.user_id !== challenge.user_id || !isPasskeyEligible(credential.user)) return authenticationFailed()

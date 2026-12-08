@@ -38,16 +38,12 @@ export function LoginPortal({ portal = 'legacy' }: LoginPageProps) {
     scene.style.setProperty('--cursor-x', `${event.clientX - bounds.left}px`)
     scene.style.setProperty('--cursor-y', `${event.clientY - bounds.top}px`)
     scene.style.setProperty('--cursor-opacity', '1')
-    scene.style.setProperty('--tilt-x', `${((event.clientY - bounds.top) / bounds.height - 0.5) * -5}deg`)
-    scene.style.setProperty('--tilt-y', `${((event.clientX - bounds.left) / bounds.width - 0.5) * 6}deg`)
     scene.style.setProperty('--sphere-x', `${((event.clientX - bounds.left) / bounds.width - 0.5) * -28}px`)
     scene.style.setProperty('--sphere-y', `${((event.clientY - bounds.top) / bounds.height - 0.5) * -20}px`)
   }
 
   const handlePointerLeave = () => {
     sceneRef.current?.style.setProperty('--cursor-opacity', '0')
-    sceneRef.current?.style.setProperty('--tilt-x', '0deg')
-    sceneRef.current?.style.setProperty('--tilt-y', '0deg')
     sceneRef.current?.style.setProperty('--sphere-x', '0px')
     sceneRef.current?.style.setProperty('--sphere-y', '0px')
   }

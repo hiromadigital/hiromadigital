@@ -70,6 +70,7 @@ function requiredModulePermission(module: AdminStaffModule, method: string, acti
 }
 
 export function adminStaffPermissionForPath(pathname: string, method = 'GET'): AdminStaffPermission | '__owner_only__' | null {
+  if (pathname === '/dashboard/admin/change-requests' || pathname === '/api/admin/change-requests') return '__owner_only__'
   if (pathname.startsWith('/dashboard/admin/admin-access') || pathname.startsWith('/api/admin/admin-access')) return '__owner_only__'
   if (pathname.startsWith('/api/reward-stock-replacements')) return requiredModulePermission('inventory', method, 'manage')
   if (pathname.startsWith('/api/auth/')) return null
