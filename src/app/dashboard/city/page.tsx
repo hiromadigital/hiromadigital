@@ -72,6 +72,7 @@ interface Stats {
   packagePinRemittance: number
   packageCustomerPayments: number
   packageUnitsSold: number
+  branchRegistrationCompanyGrossMargin?: number | null
   registrationProductProfit: number
   combinedProductRevenue: number
   combinedProductCost: number
@@ -399,7 +400,7 @@ export default function CityDashboardPage() {
               </button>
 
               <div className="rounded-xl border border-[#1a7a4a]/25 bg-[#e2f5e9] p-5">
-                <p className="text-xs uppercase tracking-wide font-semibold text-[#187443]">{accountLabel} gross profit</p>
+                <p className="text-xs uppercase tracking-wide font-semibold text-[#187443]">{stats.accountType === 'branch' ? 'Branch product margin (funding allocation excluded)' : 'City Distributor gross profit'}</p>
                 <p className="text-3xl font-bold text-[#08703c] mt-1">{fmt(stats.totalProfit)}</p>
                 <p className="text-xs leading-relaxed text-[#187443] mt-1">Sales − product cost; before operating expenses or refunds</p>
               </div>
@@ -635,7 +636,7 @@ export default function CityDashboardPage() {
               {[
                 { title: '1. Reseller Repeat Orders', revenue: stats.resellerProductOrders.revenue, cost: stats.resellerProductOrders.cost, profit: stats.resellerProductOrders.profit, units: stats.resellerProductOrders.units, color: '#ffffff', background: '#14264f', border: '#14264f', description: 'Products sold to existing reseller accounts at reseller price.' },
                 { title: '2. Non-member / SRP Sales', revenue: stats.walkInProductOrders.revenue, cost: stats.walkInProductOrders.cost, profit: stats.walkInProductOrders.profit, units: stats.walkInProductOrders.units, color: '#ffffff', background: '#14264f', border: '#14264f', description: 'Walk-in or non-member products sold at SRP price.' },
-                { title: '3. New Reseller Registrations', revenue: stats.packageRevenue, cost: stats.packageCost, profit: stats.registrationProductProfit, units: stats.packageUnitsSold, color: '#ffffff', background: '#14264f', border: '#14264f', description: `${accountLabel} product value inside new reseller packages. PIN allocation is excluded from ${accountLabel} income.` },
+                { title: '3. New Reseller Registrations', revenue: stats.packageRevenue, cost: stats.packageCost, profit: stats.registrationProductProfit, units: stats.packageUnitsSold, color: '#ffffff', background: '#14264f', border: '#14264f', description: stats.accountType === 'branch' ? 'Product-margin component only. Company registration gross margin also includes the funding allocation, shown separately below.' : `${accountLabel} product value inside new reseller packages. PIN allocation is excluded from ${accountLabel} income.` },
               ].map(channel => (
                 <div key={channel.title} className="rounded-2xl border p-5 shadow-md" style={{ backgroundColor: channel.background, borderColor: channel.border, textShadow: '0 1px 2px rgba(0, 0, 0, 0.38)' }}>
                   <p className="text-base font-extrabold leading-6 text-white drop-shadow-sm">{channel.title}</p>
@@ -767,7 +768,8 @@ export default function CityDashboardPage() {
             <StatCard label={`${stats.period.label} Completed Registrations`} value={stats.registrationCount.toLocaleString()} color="#0D1B3E" icon="✅" sub="One used PIN per completed reseller registration" />
             <StatCard label="Registration Product Sales" value={fmt(stats.packageRevenue)} color="#2563eb" icon="🎁" sub={`${accountLabel} product value; prepaid PIN allocation excluded`} />
             <StatCard label="Registration Product Cost" value={fmt(stats.packageCost)} color="#e05252" icon="🏷️" sub="Historical product acquisition cost" />
-            <StatCard label="Registration Gross Profit" value={fmt(stats.registrationProductProfit)} color="#1a7a4a" icon="📈" sub="Product sales minus product cost" />
+            <StatCard label={stats.accountType === 'branch' ? 'Registration Product Margin' : 'Registration Gross Profit'} value={fmt(stats.registrationProductProfit)} color="#1a7a4a" icon="📈" sub="Product sales minus product cost" />
+            {stats.accountType === 'branch' && <StatCard label="Company Registration Gross Margin" value={fmt(stats.branchRegistrationCompanyGrossMargin ?? 0)} color="#9a6f1e" icon="📊" sub="Customer payments minus HQ product cost; before referral/binary allocations and operating costs. Includes funding allocation, not extra wallet income." />}
           </div>
           <div className="bg-white rounded-2xl border border-[#0D1B3E]/8 overflow-hidden">
             <div className="px-5 py-4 border-b border-[#0D1B3E]/8">

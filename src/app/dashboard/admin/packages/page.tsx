@@ -13,6 +13,7 @@ interface Product {
   price: number
   reseller_price: number
   city_price: number
+  branch_price: number
   cost_price: number
   type: string
 }
@@ -33,6 +34,7 @@ interface UpgradePath {
 }
 
 interface Package {
+  branch_registration_pin_reference?: number
   registration_customer_price?: number | null
   registration_product_value?: number | null
   id: string
@@ -93,6 +95,8 @@ export default function PackagesPage() {
   const cityProductCost = selectedProducts.length > 0 && selectedProducts.every(sp => products.some(p => p.id === sp.product_id))
     ? selectedProducts.reduce((sum, sp) => { const product = products.find(p => p.id === sp.product_id)!; return sum + (Number(product.city_price) || Number(product.cost_price)) * sp.quantity }, 0)
     : null
+  const branchResellerValue = cityProductCost == null ? null : selectedProducts.reduce((sum, sp) => { const p = products.find(p => p.id === sp.product_id)!; return sum + (Number(p.reseller_price) || Number(p.price)) * sp.quantity }, 0)
+  const branchProductCost = cityProductCost == null ? null : selectedProducts.reduce((sum, sp) => { const p = products.find(p => p.id === sp.product_id)!; return sum + (Number(p.branch_price) || Number(p.cost_price)) * sp.quantity }, 0)
   const [upgradePaths, setUpgradePaths] = useState<UpgradePath[]>([])
   const [formLoading, setFormLoading] = useState(false)
   const [formError, setFormError]     = useState('')
@@ -331,12 +335,13 @@ export default function PackagesPage() {
                 <div>
                   <h3 className="text-white font-semibold text-sm">{pkg.name}</h3>
                   <p className="text-[#C9A84C] text-xs mt-0.5">
-                    Standard / Branch PIN allocation: ₱{Number(pkg.price).toLocaleString()}
+                    Branch registration funding reference: ₱{Number(pkg.branch_registration_pin_reference ?? pkg.price).toLocaleString()}
                   </p>
+                  <p className="text-[#e8f7ef] text-xs mt-0.5">Branch internal transfer payment: ₱0</p>
                   {pkg.registration_customer_price != null && <p className="text-[#C9A84C] text-xs mt-0.5">City registration: PHP {Number(pkg.registration_customer_price).toLocaleString()} · City PIN: PHP {(Number(pkg.registration_customer_price) - Number(pkg.registration_product_value)).toLocaleString()}</p>}
                   {pkg.products.length > 0 && (
                     <p className="text-[#e8f7ef] text-xs mt-0.5">
-                      Standard / Branch registration price: ₱{pkg.products.reduce((s, p) => s + Number(p.product.price || p.product.reseller_price || 0) * p.quantity, 0).toLocaleString()}
+                      Standard / Branch registration price: ₱{pkg.registration_customer_price != null ? Number(pkg.registration_customer_price).toLocaleString() : pkg.products.reduce((s, p) => s + Number(p.product.price || p.product.reseller_price || 0) * p.quantity, 0).toLocaleString()}
                     </p>
                   )}
                 </div>
@@ -440,10 +445,21 @@ export default function PackagesPage() {
                     className="w-full bg-[#F0F2F8] border border-[#0D1B3E]/15 rounded-lg px-3 py-2 text-sm outline-none focus:border-[#C9A84C]" />
                 </div>
                 <div>
-                  <label className="block text-xs text-gray-400 mb-1">Standard / Branch PIN Price (PHP) <span className="text-[#C9A84C]">*</span></label>
+                  {explicitPricing ? (
+                    <div className="rounded-lg border border-[#C9A84C]/30 bg-[#fef9ee] p-3 text-xs text-[#0D1B3E] space-y-2" aria-live="polite">
+                      <p className="font-semibold">Automatically calculated registration allocations</p>
+                      <p>City PIN purchase price: PHP {Number.isFinite(effectivePinPrice) ? effectivePinPrice.toLocaleString() : 'Complete pricing below'}</p>
+                      <p>Branch funding reference: {branchResellerValue == null ? 'Select products below' : `PHP ${(Number(form.registration_customer_price) - branchResellerValue).toLocaleString()}`}</p>
+                      <p>Branch internal transfer payment: PHP 0</p>
+                      <p className="text-gray-500">Calculated from the registration total and product allocations below. The legacy fallback is not used for new PINs under this pricing.</p>
+                    </div>
+                  ) : <>
+                  <label className="block text-xs text-gray-400 mb-1">Legacy funding reference (used without explicit registration pricing) <span className="text-[#C9A84C]">*</span></label>
                   <input type="number" value={form.price} onChange={(e) => setForm({ ...form, price: e.target.value })}
                     placeholder="e.g. 2500"
                     className="w-full bg-[#F0F2F8] border border-[#0D1B3E]/15 rounded-lg px-3 py-2 text-sm outline-none focus:border-[#C9A84C]" />
+                  <p className="mt-2 text-xs text-gray-500">Branch internal transfer payment is ₱0. This legacy reference is used only without explicit registration pricing. When a total is set below, the Branch funding reference is calculated from that total minus regular reseller product value. It is not a Branch payment.</p>
+                  </>}
                 </div>
               </div>
 
@@ -541,18 +557,20 @@ export default function PackagesPage() {
               </div>
 
               <fieldset className="rounded-xl border border-[#C9A84C]/40 p-4 space-y-3">
-                <legend className="text-sm font-semibold text-[#0D1B3E]">City Distributor registration pricing (optional)</legend>
-                <p className="text-xs text-gray-500">Leave both blank to retain legacy SRP pricing. Applies only to newly issued City Distributor registration PINs. Branch registration keeps standard pricing. Regular orders and existing PINs keep their original pricing.</p>
-                <label className="block text-xs">Total registration price (PHP)
+                <legend className="text-sm font-semibold text-[#0D1B3E]">Reseller registration pricing (optional)</legend>
+                <p className="text-xs text-gray-500">Leave both blank to retain legacy SRP pricing. The total applies to newly issued City and Branch registration PINs. The discounted product allocation below applies only to franchise City Distributors. Regular orders and existing PINs keep their original pricing.</p>
+                <label className="block text-xs">Total reseller registration price — City and Branch (PHP)
                   <input type="number" min="0.01" step="0.01" value={form.registration_customer_price} onChange={e => setForm({ ...form, registration_customer_price: e.target.value })} className="mt-1 w-full rounded-lg border p-2" placeholder="2998" />
                 </label>
                 <label className="block text-xs">Product allocation retained by City Distributor (PHP)
                   <input type="number" min="0.01" step="0.01" value={form.registration_product_value} onChange={e => setForm({ ...form, registration_product_value: e.target.value })} className="mt-1 w-full rounded-lg border p-2" placeholder="1730" />
                 </label>
                 {explicitPricing && <div className="text-xs text-[#0D1B3E] space-y-1">
-                  <p>PIN allocation: PHP {Number.isFinite(effectivePinPrice) ? effectivePinPrice.toLocaleString() : '—'}</p>
+                  <p>City Distributor PIN purchase price: PHP {Number.isFinite(effectivePinPrice) ? effectivePinPrice.toLocaleString() : '—'}</p>
                   <p>City registration gross profit: PHP {cityProductCost == null ? 'Select products to calculate' : (Number(form.registration_product_value) - cityProductCost).toLocaleString()}</p>
-                  <p>Repeat orders use regular reseller prices. Branch registration retains standard package pricing and HQ acquisition cost.</p>
+                  {branchResellerValue != null && <p>Branch registration funding reference (not a payment): PHP {(Number(form.registration_customer_price) - branchResellerValue).toLocaleString()}</p>}
+                  {branchProductCost != null && <p>Company Branch gross margin before referral/binary allocations: PHP {(Number(form.registration_customer_price) - branchProductCost).toLocaleString()}</p>}
+                  <p>Repeat orders use regular reseller prices. Branch registration uses the same customer total, regular reseller product value and HQ acquisition cost.</p>
                 </div>}
               </fieldset>
               {/* Products in package */}

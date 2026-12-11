@@ -18,8 +18,6 @@ function locationCode(value: string | null | undefined): string {
 export async function POST(req: Request) {
   try {
     const user = await getCurrentUser()
-    const outlet = user ? await prisma.distributorProfile.findUnique({ where: { user_id: user.id }, select: { dist_level: true } }) : null
-    const isBranch = outlet?.dist_level === 'branch'
     if (!user || user.role !== 'city') return NextResponse.json({ error: 'Unauthorized.' }, { status: 401 })
 
     const body = await req.json()
@@ -273,7 +271,7 @@ export async function POST(req: Request) {
       registration_packages: registrationPackages.map((pkg) => ({
         id: pkg.id,
         name: pkg.name,
-        total: !isBranch && pkg.registration_customer_price != null ? Number(pkg.registration_customer_price) : pkg.products.reduce((sum, item) => sum + Number(item.product.price) * item.quantity, 0),
+        total: pkg.registration_customer_price != null ? Number(pkg.registration_customer_price) : pkg.products.reduce((sum, item) => sum + Number(item.product.price) * item.quantity, 0),
         products: pkg.products.map((item) => ({
           product_id: item.product_id,
           name: item.product.name,

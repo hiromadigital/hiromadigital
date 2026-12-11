@@ -92,10 +92,10 @@ test('legacy pricing stays unchanged; Branch uses its own acquisition cost', () 
     ...input,
     acquisitionTier: 'branch',
   })
-  assert.equal(branch.customerPayment, 2490)
+  assert.equal(branch.customerPayment, 2998)
   assert.equal(branch.resellerValue, 1830)
-  assert.equal(branch.pinAllocation, 660)
-  assert.equal(branch.products[0].customer_line_total_snapshot, undefined)
+  assert.equal(branch.pinAllocation, 1168)
+  assert.equal(branch.products[0].customer_line_total_snapshot, 2998)
   assert.equal(
     buildRegistrationPinSnapshot({ ...input, acquisitionTier: 'branch' })
       .resellerValue - 1500,
@@ -149,4 +149,49 @@ test('mixed product allocations sum exactly in centavos and reject incomplete or
       }),
     /cover/,
   )
+})
+
+test('company-owned Branch collects 2998 using HQ cost 100 and does not inherit City retention discount', () => {
+  const s = buildRegistrationPinSnapshot({
+    ...input,
+    acquisitionTier: 'branch',
+    products: [
+      {
+        ...input.products[0],
+        product: { ...product, branch_price: 100, cost_price: 100 },
+      },
+    ],
+  })
+  assert.equal(s.customerPayment, 2998)
+  assert.equal(s.resellerValue, 1830)
+  assert.equal(s.pinAllocation, 1168)
+  assert.equal(s.acquisitionCost, 1000)
+  assert.equal(s.customerPayment - s.acquisitionCost, 1998)
+  assert.equal(
+    s.customerPayment -
+      s.acquisitionCost -
+      s.directAllocation -
+      s.binaryAllocation,
+    1498,
+  )
+  assert.equal(s.products[0].srp_snapshot, 249)
+  assert.equal(s.products[0].reseller_price_snapshot, 183)
+})
+
+test('updated 170 City / 190 reseller prices preserve 100 registration margin and 20 repeat-order margin', () => {
+  const updated = {
+    ...input,
+    registration_product_value: 1800,
+    products: [{ ...input.products[0], product: { ...product, city_price: 170, reseller_price: 190, cost_price: 100, branch_price: 100 } }],
+  }
+  const city = buildRegistrationPinSnapshot(updated)
+  assert.equal(city.pinAllocation, 1198)
+  assert.equal(city.acquisitionCost, 1700)
+  assert.equal(city.resellerValue - city.acquisitionCost, 100)
+  const branch = buildRegistrationPinSnapshot({ ...updated, acquisitionTier: 'branch' })
+  assert.equal(branch.customerPayment, 2998)
+  assert.equal(branch.resellerValue, 1900)
+  assert.equal(branch.pinAllocation, 1098)
+  assert.equal(branch.customerPayment - branch.acquisitionCost, 1998)
+  assert.equal(updated.products[0].product.reseller_price - updated.products[0].product.city_price, 20)
 })

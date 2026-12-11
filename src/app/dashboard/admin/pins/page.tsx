@@ -25,7 +25,7 @@ interface UpgradePath {
   from_package: { id: string; name: string }
   products: Array<{ product_id: string; quantity: number; product: { name: string } }>
 }
-interface Package { city_registration_pin_price?: number; id: string; name: string; price: number; is_active: boolean; upgrade_paths_to: UpgradePath[] }
+interface Package { branch_registration_pin_reference?: number; city_registration_pin_price?: number; id: string; name: string; price: number; is_active: boolean; upgrade_paths_to: UpgradePath[] }
 interface CityDist {
   id: string
   full_name: string
@@ -478,7 +478,7 @@ export default function PinsPage() {
                   <option value="">Select package...</option>
                   {packages.filter((pkg) => form.pin_type !== 'upgrade' || !form.upgrade_from_package_id || pkg.upgrade_paths_to?.some((path) => path.from_package_id === form.upgrade_from_package_id)).map(p => {
                     const configuredPath = p.upgrade_paths_to?.find((path) => path.from_package_id === form.upgrade_from_package_id)
-                    return <option key={p.id} value={p.id}>{p.name} — {fmt(form.pin_type === 'upgrade' && configuredPath ? configuredPath.pin_price : (!isBranchTransfer ? p.city_registration_pin_price ?? p.price : p.price))}</option>
+                    return <option key={p.id} value={p.id}>{p.name} — {isBranchTransfer ? 'Funding reference: ' : 'Purchase price: '}{fmt(form.pin_type === 'upgrade' && configuredPath ? configuredPath.pin_price : (!isBranchTransfer ? p.city_registration_pin_price ?? p.price : p.branch_registration_pin_reference ?? p.price))}{isBranchTransfer ? ' · Transfer payment ₱0' : ''}</option>
                   })}
                 </select>
               </div>
@@ -525,6 +525,7 @@ export default function PinsPage() {
                 isBranchTransfer ? (
                   <div className="rounded-xl border border-[#4338ca]/20 bg-[#eef2ff] px-3 py-2">
                     <p className="text-xs font-semibold text-[#4338ca]">Internal Branch transfer · Sale ₱0</p>
+                    <p className="mt-1 text-[10px] text-[#4338ca]/75">The funding reference is for registration accounting, not a Branch payment. The reseller registration payment remains separate.</p>
                     <p className="mt-1 text-[10px] text-[#4338ca]/75">PINs will be in transit and cannot be used until this Branch receives the complete batch.</p>
                   </div>
                 ) : (
