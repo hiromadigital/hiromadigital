@@ -20,6 +20,7 @@ async function main(branch: boolean) {
       '20261204090000_admin_change_approvals',
       '20261211120000_explicit_registration_pricing',
       '20261211121000_correct_referral_manila_date',
+      '20261211130000_scope_registration_pricing_to_city',
     ])
       await fixture.owner.query(
         fs.readFileSync(`prisma/migrations/${name}/migration.sql`, 'utf8'),
@@ -50,7 +51,7 @@ async function main(branch: boolean) {
         [scenario.members[0]],
       )
       await fixture.owner.query(
-        'UPDATE packages SET price=1268,pairing_bonus_value=400,registration_customer_price=2998,registration_product_value=1730 WHERE id=$1',
+        'UPDATE packages SET price=660,pairing_bonus_value=400,registration_customer_price=2998,registration_product_value=1730 WHERE id=$1',
         [pkg],
       )
       await fixture.owner.query(
@@ -63,17 +64,17 @@ async function main(branch: boolean) {
       )
       await fixture.owner.query(
         `INSERT INTO pins(id,pin_code,package_id,city_dist_id,generated_by,status,pin_type,funding_order_id,pin_allocation_snapshot,registration_package_name_snapshot,registration_customer_payment_snapshot,registration_reseller_value_snapshot,registration_acquisition_cost_snapshot,registration_acquisition_tier_snapshot,registration_direct_allocation_snapshot,registration_binary_allocation_snapshot,registration_points_snapshot,registration_product_line_count_snapshot,registration_units_snapshot)
-    VALUES($1,UPPER($1),$2,$3,$4,'unused','registration',$5,1268,'Starter',2998,1730,${branch ? 1100 : 1630},'${branch ? 'branch' : 'city'}',300,200,400,1,10)`,
+    VALUES($1,UPPER($1),$2,$3,$4,'unused','registration',$5,${branch ? 660 : 1268},'Starter',${branch ? 2490 : 2998},${branch ? 1830 : 1730},${branch ? 1100 : 1630},'${branch ? 'branch' : 'city'}',300,200,400,1,10)`,
         [pin, pkg, scenario.seller, scenario.adminId, sale],
       )
       await fixture.owner.query(
-        `INSERT INTO pin_registration_product_snapshots(id,pin_id,product_id,quantity,srp_snapshot,reseller_price_snapshot,unit_acquisition_cost_snapshot,customer_line_total_snapshot,outlet_line_total_snapshot) VALUES($1,$2,$3,10,249,183,${branch ? 110 : 163},2998,1730)`,
+        `INSERT INTO pin_registration_product_snapshots(id,pin_id,product_id,quantity,srp_snapshot,reseller_price_snapshot,unit_acquisition_cost_snapshot,customer_line_total_snapshot,outlet_line_total_snapshot) VALUES($1,$2,$3,10,249,183,${branch ? 110 : 163},${branch ? 'NULL' : 2998},${branch ? 'NULL' : 1730})`,
         [randomUUID(), pin, scenario.product],
       )
       if (branch) {
         const transfer = randomUUID()
         await fixture.owner.query(
-          "INSERT INTO pin_transfers(id,reference_number,admin_id,recipient_id,initiated_by_actor_id,package_id,pin_type,quantity,unit_allocation,reference_value,sale_value,status,received_at,received_by_actor_id,updated_at) VALUES($1::uuid,$1::text,$2::text,$3::text,$2::uuid,$4,'registration',1,1268,1268,0,'received',now(),$3::uuid,now())",
+          "INSERT INTO pin_transfers(id,reference_number,admin_id,recipient_id,initiated_by_actor_id,package_id,pin_type,quantity,unit_allocation,reference_value,sale_value,status,received_at,received_by_actor_id,updated_at) VALUES($1::uuid,$1::text,$2::text,$3::text,$2::uuid,$4,'registration',1,660,660,0,'received',now(),$3::uuid,now())",
           [transfer, scenario.adminId, scenario.seller, pkg],
         )
         await fixture.owner.query(
@@ -154,6 +155,9 @@ async function main(branch: boolean) {
       }
       return { status: r.status, data }
     }
+    const catalog = await request('/api/city/packages')
+    assert.equal(catalog.status, 200, JSON.stringify(catalog))
+    assert.equal(catalog.data.packages.find((p: { id: string }) => p.id === pkg).price, branch ? 660 : 1268)
     const applicant = {
       name: 'Local Test Member',
       birthday: '1998-03-02',
@@ -168,10 +172,10 @@ async function main(branch: boolean) {
     assert.ok(plan.data.proposed_username)
     const verify = await request('/api/city/pins/verify', { pin_code: pin })
     assert.equal(verify.status, 200, JSON.stringify(verify))
-    assert.equal(verify.data.pin.package.customer_payment, 2998)
+    assert.equal(verify.data.pin.package.customer_payment, branch ? 2490 : 2998)
     assert.equal(
       verify.data.pin.package.registration_profit,
-      branch ? 630 : 100,
+      branch ? 730 : 100,
     )
     const body = {
       full_name: applicant.name,
@@ -232,11 +236,11 @@ async function main(branch: boolean) {
     )
     assert.equal(registration.status, 200, JSON.stringify(registration))
     assert.equal(registration.data.success, true)
-    assert.equal(registration.data.package.total_price, 2998)
-    assert.equal(registration.data.package.pin_price, 1268)
+    assert.equal(registration.data.package.total_price, branch ? 2490 : 2998)
+    assert.equal(registration.data.package.pin_price, branch ? 660 : 1268)
     assert.equal(
       registration.data.package.registration_profit,
-      branch ? 630 : 100,
+      branch ? 730 : 100,
     )
     const repeat = await request('/api/city/resellers', body)
     assert.equal(repeat.status, 200)
@@ -257,21 +261,29 @@ async function main(branch: boolean) {
     assert.equal(state.status, 'used')
     assert.equal(state.accounts, 1)
     assert.equal(state.stock, 10)
+    if (branch)
+      await assert.rejects(
+        fixture.runtime.query(
+          `INSERT INTO pin_registration_product_snapshots(id,pin_id,product_id,quantity,srp_snapshot,reseller_price_snapshot,unit_acquisition_cost_snapshot,customer_line_total_snapshot,outlet_line_total_snapshot) VALUES($1,$2,$3,10,249,183,110,2998,1730)`,
+          [randomUUID(), pin, scenario.product],
+        ),
+        /Only City Distributor/,
+      )
     const ledger = (
       await fixture.owner.query(
         'SELECT customer_payment,reseller_value,product_acquisition_cost,pin_allocation,registration_profit FROM registration_financials WHERE pin_id=$1',
         [pin],
       )
     ).rows[0]
-    assert.equal(Number(ledger.customer_payment), 2998)
-    assert.equal(Number(ledger.reseller_value), 1730)
-    assert.equal(Number(ledger.registration_profit), branch ? 630 : 100)
+    assert.equal(Number(ledger.customer_payment), branch ? 2490 : 2998)
+    assert.equal(Number(ledger.reseller_value), branch ? 1830 : 1730)
+    assert.equal(Number(ledger.registration_profit), branch ? 730 : 100)
     const dashboard = await request('/api/city/stats')
     assert.equal(dashboard.status, 200, JSON.stringify(dashboard))
     assert.equal(
       dashboard.data.stats.registrationProductProfit -
         dashboardBefore.data.stats.registrationProductProfit,
-      branch ? 630 : 100,
+      branch ? 730 : 100,
     )
     const login = await request('/api/auth/login', {
       username: body.username,

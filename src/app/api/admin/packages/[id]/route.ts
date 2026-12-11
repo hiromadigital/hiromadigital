@@ -50,7 +50,7 @@ export async function PUT(
       const priorPricing = await tx.package.findUniqueOrThrow({ where: { id }, select: { price: true, direct_referral_bonus: true, pairing_bonus_value: true, registration_customer_price: true, registration_product_value: true } })
       const registrationConfig = registrationPackageConfig(
         registration_customer_price === undefined ? priorPricing.registration_customer_price : registration_customer_price,
-        registration_product_value === undefined ? priorPricing.registration_product_value : registration_product_value, price)
+        registration_product_value === undefined ? priorPricing.registration_product_value : registration_product_value)
 
       const sourcePackageIds = normalizedUpgradePaths.map((path) => path.from_package_id)
       if (sourcePackageIds.length > 0) {

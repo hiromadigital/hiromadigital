@@ -74,7 +74,9 @@ test(
           day,
         )
       }
-      const input = {
+      sql(readFileSync('prisma/migrations/20261211130000_scope_registration_pricing_to_city/migration.sql', 'utf8'))
+    sql("INSERT INTO packages(id,name,price,direct_referral_bonus,pairing_bonus_value,point_php_value,registration_customer_price,registration_product_value) VALUES('00000000-0000-4000-8000-000000000001','City-only pricing fixture',660,300,400,10,2998,1730)")
+    const input = {
         packageId: 'starter',
         packageName: 'Starter',
         configuredPinPrice: 1268,

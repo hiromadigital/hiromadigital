@@ -93,6 +93,7 @@ export async function GET(req: NextRequest) {
     }
     const packagesWithCap = packages.map(p => ({
       ...p,
+      city_registration_pin_price: p.registration_customer_price != null ? Number(p.registration_customer_price) - Number(p.registration_product_value) : Number(p.price),
       point_php_value: PRODUCT_BINARY_BASE_POINTS,
       daily_product_pairing_cap: getProductBinaryDailyCap(p.name),
       product_binary_cap_enabled: true,
@@ -130,7 +131,7 @@ export async function POST(req: NextRequest) {
     if (!name || !price || !direct_referral_bonus || !pairing_bonus_value || !point_php_value) {
       return NextResponse.json({ error: 'All required fields must be filled.' }, { status: 400 })
     }
-    const registrationConfig = registrationPackageConfig(registration_customer_price, registration_product_value, price)
+    const registrationConfig = registrationPackageConfig(registration_customer_price, registration_product_value)
     assertRegistrationPinFunding(price, direct_referral_bonus, pairing_bonus_value)
 
     let newPkg: any

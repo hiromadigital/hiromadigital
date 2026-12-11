@@ -6,6 +6,8 @@ import { calculatePackageEconomics } from '@/app/lib/package-economics'
 export async function GET(req: NextRequest) {
   try {
     const user = await getCurrentUser()
+    const outlet = user ? await prisma.distributorProfile.findUnique({ where: { user_id: user.id }, select: { dist_level: true } }) : null
+    const isBranch = outlet?.dist_level === 'branch'
     if (!user || !['city', 'provincial', 'regional', 'admin'].includes(user.role)) {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
     }
@@ -45,7 +47,7 @@ export async function GET(req: NextRequest) {
         name: pkg.name,
         pairing_bonus_value: Number(pkg.pairing_bonus_value || 0),
         price: pkg.products.length > 0
-          ? calculatePackageEconomics(pkg.products, pkg).pinAllocation
+          ? calculatePackageEconomics(pkg.products, isBranch ? {} : pkg).pinAllocation
           : Number(pkg.price),
       }))
         .filter((pkg) => !upgradeProfile || (

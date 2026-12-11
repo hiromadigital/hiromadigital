@@ -22,7 +22,7 @@ const product = {
 const input = {
   packageId: 'starter',
   packageName: 'Starter',
-  configuredPinPrice: 1268,
+  configuredPinPrice: 660,
   directAllocation: 300,
   points: 400,
   acquisitionTier: 'city' as const,
@@ -88,10 +88,18 @@ test('legacy pricing stays unchanged; Branch uses its own acquisition cost', () 
   })
   assert.equal(legacy.customerPayment, 2490)
   assert.equal(legacy.resellerValue - legacy.acquisitionCost, 200)
+  const branch = buildRegistrationPinSnapshot({
+    ...input,
+    acquisitionTier: 'branch',
+  })
+  assert.equal(branch.customerPayment, 2490)
+  assert.equal(branch.resellerValue, 1830)
+  assert.equal(branch.pinAllocation, 660)
+  assert.equal(branch.products[0].customer_line_total_snapshot, undefined)
   assert.equal(
     buildRegistrationPinSnapshot({ ...input, acquisitionTier: 'branch' })
       .resellerValue - 1500,
-    230,
+    330,
   )
 })
 
@@ -118,7 +126,13 @@ test('mixed product allocations sum exactly in centavos and reject incomplete or
     /lower/,
   )
   assert.throws(
-    () => buildRegistrationPinSnapshot({ ...input, configuredPinPrice: 1267 }),
+    () =>
+      buildRegistrationPinSnapshot({
+        ...input,
+        registration_customer_price: null,
+        registration_product_value: null,
+        configuredPinPrice: 659,
+      }),
     /must equal/,
   )
   assert.throws(

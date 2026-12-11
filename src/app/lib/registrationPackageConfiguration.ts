@@ -6,7 +6,6 @@ import { PackageFundingConfigurationError } from './packageUpgradeConfiguration'
 export function registrationPackageConfig(
   customer: unknown,
   productValue: unknown,
-  pin: unknown,
 ) {
   try {
     const config = {
@@ -14,10 +13,6 @@ export function registrationPackageConfig(
       registration_product_value: productValue ?? null,
     }
     const pricing = explicitRegistrationPricing(config)
-    if (pricing && Math.abs(Number(pin) - pricing.pinAllocation) >= 0.005)
-      throw new Error(
-        'PIN price must equal registration price minus outlet product allocation.',
-      )
     return {
       registration_customer_price: pricing?.customerPayment ?? null,
       registration_product_value: pricing?.resellerValue ?? null,
@@ -49,7 +44,6 @@ export async function validateRegistrationPackage(
         ...registrationPackageConfig(
           pkg.registration_customer_price,
           pkg.registration_product_value,
-          pkg.price,
         ),
         directAllocation: pkg.direct_referral_bonus,
         points: pkg.pairing_bonus_value,
