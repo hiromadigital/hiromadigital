@@ -3,6 +3,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { getCurrentUser, hashPassword } from "@/app/lib/auth";
 import { createRequiredAuditLog, formatMemberId } from "@/app/lib/auditLog";
 import prisma from "@/app/lib/prisma";
+import { readRegistrationFulfillment } from '@/app/lib/registrationFulfillmentCatalog'
 import {
   buildPersonName,
   hasCompletePersonName,
@@ -579,12 +580,19 @@ export async function POST(req: NextRequest) {
         );
       }
     }
-    const packageProducts = pin.registration_product_snapshots.map((item) => ({
+    const fulfillment = posIntake ? { snapshot: registrationSnapshot, products: null }
+      : await readRegistrationFulfillment(prisma, pin.id, registrationSnapshot);
+    const substituted = !registrationPinSnapshotsMatch(registrationSnapshot, fulfillment.snapshot);
+    const fulfillmentNames = new Map([
+      ...pin.registration_product_snapshots.map(p => [p.product_id, p.product] as const),
+      ...(fulfillment.products || []).map(p => [p.product_id, p.product] as const),
+    ]);
+    const packageProducts = fulfillment.snapshot.products.map((item) => ({
       product_id: item.product_id,
       quantity: item.quantity,
       product: {
-        name: item.product.name,
-        type: item.product.type,
+        name: fulfillmentNames.get(item.product_id)!.name,
+        type: fulfillmentNames.get(item.product_id)!.type,
         price: item.srp_snapshot,
         reseller_price: item.reseller_price_snapshot,
         cost_price: item.unit_acquisition_cost_snapshot,
@@ -689,6 +697,17 @@ export async function POST(req: NextRequest) {
       await lockFinancialOperation(tx, operation);
       const prior = await replayFinancialOperation<ReturnType<typeof buildRegistrationResult>>(tx, operation);
       if (prior) return prior;
+      if (substituted) {
+        try {
+          await tx.$executeRaw`INSERT INTO registration_pin_fulfillments (pin_id, owner_id, actor_id, snapshot)
+            VALUES (${pin.id}, ${user.id}, ${user.actor_id || user.id}, ${JSON.stringify(fulfillment.snapshot)}::jsonb)`;
+        } catch (error) {
+          if (error instanceof Error && ['Package changed;', 'PIN is unavailable for package substitution.', 'Non-equivalent substitution'].some(message => error.message.includes(message))) {
+            throw new RegistrationPinSnapshotError('The PIN or package changed during registration. Verify the same PIN again; your registration was not completed.');
+          }
+          throw error;
+        }
+      }
       await lockPosRegistrationApplicant(tx, identityDocumentHash);
       if (!posIntake) {
         const outstandingPaidIntakes =

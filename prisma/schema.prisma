@@ -415,6 +415,18 @@ model PinTransfer {
   @@map("pin_transfers")
 }
 
+// Original PIN economics remain in their issuance tables. This append-only
+// evidence records an equivalent bundle actually released at registration.
+model RegistrationPinFulfillment {
+  pin_id     String   @id
+  owner_id   String
+  actor_id   String
+  snapshot   Json
+  created_at DateTime @default(now()) @db.Timestamptz(6)
+
+  @@map("registration_pin_fulfillments")
+}
+
 model PinRegistrationProductSnapshot {
   customer_line_total_snapshot Decimal? @db.Decimal(12, 2)
   outlet_line_total_snapshot Decimal? @db.Decimal(12, 2)
