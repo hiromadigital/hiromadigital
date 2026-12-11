@@ -4,6 +4,8 @@ import { validateIdentityDocument } from '@/app/lib/identityDocumentInput'
 import { REGISTRATION_DRAFT_PREFIX, readRegistrationDraft, sanitizeRegistrationDraft } from '@/app/lib/registrationDraft'
 import { recoverableFinancialFetch } from '@/app/lib/recoverableFinancialRequest'
 import FinancialOperationRecovery from '@/app/components/registration/FinancialOperationRecovery'
+import RegistrationStockAlert from '@/app/components/registration/RegistrationStockAlert'
+import type { RegistrationStockError } from '@/app/lib/registrationStockError'
 
 import { useState, useEffect, useCallback, useRef, Suspense } from "react";
 import { useSearchParams } from "next/navigation";
@@ -57,6 +59,7 @@ function CityRegisterResellerPageInner() {
   const searchParams = useSearchParams();
   const [pinData, setPinData] = useState<VerifiedPin | null>(null);
   const [pinError, setPinError] = useState("");
+  const [pinStockError, setPinStockError] = useState<RegistrationStockError | null>(null);
   const [pinLoading, setPinLoading] = useState(false);
   const [posIntakeId, setPosIntakeId] = useState("");
   const [posIntakeReceipt, setPosIntakeReceipt] = useState("");
@@ -142,6 +145,7 @@ function CityRegisterResellerPageInner() {
   const [formLoading, setFormLoading] = useState(false);
   const [agreedToTerms, setAgreedToTerms] = useState(false);
   const [formError, setFormError] = useState("");
+  const [formStockError, setFormStockError] = useState<RegistrationStockError | null>(null);
   const [identityConfirmation, setIdentityConfirmation] = useState<
     "same" | "different" | null
   >(null);
@@ -404,7 +408,7 @@ function CityRegisterResellerPageInner() {
     });
     setAgreedToTerms(false);
     setNameCapInfo(null);
-    setFormError("");
+    setFormError(""); setFormStockError(null);
     setIdentityConfirmation(null);
     setIdentityPromptOpen(false);
     setSmsPromptOpen(false);
@@ -504,18 +508,21 @@ function CityRegisterResellerPageInner() {
           setPinData(data.pin);
         } else {
           setPinError(data.error || "Invalid PIN");
+          setPinStockError(data.code === 'REGISTRATION_STOCK_SHORTAGE' ? data : null);
         }
       }, 300);
     }
   }, [draftReady]);
 
   const verifyPin = async () => {
+    setPinStockError(null);
     if (!pinInput.trim()) {
       setPinError("Please enter a PIN code.");
       return;
     }
     setPinLoading(true);
     setPinError("");
+    try {
     const res = await fetch("/api/city/pins/verify", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
@@ -524,11 +531,16 @@ function CityRegisterResellerPageInner() {
     const data = await res.json();
     if (!res.ok) {
       setPinError(data.error || "Invalid PIN.");
+      setPinStockError(data.code === 'REGISTRATION_STOCK_SHORTAGE' ? data : null);
     } else {
       setPinData(data.pin);
       setStep(2);
     }
-    setPinLoading(false);
+    } catch {
+      setPinError("We couldn't check the PIN because of a connection problem. Check your internet connection, then try again with the same PIN.");
+    } finally {
+      setPinLoading(false);
+    }
   };
 
   // Step 3 — Verify referral + load slots
@@ -740,7 +752,7 @@ function CityRegisterResellerPageInner() {
     }
 
     setFormLoading(true);
-    setFormError("");
+    setFormError(""); setFormStockError(null);
 
     try {
     const res = await recoverableFinancialFetch("/api/city/resellers", {
@@ -785,6 +797,7 @@ function CityRegisterResellerPageInner() {
 
     if (!res.ok) {
       setFormError(data.error || "Registration failed.");
+      setFormStockError(data.code === 'REGISTRATION_STOCK_SHORTAGE' ? data : null);
     } else {
       setSuccessData({
         id: data.reseller.id,
@@ -930,14 +943,15 @@ function CityRegisterResellerPageInner() {
                 onChange={(e) => {
                   setPinInput(e.target.value.toUpperCase());
                   setPinError("");
+                  setPinStockError(null);
                 }}
                 onKeyDown={(e) => e.key === "Enter" && verifyPin()}
                 placeholder="e.g. HRM-2026-GLD-12345"
                 className="w-full bg-[#F0F2F8] border border-[#0D1B3E]/15 rounded-lg px-3 py-2.5 text-sm font-mono text-[#0D1B3E] outline-none focus:border-[#C9A84C] tracking-wider uppercase"
               />
-              {pinError && (
-                <div className="mt-2 bg-red-50 border border-red-200 rounded-lg px-3 py-2">
-                  <p className="text-red-500 text-xs">{pinError}</p>
+              {pinStockError ? <RegistrationStockAlert details={pinStockError} /> : pinError && (
+                <div role="alert" className="mt-2 bg-red-50 border border-red-200 rounded-lg px-3 py-2">
+                  <p className="text-red-700 text-xs whitespace-pre-line">{pinError}</p>
                 </div>
               )}
             </div>
@@ -1678,9 +1692,9 @@ function CityRegisterResellerPageInner() {
               </label>
             </div>
 
-            {formError && (
-              <div className="bg-red-50 border border-red-200 rounded-lg px-3 py-2">
-                <p className="text-red-500 text-xs">{formError}</p>
+            {formStockError ? <RegistrationStockAlert details={formStockError} /> : formError && (
+              <div role="alert" className="bg-red-50 border border-red-200 rounded-lg px-3 py-2">
+                <p className="text-red-700 text-xs whitespace-pre-line">{formError}</p>
               </div>
             )}
 
@@ -1688,7 +1702,7 @@ function CityRegisterResellerPageInner() {
               <button
                 onClick={() => {
                   setStep(3);
-                  setFormError("");
+                  setFormError(""); setFormStockError(null);
                 }}
                 className="flex-1 bg-[#F0F2F8] text-[#0D1B3E] text-sm rounded-lg py-2.5 hover:bg-[#e4e7f0]"
               >

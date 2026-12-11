@@ -3,6 +3,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { getCurrentUser, hashPassword } from "@/app/lib/auth";
 import { createRequiredAuditLog, formatMemberId } from "@/app/lib/auditLog";
 import prisma from "@/app/lib/prisma";
+import { registrationStockError } from '@/app/lib/registrationStockError'
 import { readRegistrationFulfillment } from '@/app/lib/registrationFulfillmentCatalog'
 import {
   buildPersonName,
@@ -612,16 +613,14 @@ export async function POST(req: NextRequest) {
 
     const stockErrors = packageProducts
       .filter((pp) => (inventoryMap.get(pp.product_id) ?? 0) < pp.quantity)
-      .map(
-        (pp) =>
-          `"${pp.product.name}": need ${pp.quantity}, only ${inventoryMap.get(pp.product_id) ?? 0} in stock`,
-      );
+      .map((pp) => {
+        const available = Math.max(0, inventoryMap.get(pp.product_id) ?? 0);
+        return { product: pp.product.name, required: pp.quantity, available, missing: pp.quantity - available };
+      });
 
     if (!posIntake && stockErrors.length > 0) {
       return NextResponse.json(
-        {
-          error: `Insufficient inventory to complete registration:\n${stockErrors.join("\n")}`,
-        },
+        registrationStockError(registrationSnapshot.packageName, stockErrors),
         { status: 400 },
       );
     }

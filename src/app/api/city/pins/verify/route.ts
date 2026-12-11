@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { getCurrentUser } from '@/app/lib/auth'
 import prisma from '@/app/lib/prisma'
+import { registrationStockError } from '@/app/lib/registrationStockError'
 import { readRegistrationFulfillment } from '@/app/lib/registrationFulfillmentCatalog'
 import {
   readIssuedRegistrationPinSnapshot,
@@ -93,12 +94,13 @@ export async function POST(req: NextRequest) {
     const productName = new Map([...names].map(([id, product]) => [id, product.name]))
     const stockErrors = snapshot.products
       .filter((product) => (inventoryMap.get(product.product_id) ?? 0) < product.quantity)
-      .map((product) => `"${productName.get(product.product_id) || 'Product'}": need ${product.quantity}, only ${inventoryMap.get(product.product_id) ?? 0} in stock`)
+      .map((product) => {
+        const available = Math.max(0, inventoryMap.get(product.product_id) ?? 0)
+        return { product: productName.get(product.product_id) || 'Product', required: product.quantity, available, missing: product.quantity - available }
+      })
 
     if (stockErrors.length > 0) {
-      return NextResponse.json({
-        error: `Insufficient inventory for package "${snapshot.packageName}":\n${stockErrors.join('\n')}`,
-      }, { status: 400 })
+      return NextResponse.json(registrationStockError(snapshot.packageName, stockErrors), { status: 400 })
     }
 
     return NextResponse.json({
