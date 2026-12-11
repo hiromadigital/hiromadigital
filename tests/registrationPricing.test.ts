@@ -177,3 +177,21 @@ test('company-owned Branch collects 2998 using HQ cost 100 and does not inherit 
   assert.equal(s.products[0].srp_snapshot, 249)
   assert.equal(s.products[0].reseller_price_snapshot, 183)
 })
+
+test('updated 170 City / 190 reseller prices preserve 100 registration margin and 20 repeat-order margin', () => {
+  const updated = {
+    ...input,
+    registration_product_value: 1800,
+    products: [{ ...input.products[0], product: { ...product, city_price: 170, reseller_price: 190, cost_price: 100, branch_price: 100 } }],
+  }
+  const city = buildRegistrationPinSnapshot(updated)
+  assert.equal(city.pinAllocation, 1198)
+  assert.equal(city.acquisitionCost, 1700)
+  assert.equal(city.resellerValue - city.acquisitionCost, 100)
+  const branch = buildRegistrationPinSnapshot({ ...updated, acquisitionTier: 'branch' })
+  assert.equal(branch.customerPayment, 2998)
+  assert.equal(branch.resellerValue, 1900)
+  assert.equal(branch.pinAllocation, 1098)
+  assert.equal(branch.customerPayment - branch.acquisitionCost, 1998)
+  assert.equal(updated.products[0].product.reseller_price - updated.products[0].product.city_price, 20)
+})
