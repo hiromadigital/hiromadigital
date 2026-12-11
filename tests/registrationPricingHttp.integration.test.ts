@@ -1,0 +1,317 @@
+import test from 'node:test'
+import os from 'node:os'
+import path from 'node:path'
+import { createUnilevelDatabase } from './fixtures/unilevelFixture'
+import { randomUUID } from 'node:crypto'
+import fs from 'node:fs'
+import { spawn } from 'node:child_process'
+import { SignJWT } from 'jose'
+import assert from 'node:assert/strict'
+const out = path.join(os.tmpdir(), 'hiroma-registration-pricing-e2e')
+fs.mkdirSync(out, { recursive: true })
+async function main(branch: boolean) {
+  const fixture = await createUnilevelDatabase(
+    process.env.HIROMA_REGISTRATION_E2E_DATABASE_URL!,
+  )
+  let app: ReturnType<typeof spawn> | undefined
+  try {
+    for (const name of [
+      '20261202120000_add_separate_admin_access',
+      '20261204090000_admin_change_approvals',
+      '20261211120000_explicit_registration_pricing',
+      '20261211121000_correct_referral_manila_date',
+      '20261211130000_scope_registration_pricing_to_city',
+    ])
+      await fixture.owner.query(
+        fs.readFileSync(`prisma/migrations/${name}/migration.sql`, 'utf8'),
+      )
+    const scenario = await fixture.memberFixture(1, branch)
+    const pkg = (
+      await fixture.owner.query(
+        'SELECT package_id FROM reseller_profiles WHERE user_id=$1',
+        [scenario.members[0]],
+      )
+    ).rows[0].package_id
+    const pin = randomUUID(),
+      sale = randomUUID()
+    await fixture.owner.query(
+      'BEGIN; SET LOCAL session_replication_role=replica',
+    )
+    try {
+      await fixture.owner.query(
+        "UPDATE users SET username='qa.city',full_name='QA City' WHERE id=$1",
+        [scenario.seller],
+      )
+      await fixture.owner.query(
+        "UPDATE users SET username='hiroma',full_name='Hiroma' WHERE id=$1",
+        [scenario.adminId],
+      )
+      await fixture.owner.query(
+        "UPDATE users SET username='qa.sponsor',full_name='QA Sponsor' WHERE id=$1",
+        [scenario.members[0]],
+      )
+      await fixture.owner.query(
+        'UPDATE packages SET price=660,pairing_bonus_value=400,registration_customer_price=2998,registration_product_value=1730 WHERE id=$1',
+        [pkg],
+      )
+      await fixture.owner.query(
+        'INSERT INTO package_products(id,package_id,product_id,quantity) VALUES($1,$2,$3,10)',
+        [randomUUID(), pkg, scenario.product],
+      )
+      await fixture.owner.query(
+        "INSERT INTO orders(id,buyer_id,seller_id,order_type,status,total_amount,financial_purpose,payment_status,paid_at,delivered_at,created_at,updated_at) VALUES($1,$2,$3,'online','delivered',1268,'pin_sale','paid',now(),now(),now(),now())",
+        [sale, scenario.seller, scenario.adminId],
+      )
+      await fixture.owner.query(
+        `INSERT INTO pins(id,pin_code,package_id,city_dist_id,generated_by,status,pin_type,funding_order_id,pin_allocation_snapshot,registration_package_name_snapshot,registration_customer_payment_snapshot,registration_reseller_value_snapshot,registration_acquisition_cost_snapshot,registration_acquisition_tier_snapshot,registration_direct_allocation_snapshot,registration_binary_allocation_snapshot,registration_points_snapshot,registration_product_line_count_snapshot,registration_units_snapshot)
+    VALUES($1,UPPER($1),$2,$3,$4,'unused','registration',$5,${branch ? 660 : 1268},'Starter',${branch ? 2490 : 2998},${branch ? 1830 : 1730},${branch ? 1100 : 1630},'${branch ? 'branch' : 'city'}',300,200,400,1,10)`,
+        [pin, pkg, scenario.seller, scenario.adminId, sale],
+      )
+      await fixture.owner.query(
+        `INSERT INTO pin_registration_product_snapshots(id,pin_id,product_id,quantity,srp_snapshot,reseller_price_snapshot,unit_acquisition_cost_snapshot,customer_line_total_snapshot,outlet_line_total_snapshot) VALUES($1,$2,$3,10,249,183,${branch ? 110 : 163},${branch ? 'NULL' : 2998},${branch ? 'NULL' : 1730})`,
+        [randomUUID(), pin, scenario.product],
+      )
+      if (branch) {
+        const transfer = randomUUID()
+        await fixture.owner.query(
+          "INSERT INTO pin_transfers(id,reference_number,admin_id,recipient_id,initiated_by_actor_id,package_id,pin_type,quantity,unit_allocation,reference_value,sale_value,status,received_at,received_by_actor_id,updated_at) VALUES($1::uuid,$1::text,$2::text,$3::text,$2::uuid,$4,'registration',1,660,660,0,'received',now(),$3::uuid,now())",
+          [transfer, scenario.adminId, scenario.seller, pkg],
+        )
+        await fixture.owner.query(
+          'UPDATE pins SET funding_order_id=NULL,funding_pin_transfer_id=$2 WHERE id=$1',
+          [pin, transfer],
+        )
+      }
+      await fixture.owner.query('COMMIT')
+    } catch (e) {
+      await fixture.owner.query('ROLLBACK')
+      throw e
+    }
+    if (!branch) await scenario.stock(20)
+    await fixture.owner.query(
+      'BEGIN; SET LOCAL session_replication_role=replica',
+    )
+    await fixture.owner.query(
+      'INSERT INTO inventory(id,owner_id,product_id,quantity,reserved_quantity,updated_at) VALUES($1,$2,$3,20,0,now()) ON CONFLICT(owner_id,product_id) DO UPDATE SET quantity=20,reserved_quantity=0',
+      [randomUUID(), scenario.seller, scenario.product],
+    )
+    await fixture.owner.query('COMMIT')
+    const secret = 'registration-local-test-only-signing-secret-2026'
+    const env = {
+      ...process.env,
+      DATABASE_URL: fixture.runtimeUrl,
+      JWT_SECRET: secret,
+      FINANCIAL_OPERATION_HASH_SECRET: secret,
+      IDENTITY_HASH_SECRET: secret,
+      SEMAPHORE_API_KEY: '',
+      RESEND_API_KEY: '',
+    }
+    // The application build already passed; only test-fixture setup changed.
+    assert.ok(fs.existsSync('.next/BUILD_ID'), 'Run a production build first')
+    const log = fs.openSync(out + '/server.log', 'w')
+    app = spawn(
+      process.execPath,
+      ['node_modules/next/dist/bin/next', 'start', '--port', '3005'],
+      {
+        cwd: process.cwd(),
+        env,
+        stdio: ['ignore', log, log],
+        windowsHide: true,
+      },
+    )
+    for (let i = 0; i < 100; i++) {
+      try {
+        const r = await fetch('http://localhost:3005/login/member')
+        if (r.ok) break
+      } catch {}
+      await new Promise((r) => setTimeout(r, 200))
+      if (i === 99) throw Error('Test server did not start')
+    }
+    const token = await new SignJWT({
+      id: scenario.seller,
+      username: 'qa.city',
+      full_name: 'QA City',
+      role: 'city',
+    })
+      .setProtectedHeader({ alg: 'HS256' })
+      .setIssuedAt()
+      .setExpirationTime('1h')
+      .sign(new TextEncoder().encode(secret))
+    const headers = {
+      'Content-Type': 'application/json',
+      Cookie: `hiroma_token=${token}`,
+    }
+    const request = async (url: string, body?: object) => {
+      const r = await fetch('http://localhost:3005' + url, {
+        method: body ? 'POST' : 'GET',
+        headers,
+        ...(body ? { body: JSON.stringify(body) } : {}),
+      })
+      let data
+      try {
+        data = await r.json()
+      } catch {
+        throw Error(`Non-JSON response ${r.status} on ${url}`)
+      }
+      return { status: r.status, data }
+    }
+    const catalog = await request('/api/city/packages')
+    assert.equal(catalog.status, 200, JSON.stringify(catalog))
+    assert.equal(catalog.data.packages.find((p: { id: string }) => p.id === pkg).price, branch ? 660 : 1268)
+    const applicant = {
+      name: 'Local Test Member',
+      birthday: '1998-03-02',
+      birthplace: 'Sogod',
+      identity_document_type: 'Passport',
+      identity_document_number: 'LOCALQA123456',
+      mobile: '09000000001',
+      email: 'qa.registration@example.test',
+    }
+    const plan = await request('/api/city/resellers/check-name', applicant)
+    assert.equal(plan.status, 200, JSON.stringify(plan))
+    assert.ok(plan.data.proposed_username)
+    const verify = await request('/api/city/pins/verify', { pin_code: pin })
+    assert.equal(verify.status, 200, JSON.stringify(verify))
+    assert.equal(verify.data.pin.package.customer_payment, branch ? 2490 : 2998)
+    assert.equal(
+      verify.data.pin.package.registration_profit,
+      branch ? 730 : 100,
+    )
+    const body = {
+      full_name: applicant.name,
+      first_name: 'Local',
+      middle_name: 'Test',
+      last_name: 'Member',
+      suffix: '',
+      no_middle_name: false,
+      username: plan.data.proposed_username,
+      email: applicant.email,
+      mobile: applicant.mobile,
+      password: 'Registration-QA-only-2026!',
+      birthday: applicant.birthday,
+      birthplace: applicant.birthplace,
+      identity_document_type: applicant.identity_document_type,
+      identity_document_number: applicant.identity_document_number,
+      address: 'Test Street, Test Barangay, Sogod, Southern Leyte',
+      street_address: 'Test Street',
+      zip_code: '6606',
+      region_code: '080000000',
+      region_name: 'Eastern Visayas',
+      province_code: '086400000',
+      province_name: 'Southern Leyte',
+      city_muni_code: '086417000',
+      city_muni_name: 'Sogod',
+      barangay_code: '086417001',
+      barangay_name: 'Test Barangay',
+      pin_id: pin,
+      referrer_username: 'qa.sponsor',
+      actual_parent_node_id: scenario.members[0],
+      actual_position: 'left',
+      identity_confirmation: null,
+      pos_intake_id: null,
+    }
+    const dashboardBefore = await request('/api/city/stats')
+    assert.equal(dashboardBefore.status, 200, JSON.stringify(dashboardBefore))
+    const invalid = await request('/api/city/resellers', {
+      ...body,
+      identity_document_number: '123',
+    })
+    assert.equal(invalid.status, 400, JSON.stringify(invalid))
+    const registration = await request('/api/city/resellers', body)
+    console.log(
+      'Actual registration HTTP',
+      registration.status,
+      registration.data.error || registration.data.operation_reference,
+    )
+    fs.writeFileSync(
+      out + '/result.json',
+      JSON.stringify(
+        {
+          registration,
+          invalid: { status: invalid.status, error: invalid.data.error },
+        },
+        null,
+        2,
+      ),
+    )
+    assert.equal(registration.status, 200, JSON.stringify(registration))
+    assert.equal(registration.data.success, true)
+    assert.equal(registration.data.package.total_price, branch ? 2490 : 2998)
+    assert.equal(registration.data.package.pin_price, branch ? 660 : 1268)
+    assert.equal(
+      registration.data.package.registration_profit,
+      branch ? 730 : 100,
+    )
+    const repeat = await request('/api/city/resellers', body)
+    assert.equal(repeat.status, 200)
+    assert.equal(
+      repeat.data.operation_reference,
+      registration.data.operation_reference,
+    )
+    const recovered = await request(
+      '/api/city/financial-operations?kind=registration&source_id=' + pin,
+    )
+    assert.equal(recovered.data.state, 'completed')
+    const state = (
+      await fixture.owner.query(
+        'SELECT p.status::text,p.used_by,(SELECT COUNT(*)::int FROM users WHERE username=$2) accounts,(SELECT quantity FROM inventory WHERE owner_id=$3 AND product_id=$4) stock FROM pins p WHERE p.id=$1',
+        [pin, body.username, scenario.seller, scenario.product],
+      )
+    ).rows[0]
+    assert.equal(state.status, 'used')
+    assert.equal(state.accounts, 1)
+    assert.equal(state.stock, 10)
+    if (branch)
+      await assert.rejects(
+        fixture.runtime.query(
+          `INSERT INTO pin_registration_product_snapshots(id,pin_id,product_id,quantity,srp_snapshot,reseller_price_snapshot,unit_acquisition_cost_snapshot,customer_line_total_snapshot,outlet_line_total_snapshot) VALUES($1,$2,$3,10,249,183,110,2998,1730)`,
+          [randomUUID(), pin, scenario.product],
+        ),
+        /Only City Distributor/,
+      )
+    const ledger = (
+      await fixture.owner.query(
+        'SELECT customer_payment,reseller_value,product_acquisition_cost,pin_allocation,registration_profit FROM registration_financials WHERE pin_id=$1',
+        [pin],
+      )
+    ).rows[0]
+    assert.equal(Number(ledger.customer_payment), branch ? 2490 : 2998)
+    assert.equal(Number(ledger.reseller_value), branch ? 1830 : 1730)
+    assert.equal(Number(ledger.registration_profit), branch ? 730 : 100)
+    const dashboard = await request('/api/city/stats')
+    assert.equal(dashboard.status, 200, JSON.stringify(dashboard))
+    assert.equal(
+      dashboard.data.stats.registrationProductProfit -
+        dashboardBefore.data.stats.registrationProductProfit,
+      branch ? 730 : 100,
+    )
+    const login = await request('/api/auth/login', {
+      username: body.username,
+      password: body.password,
+      portal: 'member',
+    })
+    assert.equal(login.status, 200, JSON.stringify(login))
+    console.log('PASS: new member login successful')
+    console.log(
+      'PASS: account created once, PIN used once, stock deducted once, identical retry and receipt recovery passed.',
+    )
+    fs.writeFileSync(
+      out + '/verified-state.json',
+      JSON.stringify(state, null, 2),
+    )
+  } finally {
+    if (app) {
+      app.kill()
+      await new Promise((r) => setTimeout(r, 700))
+    }
+    await fixture.close()
+  }
+}
+test(
+  'City and Branch HTTP registration preserves exact pricing, stock, ledger, retry and login',
+  { skip: !process.env.HIROMA_REGISTRATION_E2E_DATABASE_URL, timeout: 120000 },
+  async () => {
+    await main(false)
+    await main(true)
+  },
+)

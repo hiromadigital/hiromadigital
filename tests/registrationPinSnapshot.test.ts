@@ -62,7 +62,7 @@ test('the immutable registration ledger distinguishes City and Branch channels',
 test('registration snapshot rejects mismatched PIN price, underfunding, and outlet loss', () => {
   assert.throws(
     () => buildRegistrationPinSnapshot({ ...starterInput, configuredPinPrice: 659 }),
-    /must equal the package SRP less reseller value/i,
+    /must equal the registration customer price less outlet product allocation/i,
   )
   assert.throws(
     () => buildRegistrationPinSnapshot({ ...starterInput, directAllocation: 361 }),

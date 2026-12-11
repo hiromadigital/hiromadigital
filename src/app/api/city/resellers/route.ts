@@ -416,6 +416,7 @@ export async function POST(req: NextRequest) {
               select: {
                 product_id: true,
                 quantity: true,
+                customer_line_total_snapshot: true, outlet_line_total_snapshot: true,
                 srp_snapshot: true,
                 reseller_price_snapshot: true,
                 unit_acquisition_cost_snapshot: true,
@@ -646,17 +647,8 @@ export async function POST(req: NextRequest) {
         package: packageWithProducts
           ? (() => {
               const isBranch = registrationSnapshot.acquisitionTier === "branch";
-              const productsTotal = packageWithProducts.products.reduce(
-                (sum, p) => sum + Number(p.product.price || 0) * p.quantity,
-                0,
-              );
-              const resellerValue = packageWithProducts.products.reduce(
-                (sum, p) =>
-                  sum +
-                  (Number(p.product.reseller_price) || Number(p.product.price)) *
-                    p.quantity,
-                0,
-              );
+              const productsTotal = registrationSnapshot.customerPayment;
+              const resellerValue = registrationSnapshot.resellerValue;
               const acquisitionCost = packageWithProducts.products.reduce(
                 (sum, p) => {
                   const unitCost = isBranch

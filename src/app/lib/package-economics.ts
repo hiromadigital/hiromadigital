@@ -1,3 +1,4 @@
+import { explicitRegistrationPricing, type RegistrationPricing } from './registrationPricing'
 export interface PackageEconomicProduct {
   quantity: number
   product: {
@@ -6,7 +7,9 @@ export interface PackageEconomicProduct {
   }
 }
 
-export function calculatePackageEconomics(products: PackageEconomicProduct[]) {
+export function calculatePackageEconomics(products: PackageEconomicProduct[], config: RegistrationPricing = {}) {
+  const explicit = explicitRegistrationPricing(config)
+  if (explicit) return explicit
   return products.reduce((totals, item) => {
     const srp = Number(item.product.price || 0)
     const resellerPrice = Number(item.product.reseller_price) || srp
