@@ -463,6 +463,25 @@ export async function GET(req: NextRequest) {
       prod_orders: Number(r.prod_count || 0),
     }))
 
+    // Custody activity is separate from revenue: internal Branch dispatches are not sales.
+    const transferWhere = { dispatched_at: { gte: periodStart, lt: periodEnd } }
+    const [recentTransfers, transferTotals, pendingTransfers] = await Promise.all([
+      prisma.pinTransfer.findMany({
+        where: transferWhere, orderBy: [{ dispatched_at: 'desc' }, { id: 'desc' }], take: 10,
+        select: { id: true, reference_number: true, recipient_id: true, admin_id: true,
+          initiated_by_actor_id: true, package_id: true, quantity: true, status: true,
+          dispatched_at: true, received_at: true, rejected_at: true },
+      }),
+      prisma.pinTransfer.aggregate({ where: transferWhere, _count: { id: true }, _sum: { quantity: true } }),
+      prisma.pinTransfer.aggregate({ where: { status: 'in_transit' }, _count: { id: true }, _sum: { quantity: true } }),
+    ])
+    const [transferUsers, transferPackages] = await Promise.all([
+      prisma.user.findMany({ where: { id: { in: [...new Set(recentTransfers.flatMap(t => [t.recipient_id, t.initiated_by_actor_id || t.admin_id]))] } }, select: { id: true, full_name: true, username: true } }),
+      prisma.package.findMany({ where: { id: { in: [...new Set(recentTransfers.map(t => t.package_id))] } }, select: { id: true, name: true } }),
+    ])
+    const transferUserMap = new Map(transferUsers.map(u => [u.id, u]))
+    const transferPackageMap = new Map(transferPackages.map(p => [p.id, p.name]))
+
     return NextResponse.json({
       period: {
         key: period.key,
@@ -472,6 +491,17 @@ export async function GET(req: NextRequest) {
         to: period.end.toISOString(),
       },
       stats: {
+        pinTransfers: {
+          count: transferTotals._count.id, quantity: transferTotals._sum.quantity || 0,
+          pendingCount: pendingTransfers._count.id, pendingQuantity: pendingTransfers._sum.quantity || 0,
+          recent: recentTransfers.map(t => ({
+            id: t.id, reference: t.reference_number, quantity: t.quantity, status: t.status,
+            dispatchedAt: t.dispatched_at, receivedAt: t.received_at, rejectedAt: t.rejected_at,
+            recipient: transferUserMap.get(t.recipient_id) || null,
+            actor: transferUserMap.get(t.initiated_by_actor_id || t.admin_id) || null,
+            packageName: transferPackageMap.get(t.package_id) || 'Unknown package',
+          })),
+        },
         totalRevenueToday, totalRevenueYesterday, netProfitToday,
         pinRevenueToday, pinRevenueYesterday,
         digitalCommissionExpenseToday, digitalCommissionExpenseYesterday,

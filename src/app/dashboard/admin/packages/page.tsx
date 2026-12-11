@@ -575,6 +575,7 @@ export default function PackagesPage() {
               </fieldset>
               {/* Products in package */}
               <div>
+                <p className="mb-3 rounded-lg bg-blue-50 p-3 text-xs text-blue-900">Unused registration PINs can use updated contents only when total quantity, product value and outlet cost remain equal. Original payments and commissions stay unchanged. Paid POS intakes and completed registrations keep their original contents.</p>
                 <div className="flex items-center justify-between mb-2">
                   <div className="flex items-center justify-between">
                     <label className="text-xs text-gray-400">Included products</label>

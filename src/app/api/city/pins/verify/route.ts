@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { getCurrentUser } from '@/app/lib/auth'
 import prisma from '@/app/lib/prisma'
+import { readRegistrationFulfillment } from '@/app/lib/registrationFulfillmentCatalog'
 import {
   readIssuedRegistrationPinSnapshot,
   RegistrationPinSnapshotError,
@@ -70,7 +71,13 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: 'This PIN does not belong to your account.' }, { status: 400 })
     }
 
-    const snapshot = readIssuedRegistrationPinSnapshot(pin)
+    const issued = readIssuedRegistrationPinSnapshot(pin)
+    const fulfillment = await readRegistrationFulfillment(prisma, pin.id, issued)
+    const snapshot = fulfillment.snapshot
+    const names = new Map([
+      ...pin.registration_product_snapshots.map(p => [p.product_id, p.product] as const),
+      ...(fulfillment.products || []).map(p => [p.product_id, p.product] as const),
+    ])
 
     // Inventory and displayed economics must use the same frozen product rows
     // that will be consumed by registration.
@@ -78,12 +85,12 @@ export async function POST(req: NextRequest) {
 
     const inventoryItems = await prisma.inventory.findMany({
       where:  { owner_id: user.id, product_id: { in: packageProductIds } },
-      select: { product_id: true, quantity: true },
+      select: { product_id: true, quantity: true, reserved_quantity: true },
     })
 
-    const inventoryMap = new Map(inventoryItems.map((i) => [i.product_id, i.quantity]))
+    const inventoryMap = new Map(inventoryItems.map((i) => [i.product_id, i.quantity - i.reserved_quantity]))
 
-    const productName = new Map(pin.registration_product_snapshots.map((item) => [item.product_id, item.product.name]))
+    const productName = new Map([...names].map(([id, product]) => [id, product.name]))
     const stockErrors = snapshot.products
       .filter((product) => (inventoryMap.get(product.product_id) ?? 0) < product.quantity)
       .map((product) => `"${productName.get(product.product_id) || 'Product'}": need ${product.quantity}, only ${inventoryMap.get(product.product_id) ?? 0} in stock`)
@@ -108,11 +115,11 @@ export async function POST(req: NextRequest) {
           outlet_product_value: snapshot.resellerValue,
           acquisition_cost: snapshot.acquisitionCost,
           registration_profit: snapshot.resellerValue - snapshot.acquisitionCost,
-          products: pin.registration_product_snapshots.map((item) => ({
+          products: snapshot.products.map((item) => ({
             quantity: item.quantity,
             product: {
-              id: item.product.id,
-              name: item.product.name,
+              id: item.product_id,
+              name: names.get(item.product_id)?.name || 'Product',
               price: Number(item.srp_snapshot),
               reseller_price: Number(item.reseller_price_snapshot),
             },

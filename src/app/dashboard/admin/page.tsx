@@ -4,6 +4,15 @@ import { useState, useEffect } from 'react'
 import Link from 'next/link'
 
 interface Stats {
+  pinTransfers: {
+    count: number; quantity: number; pendingCount: number; pendingQuantity: number
+    recent: {
+      id: string; reference: string; quantity: number; status: string; packageName: string
+      dispatchedAt: string; receivedAt: string | null; rejectedAt: string | null
+      recipient: { full_name: string; username: string } | null
+      actor: { full_name: string; username: string } | null
+    }[]
+  }
   totalRevenueToday: number
   totalRevenueYesterday: number
   netProfitToday: number
@@ -467,6 +476,40 @@ export default function AdminDashboardPage() {
           </div>
         </div>
       </div>
+
+      <section className="bg-white rounded-2xl border border-[#0D1B3E]/8 p-5" aria-label="PIN transfer activity">
+        <div className="flex flex-wrap items-start justify-between gap-3 mb-4">
+          <div>
+            <h2 className="text-sm font-bold text-[#0D1B3E]">PIN Transfer Activity</h2>
+            <p className="text-xs text-slate-500 mt-1">{stats?.pinTransfers?.count || 0} dispatches · {stats?.pinTransfers?.quantity || 0} PINs · {period?.label || 'Selected period'}</p>
+            <p className="text-xs text-slate-500 mt-1">Internal Branch transfers have ₱0 payment and are separate from revenue.</p>
+          </div>
+          <Link href="/dashboard/admin/pins" className="text-xs font-semibold text-[#0D1B3E] underline">Open PIN Manager →</Link>
+        </div>
+        <p className="rounded-lg bg-amber-50 border border-amber-200 p-3 text-xs text-amber-900 mb-4">
+          Awaiting Branch receipt, all dates: {stats?.pinTransfers?.pendingCount || 0} transfers · {stats?.pinTransfers?.pendingQuantity || 0} PINs
+        </p>
+        {!stats?.pinTransfers?.recent.length ? (
+          <p className="text-sm text-slate-500 py-4">{loading ? 'Loading PIN transfers…' : 'No PIN transfers dispatched in this period.'}</p>
+        ) : (
+          <div className="overflow-x-auto">
+            <table className="w-full text-left text-xs">
+              <caption className="sr-only">Latest ten PIN dispatches in the selected period</caption>
+              <thead className="text-slate-500 border-b"><tr>{['Reference / Package', 'Dispatched by', 'Branch', 'PINs', 'Status', 'Activity time (PHT)'].map(label => <th key={label} className="p-2 font-medium">{label}</th>)}</tr></thead>
+              <tbody>{stats.pinTransfers.recent.map(transfer => (
+                <tr key={transfer.id} className="border-b border-slate-100 last:border-0">
+                  <td className="p-2"><Link href="/dashboard/admin/pins" className="font-semibold underline">{transfer.reference}</Link><p className="text-slate-500 mt-1">{transfer.packageName}</p></td>
+                  <td className="p-2">{transfer.actor ? <>{transfer.actor.full_name}<p className="text-slate-500">@{transfer.actor.username}</p></> : 'Actor unavailable'}</td>
+                  <td className="p-2">{transfer.recipient ? <>{transfer.recipient.full_name}<p className="text-slate-500">@{transfer.recipient.username}</p></> : 'Branch unavailable'}</td>
+                  <td className="p-2 font-semibold">{transfer.quantity}</td>
+                  <td className="p-2"><span className={`inline-block rounded-full px-2 py-1 ${transfer.status === 'received' ? 'bg-emerald-50 text-emerald-800' : transfer.status === 'in_transit' ? 'bg-amber-50 text-amber-900' : 'bg-red-50 text-red-800'}`}>{transfer.status.replaceAll('_', ' ')}</span></td>
+                  <td className="p-2 whitespace-nowrap">Dispatched: {new Date(transfer.dispatchedAt).toLocaleString('en-PH', { timeZone: 'Asia/Manila' })}{transfer.receivedAt && <p>Received: {new Date(transfer.receivedAt).toLocaleString('en-PH', { timeZone: 'Asia/Manila' })}</p>}{transfer.rejectedAt && <p>Rejected: {new Date(transfer.rejectedAt).toLocaleString('en-PH', { timeZone: 'Asia/Manila' })}</p>}</td>
+                </tr>
+              ))}</tbody>
+            </table>
+          </div>
+        )}
+      </section>
 
       {/* Row 3 — Orders + Recent Orders + Top Products */}
       <div className="grid grid-cols-1 xl:grid-cols-3 gap-4">

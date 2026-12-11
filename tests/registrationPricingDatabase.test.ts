@@ -89,6 +89,11 @@ test(
           'utf8',
         ),
       )
+      const fulfillmentMigration = readFileSync('prisma/migrations/20261211150000_equivalent_registration_fulfillment/migration.sql', 'utf8')
+      sql('BEGIN;\n' + fulfillmentMigration + '\nROLLBACK;')
+      assert.equal(sql("SELECT to_regclass('public.registration_pin_fulfillments') IS NULL").trim(), 't')
+      sql(fulfillmentMigration)
+      assert.equal(sql("SELECT prosecdef FROM pg_proc WHERE oid='public.retain_product_binary_package_stock()'::regprocedure").trim(), 't')
       const input = {
         packageId: 'starter',
         packageName: 'Starter',
