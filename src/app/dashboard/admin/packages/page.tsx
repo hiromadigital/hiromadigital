@@ -445,11 +445,21 @@ export default function PackagesPage() {
                     className="w-full bg-[#F0F2F8] border border-[#0D1B3E]/15 rounded-lg px-3 py-2 text-sm outline-none focus:border-[#C9A84C]" />
                 </div>
                 <div>
+                  {explicitPricing ? (
+                    <div className="rounded-lg border border-[#C9A84C]/30 bg-[#fef9ee] p-3 text-xs text-[#0D1B3E] space-y-2" aria-live="polite">
+                      <p className="font-semibold">Automatically calculated registration allocations</p>
+                      <p>City PIN purchase price: PHP {Number.isFinite(effectivePinPrice) ? effectivePinPrice.toLocaleString() : 'Complete pricing below'}</p>
+                      <p>Branch funding reference: {branchResellerValue == null ? 'Select products below' : `PHP ${(Number(form.registration_customer_price) - branchResellerValue).toLocaleString()}`}</p>
+                      <p>Branch internal transfer payment: PHP 0</p>
+                      <p className="text-gray-500">Calculated from the registration total and product allocations below. The legacy fallback is not used for new PINs under this pricing.</p>
+                    </div>
+                  ) : <>
                   <label className="block text-xs text-gray-400 mb-1">Legacy funding reference (used without explicit registration pricing) <span className="text-[#C9A84C]">*</span></label>
                   <input type="number" value={form.price} onChange={(e) => setForm({ ...form, price: e.target.value })}
                     placeholder="e.g. 2500"
                     className="w-full bg-[#F0F2F8] border border-[#0D1B3E]/15 rounded-lg px-3 py-2 text-sm outline-none focus:border-[#C9A84C]" />
                   <p className="mt-2 text-xs text-gray-500">Branch internal transfer payment is ₱0. This legacy reference is used only without explicit registration pricing. When a total is set below, the Branch funding reference is calculated from that total minus regular reseller product value. It is not a Branch payment.</p>
+                  </>}
                 </div>
               </div>
 
