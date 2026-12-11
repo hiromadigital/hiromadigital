@@ -331,8 +331,9 @@ export default function PackagesPage() {
                 <div>
                   <h3 className="text-white font-semibold text-sm">{pkg.name}</h3>
                   <p className="text-[#C9A84C] text-xs mt-0.5">
-                    Standard / Branch PIN allocation: ₱{Number(pkg.price).toLocaleString()}
+                    Standard registration funding reference: ₱{Number(pkg.price).toLocaleString()}
                   </p>
+                  <p className="text-[#e8f7ef] text-xs mt-0.5">Branch internal transfer payment: ₱0</p>
                   {pkg.registration_customer_price != null && <p className="text-[#C9A84C] text-xs mt-0.5">City registration: PHP {Number(pkg.registration_customer_price).toLocaleString()} · City PIN: PHP {(Number(pkg.registration_customer_price) - Number(pkg.registration_product_value)).toLocaleString()}</p>}
                   {pkg.products.length > 0 && (
                     <p className="text-[#e8f7ef] text-xs mt-0.5">
@@ -440,10 +441,11 @@ export default function PackagesPage() {
                     className="w-full bg-[#F0F2F8] border border-[#0D1B3E]/15 rounded-lg px-3 py-2 text-sm outline-none focus:border-[#C9A84C]" />
                 </div>
                 <div>
-                  <label className="block text-xs text-gray-400 mb-1">Standard / Branch PIN Price (PHP) <span className="text-[#C9A84C]">*</span></label>
+                  <label className="block text-xs text-gray-400 mb-1">Standard registration funding reference (PHP) <span className="text-[#C9A84C]">*</span></label>
                   <input type="number" value={form.price} onChange={(e) => setForm({ ...form, price: e.target.value })}
                     placeholder="e.g. 2500"
                     className="w-full bg-[#F0F2F8] border border-[#0D1B3E]/15 rounded-lg px-3 py-2 text-sm outline-none focus:border-[#C9A84C]" />
+                  <p className="mt-2 text-xs text-gray-500">Branch internal transfer payment is ₱0. This reference funds registration accounting; it is not a payment collected from the Branch. City Distributor purchase pricing is shown separately below.</p>
                 </div>
               </div>
 
@@ -550,7 +552,7 @@ export default function PackagesPage() {
                   <input type="number" min="0.01" step="0.01" value={form.registration_product_value} onChange={e => setForm({ ...form, registration_product_value: e.target.value })} className="mt-1 w-full rounded-lg border p-2" placeholder="1730" />
                 </label>
                 {explicitPricing && <div className="text-xs text-[#0D1B3E] space-y-1">
-                  <p>PIN allocation: PHP {Number.isFinite(effectivePinPrice) ? effectivePinPrice.toLocaleString() : '—'}</p>
+                  <p>City Distributor PIN purchase price: PHP {Number.isFinite(effectivePinPrice) ? effectivePinPrice.toLocaleString() : '—'}</p>
                   <p>City registration gross profit: PHP {cityProductCost == null ? 'Select products to calculate' : (Number(form.registration_product_value) - cityProductCost).toLocaleString()}</p>
                   <p>Repeat orders use regular reseller prices. Branch registration retains standard package pricing and HQ acquisition cost.</p>
                 </div>}
