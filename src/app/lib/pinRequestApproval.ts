@@ -7,6 +7,8 @@ type ApprovalInput = {
   registrationProducts: Array<{
     product_id: string
     quantity: number
+    customer_line_total_snapshot?: number | null
+    outlet_line_total_snapshot?: number | null
     srp_snapshot: number
     reseller_price_snapshot: number
     unit_acquisition_cost_snapshot: number
@@ -50,6 +52,8 @@ export async function claimPendingPinRequestAndCreatePins(
       pin_id: pin.id,
       product_id: product.product_id,
       quantity: product.quantity,
+      customer_line_total_snapshot: product.customer_line_total_snapshot,
+      outlet_line_total_snapshot: product.outlet_line_total_snapshot,
       srp_snapshot: product.srp_snapshot,
       reseller_price_snapshot: product.reseller_price_snapshot,
       unit_acquisition_cost_snapshot: product.unit_acquisition_cost_snapshot,

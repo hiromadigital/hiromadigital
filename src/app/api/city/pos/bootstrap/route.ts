@@ -151,6 +151,7 @@ export async function POST(req: Request) {
         select: {
           id: true,
           name: true,
+          registration_customer_price: true,
           products: {
             select: {
               product_id: true,
@@ -270,7 +271,7 @@ export async function POST(req: Request) {
       registration_packages: registrationPackages.map((pkg) => ({
         id: pkg.id,
         name: pkg.name,
-        total: pkg.products.reduce((sum, item) => sum + Number(item.product.price) * item.quantity, 0),
+        total: pkg.registration_customer_price != null ? Number(pkg.registration_customer_price) : pkg.products.reduce((sum, item) => sum + Number(item.product.price) * item.quantity, 0),
         products: pkg.products.map((item) => ({
           product_id: item.product_id,
           name: item.product.name,

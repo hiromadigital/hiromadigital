@@ -1,3 +1,4 @@
+import { explicitRegistrationPricing, allocateRegistrationLines, type RegistrationPricing } from './registrationPricing'
 export type RegistrationAcquisitionTier = 'admin' | 'city' | 'branch'
 
 export type RegistrationSnapshotProductInput = {
@@ -29,6 +30,8 @@ export type RegistrationPinSnapshot = {
   products: Array<{
     product_id: string
     quantity: number
+    customer_line_total_snapshot?: number | null
+    outlet_line_total_snapshot?: number | null
     srp_snapshot: number
     reseller_price_snapshot: number
     unit_acquisition_cost_snapshot: number
@@ -68,13 +71,22 @@ export function buildRegistrationPinSnapshot(input: {
   points: unknown
   acquisitionTier: RegistrationAcquisitionTier
   products: RegistrationSnapshotProductInput[]
-}): RegistrationPinSnapshot {
+} & RegistrationPricing): RegistrationPinSnapshot {
   if (!input.packageId || !input.packageName.trim() || input.products.length === 0) {
     throw new RegistrationPinSnapshotError('Registration package must include products.')
   }
 
   const seen = new Set<string>()
-  const products = input.products.map((item) => {
+  const { customerLines, outletLines } = (() => {
+    try {
+      const pricing = explicitRegistrationPricing(input)
+      return {
+        customerLines: pricing ? allocateRegistrationLines(pricing.customerPayment, input.products.map(p => Number(p.product.price) * p.quantity)) : null,
+        outletLines: pricing ? allocateRegistrationLines(pricing.resellerValue, input.products.map(p => (Number(p.product.reseller_price) || Number(p.product.price)) * p.quantity)) : null,
+      }
+    } catch (error) { throw new RegistrationPinSnapshotError(error instanceof Error ? error.message : 'Invalid registration allocations.') }
+  })()
+  const products = input.products.map((item, index) => {
     if (!item.product_id || seen.has(item.product_id) || !Number.isInteger(item.quantity) || item.quantity < 1) {
       throw new RegistrationPinSnapshotError('Registration package contains an invalid product allocation.')
     }
@@ -84,14 +96,15 @@ export function buildRegistrationPinSnapshot(input: {
     return {
       product_id: item.product_id,
       quantity: item.quantity,
+      ...(customerLines && outletLines ? { customer_line_total_snapshot: customerLines[index], outlet_line_total_snapshot: outletLines[index] } : {}),
       srp_snapshot: srp,
       reseller_price_snapshot: resellerPrice,
       unit_acquisition_cost_snapshot: acquisitionPrice(item.product, input.acquisitionTier),
     }
   })
 
-  const customerPayment = money(products.reduce((sum, item) => sum + item.srp_snapshot * item.quantity, 0))
-  const resellerValue = money(products.reduce((sum, item) => sum + item.reseller_price_snapshot * item.quantity, 0))
+  const customerPayment = money(products.reduce((sum, item) => sum + (item.customer_line_total_snapshot ?? item.srp_snapshot * item.quantity), 0))
+  const resellerValue = money(products.reduce((sum, item) => sum + (item.outlet_line_total_snapshot ?? item.reseller_price_snapshot * item.quantity), 0))
   const acquisitionCost = money(products.reduce((sum, item) => sum + item.unit_acquisition_cost_snapshot * item.quantity, 0))
   const units = products.reduce((sum, item) => sum + item.quantity, 0)
   const pinAllocation = money(customerPayment - resellerValue)
@@ -105,7 +118,7 @@ export function buildRegistrationPinSnapshot(input: {
 
   if (Math.abs(configuredPinPrice - pinAllocation) >= 0.01) {
     throw new RegistrationPinSnapshotError(
-      `Configured PIN price (₱${configuredPinPrice.toFixed(2)}) must equal the package SRP less reseller value (₱${pinAllocation.toFixed(2)}).`,
+      `Configured PIN price (₱${configuredPinPrice.toFixed(2)}) must equal the registration customer price less outlet product allocation (₱${pinAllocation.toFixed(2)}).`,
     )
   }
   if (directAllocation + binaryAllocation > pinAllocation) {
@@ -154,6 +167,9 @@ export function parseRegistrationPinSnapshot(value: unknown): RegistrationPinSna
   const snapshot = raw as RegistrationPinSnapshot
   const productIds = new Set<string>()
   const invalidProduct = snapshot.products.some((item) => {
+    const customerLine = item?.customer_line_total_snapshot
+    const outletLine = item?.outlet_line_total_snapshot
+    if ((customerLine == null) !== (outletLine == null) || (customerLine != null && (!Number.isFinite(customerLine) || customerLine <= 0 || !Number.isFinite(outletLine) || Number(outletLine) <= 0))) return true
     if (!item || typeof item !== 'object'
       || typeof item.product_id !== 'string' || !item.product_id.trim()
       || productIds.has(item.product_id)
@@ -167,8 +183,8 @@ export function parseRegistrationPinSnapshot(value: unknown): RegistrationPinSna
     productIds.add(item.product_id)
     return false
   })
-  const productCustomerPayment = snapshot.products.reduce((sum, item) => sum + item.srp_snapshot * item.quantity, 0)
-  const productResellerValue = snapshot.products.reduce((sum, item) => sum + item.reseller_price_snapshot * item.quantity, 0)
+  const productCustomerPayment = snapshot.products.reduce((sum, item) => sum + (item.customer_line_total_snapshot ?? item.srp_snapshot * item.quantity), 0)
+  const productResellerValue = snapshot.products.reduce((sum, item) => sum + (item.outlet_line_total_snapshot ?? item.reseller_price_snapshot * item.quantity), 0)
   const productAcquisitionCost = snapshot.products.reduce((sum, item) => sum + item.unit_acquisition_cost_snapshot * item.quantity, 0)
   const units = snapshot.products.reduce((sum, item) => sum + item.quantity, 0)
   if (!Number.isSafeInteger(snapshot.points) || snapshot.points <= 0
@@ -205,6 +221,8 @@ type IssuedRegistrationPinSnapshot = {
   registration_product_snapshots: Array<{
     product_id: string
     quantity: number
+    customer_line_total_snapshot?: unknown
+    outlet_line_total_snapshot?: unknown
     srp_snapshot: unknown
     reseller_price_snapshot: unknown
     unit_acquisition_cost_snapshot: unknown
@@ -246,6 +264,7 @@ export function readIssuedRegistrationPinSnapshot(
     return {
       product_id: item.product_id,
       quantity: item.quantity,
+      ...((item.customer_line_total_snapshot != null || item.outlet_line_total_snapshot != null) ? { customer_line_total_snapshot: positiveMoney(item.customer_line_total_snapshot, 'Registration customer line', false), outlet_line_total_snapshot: positiveMoney(item.outlet_line_total_snapshot, 'Outlet line', false) } : {}),
       srp_snapshot: positiveMoney(item.srp_snapshot, 'Product SRP snapshot'),
       reseller_price_snapshot: positiveMoney(item.reseller_price_snapshot, 'Product reseller-price snapshot'),
       unit_acquisition_cost_snapshot: positiveMoney(item.unit_acquisition_cost_snapshot, 'Product acquisition-cost snapshot'),
@@ -258,8 +277,8 @@ export function readIssuedRegistrationPinSnapshot(
   const pinAllocation = positiveMoney(pin.pin_allocation_snapshot, 'PIN allocation snapshot')
   const directAllocation = positiveMoney(pin.registration_direct_allocation_snapshot, 'Direct-referral allocation snapshot')
   const binaryAllocation = positiveMoney(pin.registration_binary_allocation_snapshot, 'Binary allocation snapshot')
-  const productCustomerPayment = products.reduce((sum, item) => sum + item.srp_snapshot * item.quantity, 0)
-  const productResellerValue = products.reduce((sum, item) => sum + item.reseller_price_snapshot * item.quantity, 0)
+  const productCustomerPayment = products.reduce((sum, item) => sum + (item.customer_line_total_snapshot ?? item.srp_snapshot * item.quantity), 0)
+  const productResellerValue = products.reduce((sum, item) => sum + (item.outlet_line_total_snapshot ?? item.reseller_price_snapshot * item.quantity), 0)
   const productAcquisitionCost = products.reduce((sum, item) => sum + item.unit_acquisition_cost_snapshot * item.quantity, 0)
   const productUnits = products.reduce((sum, item) => sum + item.quantity, 0)
 
@@ -301,6 +320,8 @@ export function registrationPinSnapshotsMatch(
     .map((item) => [
       item.product_id,
       item.quantity,
+      item.customer_line_total_snapshot ?? 'legacy',
+      item.outlet_line_total_snapshot ?? 'legacy',
       money(item.srp_snapshot),
       money(item.reseller_price_snapshot),
       money(item.unit_acquisition_cost_snapshot),

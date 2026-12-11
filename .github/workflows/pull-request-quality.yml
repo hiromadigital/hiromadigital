@@ -79,3 +79,8 @@ jobs:
 
       - name: Build production application without external credentials
         run: npm run build
+
+      - name: Verify City and Branch registration pricing through HTTP
+        env:
+          HIROMA_REGISTRATION_E2E_DATABASE_URL: postgresql://hiroma_test:ci-test-only@127.0.0.1:5432/hiroma_test
+        run: npx tsx --test tests/registrationPricingHttp.integration.test.ts

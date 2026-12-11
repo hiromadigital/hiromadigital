@@ -27,6 +27,7 @@ export async function GET(req: NextRequest) {
         id: true,
         name: true,
         price: true,
+        registration_customer_price: true, registration_product_value: true,
         pairing_bonus_value: true,
         products: {
           select: {
@@ -44,7 +45,7 @@ export async function GET(req: NextRequest) {
         name: pkg.name,
         pairing_bonus_value: Number(pkg.pairing_bonus_value || 0),
         price: pkg.products.length > 0
-          ? calculatePackageEconomics(pkg.products).pinAllocation
+          ? calculatePackageEconomics(pkg.products, pkg).pinAllocation
           : Number(pkg.price),
       }))
         .filter((pkg) => !upgradeProfile || (

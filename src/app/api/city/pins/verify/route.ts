@@ -44,7 +44,8 @@ export async function POST(req: NextRequest) {
           select: {
             product_id: true,
             quantity: true,
-            srp_snapshot: true,
+            customer_line_total_snapshot: true, outlet_line_total_snapshot: true,
+                srp_snapshot: true,
             reseller_price_snapshot: true,
             unit_acquisition_cost_snapshot: true,
             product: { select: { id: true, name: true } },
@@ -103,6 +104,10 @@ export async function POST(req: NextRequest) {
           id: snapshot.packageId,
           name: snapshot.packageName,
           price: snapshot.pinAllocation,
+          customer_payment: snapshot.customerPayment,
+          outlet_product_value: snapshot.resellerValue,
+          acquisition_cost: snapshot.acquisitionCost,
+          registration_profit: snapshot.resellerValue - snapshot.acquisitionCost,
           products: pin.registration_product_snapshots.map((item) => ({
             quantity: item.quantity,
             product: {

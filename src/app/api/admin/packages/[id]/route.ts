@@ -1,4 +1,6 @@
+import { registrationPackageConfig, validateRegistrationPackage } from '@/app/lib/registrationPackageConfiguration'
 import { withAdminActivity } from '@/app/lib/adminActivity'
+import { createRequiredAuditLog } from '@/app/lib/auditLog'
 import { NextRequest, NextResponse } from 'next/server'
 import { getCurrentUser } from '@/app/lib/auth'
 import prisma from '@/app/lib/prisma'
@@ -27,6 +29,7 @@ export async function PUT(
     const {
       name,
       price,
+      registration_customer_price, registration_product_value,
       direct_referral_bonus,
       pairing_bonus_value,
       direct_referral_cap_enabled,
@@ -43,6 +46,11 @@ export async function PUT(
       // subsequent write cannot race against another admin package update.
       await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext('package-upgrade-funding-configuration'))`
 
+
+      const priorPricing = await tx.package.findUniqueOrThrow({ where: { id }, select: { price: true, direct_referral_bonus: true, pairing_bonus_value: true, registration_customer_price: true, registration_product_value: true } })
+      const registrationConfig = registrationPackageConfig(
+        registration_customer_price === undefined ? priorPricing.registration_customer_price : registration_customer_price,
+        registration_product_value === undefined ? priorPricing.registration_product_value : registration_product_value, price)
 
       const sourcePackageIds = normalizedUpgradePaths.map((path) => path.from_package_id)
       if (sourcePackageIds.length > 0) {
@@ -119,6 +127,7 @@ export async function PUT(
       const updated = await tx.package.update({
         where: { id },
         data: {
+          ...registrationConfig,
           name: name.trim(),
           price,
           direct_referral_bonus,
@@ -166,6 +175,14 @@ export async function PUT(
       `
 
 
+      await validateRegistrationPackage(tx, id)
+      await createRequiredAuditLog(tx, {
+        user_id: user.id, user_name: user.full_name, user_role: 'admin',
+        activity_type: 'registration_pricing_updated', category: 'admin',
+        description: 'Updated package registration pricing; issued PIN snapshots remain unchanged.',
+        metadata: { package_id: id, previous: priorPricing, current: { ...registrationConfig, price, direct_referral_bonus, pairing_bonus_value } },
+        risk_level: 'high', status: 'completed',
+      })
       return updated
     })
 

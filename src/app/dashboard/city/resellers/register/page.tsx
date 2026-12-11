@@ -19,7 +19,7 @@ import LegalNameFields from "@/app/components/registration/LegalNameFields";
 interface VerifiedPin {
   id: string;
   pin_code: string;
-  package: { id: string; name: string; price: number } | null;
+  package: { id: string; name: string; price: number; customer_payment?: number; outlet_product_value?: number; acquisition_cost?: number; registration_profit?: number } | null;
 }
 
 interface AvailableSlot {
@@ -960,6 +960,7 @@ function CityRegisterResellerPageInner() {
               </p>
               <p className="text-xs text-gray-400 mt-0.5">
                 ₱{Number(pinData?.package?.price || 0).toLocaleString()}
+                {pinData?.package?.customer_payment != null && <span className="block mt-2 text-xs font-normal">Total registration: PHP {Number(pinData.package.customer_payment).toLocaleString()} · Outlet product allocation: PHP {Number(pinData.package.outlet_product_value).toLocaleString()} · Gross profit: PHP {Number(pinData.package.registration_profit).toLocaleString()}</span>}
               </p>
             </div>
 
@@ -1942,7 +1943,7 @@ function CityRegisterResellerPageInner() {
                     </div>
                     <div className="flex justify-between text-xs">
                       <span className="text-gray-500">
-                        Customer Payment (Products SRP)
+                        Customer Registration Payment
                       </span>
                       <span className="font-medium text-[#0D1B3E]">
                         ₱
@@ -1985,7 +1986,7 @@ function CityRegisterResellerPageInner() {
                   {successData.package.products?.length > 0 && (
                     <div>
                       <p className="text-[10px] text-gray-400 uppercase tracking-wide font-medium mb-2">
-                        Included Products
+                        Included Products (retail reference values)
                       </p>
                       <div className="space-y-1.5">
                         {successData.package.products.map(

@@ -1,3 +1,4 @@
+import { registrationPackageConfig, validateRegistrationPackage } from '@/app/lib/registrationPackageConfiguration'
 import { withAdminActivity } from '@/app/lib/adminActivity'
 import { createRequiredAuditLog } from '@/app/lib/auditLog'
 import { NextRequest, NextResponse } from 'next/server'
@@ -122,12 +123,14 @@ export async function POST(req: NextRequest) {
 
     const {
       name, price, direct_referral_bonus, pairing_bonus_value,
+      registration_customer_price, registration_product_value,
       point_php_value,
       direct_referral_cap_enabled, daily_referral_cap, products,
     } = await req.json()
     if (!name || !price || !direct_referral_bonus || !pairing_bonus_value || !point_php_value) {
       return NextResponse.json({ error: 'All required fields must be filled.' }, { status: 400 })
     }
+    const registrationConfig = registrationPackageConfig(registration_customer_price, registration_product_value, price)
     assertRegistrationPinFunding(price, direct_referral_bonus, pairing_bonus_value)
 
     let newPkg: any
@@ -136,6 +139,7 @@ export async function POST(req: NextRequest) {
 
       newPkg = await tx.package.create({
         data: {
+          ...registrationConfig,
           name: name.trim(), price, direct_referral_bonus, pairing_bonus_value,
           point_php_value: PRODUCT_BINARY_BASE_POINTS, point_reset_days: 90, is_active: true,
         },
@@ -148,6 +152,14 @@ export async function POST(req: NextRequest) {
             .map((p: any) => ({ package_id: newPkg.id, product_id: p.product_id, quantity: p.quantity || 1 })),
         })
       }
+      await validateRegistrationPackage(tx, newPkg.id)
+      await createRequiredAuditLog(tx, {
+        user_id: user.id, user_name: user.full_name, user_role: 'admin',
+        activity_type: 'registration_pricing_created', category: 'admin',
+        description: 'Created package registration pricing.',
+        metadata: { package_id: newPkg.id, ...registrationConfig, price, direct_referral_bonus, pairing_bonus_value },
+        risk_level: 'high', status: 'completed',
+      })
       await tx.rank.createMany({
         data: PRODUCT_BINARY_RANK_POINTS.map((pairIncome, index) => ({
           package_id: newPkg.id,

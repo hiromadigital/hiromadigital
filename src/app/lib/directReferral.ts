@@ -103,7 +103,7 @@ export async function settleDirectReferral(
            COALESCE(p.direct_referral_cap_enabled, true) AS cap_enabled,
            GREATEST(COALESCE(p.daily_referral_cap, 10), 0)::int AS cap_limit,
            CASE
-             WHEN (r.last_referral_date AT TIME ZONE 'Asia/Manila')::date =
+             WHEN (r.last_referral_date AT TIME ZONE 'UTC' AT TIME ZONE 'Asia/Manila')::date =
                   (CURRENT_TIMESTAMP AT TIME ZONE 'Asia/Manila')::date
                THEN GREATEST(r.daily_referral_count, 0)
              ELSE 0
@@ -206,7 +206,7 @@ export async function settleDirectReferral(
     await tx.$executeRaw`
       UPDATE reseller_profiles
       SET daily_referral_count = ${usedToday + 1},
-          last_referral_date = CURRENT_TIMESTAMP
+          last_referral_date = (CURRENT_TIMESTAMP AT TIME ZONE 'UTC')
       WHERE user_id = ${input.referrerId}
     `;
   }

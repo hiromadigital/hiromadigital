@@ -415,6 +415,8 @@ export async function POST(req: NextRequest) {
               id: true,
               name: true,
               price: true,
+              registration_customer_price: true,
+              registration_product_value: true,
               direct_referral_bonus: true,
               pairing_bonus_value: true,
               products: {
@@ -486,6 +488,8 @@ export async function POST(req: NextRequest) {
           packageId: packageRow.id,
           packageName: packageRow.name,
           configuredPinPrice: packageRow.price,
+          registration_customer_price: packageRow.registration_customer_price,
+          registration_product_value: packageRow.registration_product_value,
           directAllocation: packageRow.direct_referral_bonus,
           points: packageRow.pairing_bonus_value,
           acquisitionTier,

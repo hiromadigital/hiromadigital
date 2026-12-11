@@ -181,6 +181,7 @@ export async function POST(req: NextRequest) {
         name: true,
         price: true,
         is_active: true,
+        registration_customer_price: true, registration_product_value: true,
         direct_referral_bonus: true,
         pairing_bonus_value: true,
         products: {
@@ -258,6 +259,8 @@ export async function POST(req: NextRequest) {
         packageId: package_id,
         packageName: pkg.name,
         configuredPinPrice: pkg.price,
+          registration_customer_price: pkg.registration_customer_price,
+          registration_product_value: pkg.registration_product_value,
         directAllocation: pkg.direct_referral_bonus,
         points: pkg.pairing_bonus_value,
         acquisitionTier: recipientLevel,
@@ -292,7 +295,8 @@ export async function POST(req: NextRequest) {
       const acquisitionTier: UpgradeAcquisitionTier = recipientLevel
       const sourcePkg = await prisma.package.findUnique({
         where: { id: upgrade_from_package_id },
-        select: { name: true, direct_referral_bonus: true, pairing_bonus_value: true },
+        select: { name: true, registration_customer_price: true, registration_product_value: true,
+        direct_referral_bonus: true, pairing_bonus_value: true },
       })
       if (!sourcePkg) return NextResponse.json({ error: 'Current package was not found.' }, { status: 404 })
       const configuredPath = await prisma.packageUpgradePath.findUnique({
@@ -489,6 +493,8 @@ export async function POST(req: NextRequest) {
             pin_id: createdPin.id,
             product_id: product.product_id,
             quantity: product.quantity,
+            customer_line_total_snapshot: product.customer_line_total_snapshot,
+            outlet_line_total_snapshot: product.outlet_line_total_snapshot,
             srp_snapshot: product.srp_snapshot,
             reseller_price_snapshot: product.reseller_price_snapshot,
             unit_acquisition_cost_snapshot: product.unit_acquisition_cost_snapshot,

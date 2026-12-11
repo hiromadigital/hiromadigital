@@ -12,6 +12,8 @@ interface Product {
   name: string
   price: number
   reseller_price: number
+  city_price: number
+  cost_price: number
   type: string
 }
 
@@ -31,6 +33,8 @@ interface UpgradePath {
 }
 
 interface Package {
+  registration_customer_price?: number | null
+  registration_product_value?: number | null
   id: string
   name: string
   price: number
@@ -68,6 +72,8 @@ export default function PackagesPage() {
   const [form, setForm] = useState({
     name:                      '',
     price:                     '',
+      registration_customer_price: '',
+      registration_product_value: '',
     direct_referral_bonus:     '',
     pairing_bonus_value:       '',
     point_php_value:           '10',
@@ -79,9 +85,14 @@ export default function PackagesPage() {
     binary_pair_cap_enabled:    true,
     daily_binary_pair_cap:      '10',
   })
+  const explicitPricing = form.registration_customer_price !== '' || form.registration_product_value !== ''
+  const effectivePinPrice = explicitPricing ? Number(form.registration_customer_price) - Number(form.registration_product_value) : parseFloat(form.price)
   const [selectedProducts, setSelectedProducts] = useState<
     { product_id: string; quantity: number }[]
   >([])
+  const cityProductCost = selectedProducts.length > 0 && selectedProducts.every(sp => products.some(p => p.id === sp.product_id))
+    ? selectedProducts.reduce((sum, sp) => { const product = products.find(p => p.id === sp.product_id)!; return sum + (Number(product.city_price) || Number(product.cost_price)) * sp.quantity }, 0)
+    : null
   const [upgradePaths, setUpgradePaths] = useState<UpgradePath[]>([])
   const [formLoading, setFormLoading] = useState(false)
   const [formError, setFormError]     = useState('')
@@ -113,6 +124,8 @@ export default function PackagesPage() {
     setForm({
       name:                      '',
       price:                     '',
+      registration_customer_price: '',
+      registration_product_value: '',
       direct_referral_bonus:     '',
       pairing_bonus_value:       '',
       point_php_value:           '10',
@@ -136,6 +149,8 @@ export default function PackagesPage() {
     setForm({
       name:                      pkg.name,
       price:                     String(pkg.price),
+      registration_customer_price: pkg.registration_customer_price == null ? '' : String(pkg.registration_customer_price),
+      registration_product_value: pkg.registration_product_value == null ? '' : String(pkg.registration_product_value),
       direct_referral_bonus:     String(pkg.direct_referral_bonus),
       pairing_bonus_value:       String(pkg.pairing_bonus_value),
       point_php_value:           String(pkg.point_php_value),
@@ -200,7 +215,7 @@ export default function PackagesPage() {
   }
 
   const handleSubmit = async () => {
-    if (!form.name || !form.price || !form.direct_referral_bonus ||
+    if (!form.name || !Number.isFinite(effectivePinPrice) || effectivePinPrice <= 0 || !form.direct_referral_bonus ||
       !form.pairing_bonus_value || !form.point_php_value) {
       setFormError('Please fill in all required fields.')
       return
@@ -230,7 +245,9 @@ export default function PackagesPage() {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
         name:                      form.name.trim(),
-        price:                     parseFloat(form.price),
+        price:                     effectivePinPrice,
+        registration_customer_price: form.registration_customer_price === '' ? null : Number(form.registration_customer_price),
+        registration_product_value: form.registration_product_value === '' ? null : Number(form.registration_product_value),
         direct_referral_bonus:     parseFloat(form.direct_referral_bonus),
         pairing_bonus_value:       parseFloat(form.pairing_bonus_value),
         point_php_value:           parseFloat(form.point_php_value),
@@ -318,7 +335,7 @@ export default function PackagesPage() {
                   </p>
                   {pkg.products.length > 0 && (
                     <p className="text-[#e8f7ef] text-xs mt-0.5">
-                      Customer price: ₱{pkg.products.reduce((s, p) => s + Number(p.product.price || p.product.reseller_price || 0) * p.quantity, 0).toLocaleString()}
+                      Customer price: ₱{pkg.registration_customer_price != null ? Number(pkg.registration_customer_price).toLocaleString() : pkg.products.reduce((s, p) => s + Number(p.product.price || p.product.reseller_price || 0) * p.quantity, 0).toLocaleString()}
                     </p>
                   )}
                 </div>
@@ -423,7 +440,7 @@ export default function PackagesPage() {
                 </div>
                 <div>
                   <label className="block text-xs text-gray-400 mb-1">PIN Price (PHP) <span className="text-[#C9A84C]">*</span></label>
-                  <input type="number" value={form.price} onChange={(e) => setForm({ ...form, price: e.target.value })}
+                  <input type="number" value={explicitPricing ? effectivePinPrice : form.price} readOnly={explicitPricing} onChange={(e) => setForm({ ...form, price: e.target.value })}
                     placeholder="e.g. 2500"
                     className="w-full bg-[#F0F2F8] border border-[#0D1B3E]/15 rounded-lg px-3 py-2 text-sm outline-none focus:border-[#C9A84C]" />
                 </div>
@@ -522,6 +539,21 @@ export default function PackagesPage() {
                 ))}
               </div>
 
+              <fieldset className="rounded-xl border border-[#C9A84C]/40 p-4 space-y-3">
+                <legend className="text-sm font-semibold text-[#0D1B3E]">Registration-only pricing (optional)</legend>
+                <p className="text-xs text-gray-500">Leave both blank to retain legacy SRP pricing. Applies only to newly issued registration PINs. Regular orders and existing PINs keep their original pricing.</p>
+                <label className="block text-xs">Total registration price (PHP)
+                  <input type="number" min="0.01" step="0.01" value={form.registration_customer_price} onChange={e => setForm({ ...form, registration_customer_price: e.target.value })} className="mt-1 w-full rounded-lg border p-2" placeholder="2998" />
+                </label>
+                <label className="block text-xs">Product allocation retained by outlet (PHP)
+                  <input type="number" min="0.01" step="0.01" value={form.registration_product_value} onChange={e => setForm({ ...form, registration_product_value: e.target.value })} className="mt-1 w-full rounded-lg border p-2" placeholder="1730" />
+                </label>
+                {explicitPricing && <div className="text-xs text-[#0D1B3E] space-y-1">
+                  <p>PIN allocation: PHP {Number.isFinite(effectivePinPrice) ? effectivePinPrice.toLocaleString() : '—'}</p>
+                  <p>City registration gross profit: PHP {cityProductCost == null ? 'Select products to calculate' : (Number(form.registration_product_value) - cityProductCost).toLocaleString()}</p>
+                  <p>Repeat orders use regular reseller prices. Branch gross profit uses its own acquisition cost.</p>
+                </div>}
+              </fieldset>
               {/* Products in package */}
               <div>
                 <div className="flex items-center justify-between mb-2">
@@ -535,11 +567,11 @@ export default function PackagesPage() {
                       return (
                         <div className="text-right">
                           <p className="text-[10px] text-gray-400">
-                            Customer package price: <span className="text-[#0D1B3E] font-medium">₱{productTotal.toLocaleString()}</span>
+                            Customer package price: <span className="text-[#0D1B3E] font-medium">₱{(explicitPricing ? Number(form.registration_customer_price) : productTotal).toLocaleString()}</span>
                           </p>
                           <p className="text-[10px] text-gray-400">
                             PIN allocation inside package: <span className="text-[#1a7a4a] font-medium">
-                              ₱{(parseFloat(form.price) || 0).toLocaleString()}
+                              ₱{(effectivePinPrice || 0).toLocaleString()}
                             </span>
                           </p>
                         </div>
