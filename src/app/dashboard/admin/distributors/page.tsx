@@ -116,6 +116,7 @@ export default function DistributorsPage() {
   const [editPinPromptOpen, setEditPinPromptOpen] = useState(false)
   const [editPinError, setEditPinError] = useState('')
   const [togglingId, setTogglingId] = useState<string | null>(null)
+  const [statusError,setStatusError] = useState('')
   const [resettingId, setResettingId] = useState<string | null>(null)
   const [resetResult, setResetResult] = useState<{
     id: string
@@ -186,6 +187,7 @@ export default function DistributorsPage() {
   const [formLoading, setFormLoading] = useState(false)
   const [formError, setFormError] = useState('')
   const [formSuccess, setFormSuccess] = useState('')
+  const [registrationNotice, setRegistrationNotice] = useState('')
   const [territoryCheck, setTerritoryCheck] = useState<{
     loading: boolean
     available: boolean | null
@@ -545,16 +547,19 @@ export default function DistributorsPage() {
 
   const handleToggleStatus = async (dist: Distributor) => {
     setTogglingId(dist.id)
-    await fetch('/api/admin/distributors', {
-      method: 'PATCH',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        distributor_id: dist.id,
-        action: 'toggle_status',
-      }),
-    })
-    setTogglingId(null)
-    fetchDistributors()
+    setStatusError('')
+    try {
+      const response = await fetch('/api/admin/distributors', {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({distributor_id:dist.id,action:'toggle_status'}),
+      })
+      const data = await response.json()
+      if (!response.ok) throw new Error(data.error || 'Unable to update distributor status.')
+      fetchDistributors()
+    } catch(error) {
+      setStatusError(error instanceof Error ? error.message : 'Unable to update distributor status.')
+    } finally { setTogglingId(null) }
   }
 
   const openEdit = (dist: Distributor) => {
@@ -722,6 +727,7 @@ export default function DistributorsPage() {
           `Failed to create ${isBranchDirectory ? 'branch' : 'distributor'}.`,
       )
     } else {
+      setRegistrationNotice(`${isBranchDirectory ? 'Branch' : 'Distributor'} registered successfully. ${data.sms?.message || 'SMS status unavailable.'}`)
       setFormSuccess(
         `${isBranchDirectory ? 'Branch' : 'Distributor'} registered successfully!`,
       )
@@ -757,6 +763,8 @@ export default function DistributorsPage() {
 
   return (
     <div className="max-w-7xl mx-auto">
+      {registrationNotice && <p role="status" className="mb-4 rounded-xl border border-blue-200 bg-blue-50 p-3 text-sm text-blue-900">{registrationNotice}</p>}
+        {statusError && <p role="alert" className="mb-4 rounded-xl border border-red-200 bg-red-50 p-3 text-sm text-red-700">{statusError}</p>}
       {/* Header */}
       <div className="flex items-center justify-between mb-6">
         <div>
@@ -916,12 +924,12 @@ export default function DistributorsPage() {
               <span>
                 <span
                   className={`text-xs px-2 py-0.5 rounded-full ${
-                    dist.status === 'active'
+                    dist.status === 'active' && dist.distributor_profile?.is_active
                       ? 'bg-[#e8f7ef] text-[#1a7a4a]'
                       : 'bg-[#fdecea] text-[#a03030]'
                   }`}
                 >
-                  {dist.status}
+                  {dist.status === 'active' && !dist.distributor_profile?.is_active ? 'Profile inactive' : dist.status}
                 </span>
               </span>
               <p className="text-xs text-gray-400">
@@ -984,13 +992,13 @@ export default function DistributorsPage() {
                   onClick={() => handleToggleStatus(dist)}
                   className={
                     'w-7 h-7 rounded-lg flex items-center justify-center transition-colors group disabled:opacity-50 ' +
-                    (dist.status === 'active'
+                    (dist.status === 'active' && dist.distributor_profile?.is_active
                       ? 'bg-[#fdecea] hover:bg-[#a03030]'
                       : 'bg-[#e8f7ef] hover:bg-[#1a7a4a]')
                   }
-                  title={dist.status === 'active' ? 'Deactivate' : 'Activate'}
+                  title={dist.status === 'active' && dist.distributor_profile?.is_active ? 'Deactivate' : 'Activate'}
                 >
-                  {dist.status === 'active' ? (
+                  {dist.status === 'active' && dist.distributor_profile?.is_active ? (
                     <svg
                       width="12"
                       height="12"

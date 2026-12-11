@@ -13,7 +13,8 @@ interface Stats {
   user:      { full_name: string; username: string }
   package:   { name: string; price: number; direct_referral_bonus: number; pairing_bonus_value: number; point_php_value: number } | null
   city_dist: { full_name: string; username: string } | null
-  wallet:    { balance: number; total_earned: number; total_withdrawn: number }
+  wallet:    { balance: number; reserved_balance: number; available_balance: number; total_earned: number; total_withdrawn: number }
+  lifetime_earnings: { product_binary: number; unilevel: number }
   tree:      { left_count: number; right_count: number; left_lifetime_points: number; right_lifetime_points: number; position: string | null; sponsor: { full_name: string; username: string } | null }
   rank: {
     current: string; total_pu: number
@@ -229,7 +230,7 @@ export default function ResellerDashboardPage() {
     <p className="text-center text-gray-400 text-sm py-20">Failed to load dashboard.</p>
   )
 
-  const walletBal     = stats.wallet?.balance        || 0
+  const walletBal     = stats.wallet?.available_balance ?? 0
   const walletEarned  = stats.wallet?.total_earned   || 0
   const leftCount     = stats.tree?.left_count       || 0
   const leftLifetimePoints = stats.tree?.left_lifetime_points ?? 0
@@ -418,7 +419,7 @@ export default function ResellerDashboardPage() {
                 <div><dt>Position</dt><dd>{stats.tree?.position || '—'}</dd></div>
                 <div><dt>Sponsor</dt><dd>{stats.tree?.sponsor?.full_name || 'Hiroma'}</dd></div>
               </dl>
-              <Link className={styles.treeButton} href="/dashboard/reseller/tree">🌳 View Binary Tree</Link>
+              <Link className={styles.treeButton} href="/dashboard/reseller/tree">🌳 View Team Structure</Link>
             </section>
 
             <section className={`${styles.premiumPanel} ${styles.premiumCommissions}`}>
@@ -612,9 +613,9 @@ export default function ResellerDashboardPage() {
       <div className={`grid grid-cols-2 md:grid-cols-4 gap-4 ${styles.statGrid}`}>
         {[
           { label: 'Total Earned',     value: fmt(walletEarned),            sub: 'Lifetime earnings', color: '#168052', foreground: '#FFFFFF', icon: '💰', href: '/dashboard/reseller/wallet' },
-          { label: 'Available Balance', value: fmt(walletBal),              sub: 'Ready to withdraw', color: '#A17820', foreground: '#FFFFFF', icon: '💳', href: '/dashboard/reseller/wallet' },
-          { label: 'Left Affiliates',  value: leftCount.toLocaleString(),   sub: 'Affiliate members', color: '#2563EB', foreground: '#FFFFFF', icon: '👥', href: '/dashboard/reseller/tree' },
-          { label: 'Right Affiliates', value: rightCount.toLocaleString(),  sub: 'Affiliate members', color: '#7C3AED', foreground: '#FFFFFF', icon: '👥', href: '/dashboard/reseller/tree' },
+          { label: 'Available Balance', value: fmt(walletBal),              sub: 'Unreserved wallet funds', color: '#A17820', foreground: '#FFFFFF', icon: '💳', href: '/dashboard/reseller/wallet' },
+          { label: 'Product Binary Earned', value: fmt(stats.lifetime_earnings?.product_binary || 0), sub: 'Lifetime credited earnings', color: '#2563EB', foreground: '#FFFFFF', icon: '📦', href: '/dashboard/reseller/commissions?type=sponsor_point' },
+          { label: 'Unilevel Earned', value: fmt(stats.lifetime_earnings?.unilevel || 0), sub: 'Lifetime credited earnings', color: '#7C3AED', foreground: '#FFFFFF', icon: '🏆', href: '/dashboard/reseller/commissions?type=multilevel' },
         ].map((s) => (
           <Link key={s.label} href={s.href}
             className={`group relative min-h-32 overflow-hidden rounded-xl border p-4 transition-all duration-300 hover:-translate-y-1 hover:shadow-xl ${styles.statCard}`}
@@ -914,7 +915,7 @@ export default function ResellerDashboardPage() {
 
 const DASHBOARD_SEARCH_ITEMS = [
   { id: 'nav-dashboard', title: 'Dashboard overview', description: 'Account summary and performance', href: '/dashboard/reseller', keywords: 'home overview account performance', category: 'Page' },
-  { id: 'nav-tree', title: 'Binary Tree', description: 'View your left and right affiliate network', href: '/dashboard/reseller/tree', keywords: 'genealogy left right network team downline', category: 'Page' },
+  { id: 'nav-tree', title: 'Team Structure', description: 'View your left and right affiliate network', href: '/dashboard/reseller/tree', keywords: 'genealogy left right network team downline', category: 'Page' },
   { id: 'nav-affiliates', title: 'Affiliates', description: 'View your registered affiliates', href: '/dashboard/reseller/genealogy', keywords: 'referrals members genealogy downline', category: 'Page' },
   { id: 'nav-rank', title: 'Rank Advancement', description: 'Review your quarterly PU goal and rank progress', href: '/dashboard/reseller/rank-advancement', keywords: 'rank points pu bronze silver gold progress quarter goal', category: 'Page' },
   { id: 'nav-wallet', title: 'Wallet & Earnings', description: 'Balances and commission history', href: '/dashboard/reseller/wallet', keywords: 'wallet balance income earnings commission direct referral binary product binary', category: 'Page' },

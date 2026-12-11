@@ -13,14 +13,15 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
     }
 
-    const { pin_code } = await req.json()
+    if (user.is_staff && !user.permissions?.includes('register_reseller')) return NextResponse.json({error:'Registration permission is required.'},{status:403})
+    const { pin_code, pin_id } = await req.json()
 
-    if (!pin_code) {
+    if (!(typeof pin_code==='string' && pin_code.trim()) && !(typeof pin_id==='string' && pin_id.length>0 && pin_id.length<=80)) {
       return NextResponse.json({ error: 'PIN code is required.' }, { status: 400 })
     }
 
-    const pin = await prisma.pin.findUnique({
-      where: { pin_code: pin_code.trim().toUpperCase() },
+    const pin = await prisma.pin.findFirst({
+      where: {city_dist_id:user.id,...(typeof pin_id==='string' && pin_id.length>0 && pin_id.length<=80 ? {id:pin_id} : { pin_code: pin_code.trim().toUpperCase() })},
       select: {
         id:           true,
         pin_code:     true,

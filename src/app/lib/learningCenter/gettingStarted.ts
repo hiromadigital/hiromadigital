@@ -48,7 +48,7 @@ export const gettingStartedCourse = {
       summary: 'The dashboard is a verified overview of your current reseller activity, not a promise of future earnings.',
       points: [
         'Wallet cards summarize recorded balance and earnings. Open Wallet for the detailed ledger and Payouts for withdrawal requests and their status.',
-        'Network cards show your left and right affiliates. Binary Tree and Affiliates provide the detailed network views.',
+        'Network cards show your left and right affiliates. Team Structure and Affiliates provide the detailed network views.',
         'Points and rank-progress information show recorded qualification progress. Rank Advancement contains the detailed requirements available to your account.',
         'Order and commission summaries reflect recorded system transactions. Use the destination page or ledger when you need the complete breakdown.',
         'Hiro Business Coach can explain verified dashboard signals and suggest practical next steps, but its guidance does not guarantee sales, commissions, or rank advancement.',

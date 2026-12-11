@@ -1,5 +1,6 @@
 'use client'
 
+import SponsorExplorer from '@/app/components/network/SponsorExplorer'
 import { FormEvent, useCallback, useEffect, useState } from 'react'
 
 type NetworkNode = {
@@ -89,6 +90,8 @@ function EmptyPosition({ label }: { label: string }) {
 }
 
 export default function AdminNetworkPage() {
+  const [view,setView] = useState<'placement'|'sponsors'>('placement')
+  const [sponsorRoot,setSponsorRoot] = useState('')
   const [data, setData] = useState<NetworkResponse | null>(null)
   const [depth, setDepth] = useState(2)
   const [loading, setLoading] = useState(true)
@@ -153,13 +156,18 @@ export default function AdminNetworkPage() {
   return (
     <main className="mx-auto max-w-[1700px] p-4 text-[#0D1B3E] md:p-6">
       <header className="flex flex-col gap-4 border-b border-[#0D1B3E]/10 pb-5 xl:flex-row xl:items-end xl:justify-between">
-        <div><p className="text-xs font-bold uppercase tracking-[.2em] text-[#C9A84C]">MLM network administration</p><h1 className="mt-1 text-2xl font-bold">Binary Network</h1><p className="mt-1 max-w-3xl text-sm text-slate-500">Search and audit sponsor relationships, binary placements, and left/right network structure. This explorer is read-only.</p></div>
+        <div><p className="text-xs font-bold uppercase tracking-[.2em] text-[#C9A84C]">MLM network administration</p><h1 className="mt-1 text-2xl font-bold">Team Structure</h1><p className="mt-1 max-w-3xl text-sm text-slate-500">Search and audit sponsor relationships, binary placements, and left/right network structure. This explorer is read-only.</p></div>
         <form onSubmit={searchNetwork} className="flex w-full max-w-xl gap-2"><input value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Name, username, or Member ID" className="min-w-0 flex-1 rounded-lg border bg-white px-3 py-2.5 text-sm" /><button disabled={searching} className="rounded-lg bg-[#0D1B3E] px-4 py-2.5 text-sm font-semibold text-white disabled:opacity-50">{searching ? 'Searching…' : 'Search network'}</button></form>
       </header>
 
       {error && <div className="mt-5 rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-700">{error}</div>}
-      {results.length > 0 && <section className="mt-4 overflow-hidden rounded-2xl border bg-white"><div className="border-b p-4"><h2 className="font-bold">Search results</h2><p className="text-xs text-slate-500">Select a member to inspect that part of the binary network.</p></div><div className="divide-y">{results.map((result) => <button type="button" key={result.user_id} onClick={() => void loadTree(result.user_id)} className="grid w-full gap-2 px-4 py-3 text-left hover:bg-slate-50 sm:grid-cols-[minmax(220px,1fr)_180px_120px_130px]"><span><b className="block text-sm">{result.full_name}</b><small className="text-slate-500">@{result.username} · {result.member_id}</small></span><span className="text-xs text-slate-500"><small className="block">Package</small><b className="text-[#0D1B3E]">{result.package_name || 'No package'}</b></span><span className="text-xs capitalize text-slate-500"><small className="block">Position</small><b className="text-[#0D1B3E]">{result.position || 'Root'}</b></span><span className="text-xs text-slate-500"><small className="block">Network</small><b className="text-[#0D1B3E]">{result.left_count} L · {result.right_count} R</b></span></button>)}</div></section>}
+      {results.length > 0 && <section className="mt-4 overflow-hidden rounded-2xl border bg-white"><div className="border-b p-4"><h2 className="font-bold">Search results</h2><p className="text-xs text-slate-500">Select a member to inspect that part of the binary network.</p></div><div className="divide-y">{results.map((result) => <button type="button" key={result.user_id} onClick={() => { if(view==='sponsors') {setSponsorRoot(result.user_id);setResults([])} else void loadTree(result.user_id) }} className="grid w-full gap-2 px-4 py-3 text-left hover:bg-slate-50 sm:grid-cols-[minmax(220px,1fr)_180px_120px_130px]"><span><b className="block text-sm">{result.full_name}</b><small className="text-slate-500">@{result.username} · {result.member_id}</small></span><span className="text-xs text-slate-500"><small className="block">Package</small><b className="text-[#0D1B3E]">{result.package_name || 'No package'}</b></span><span className="text-xs capitalize text-slate-500"><small className="block">Position</small><b className="text-[#0D1B3E]">{result.position || 'Root'}</b></span><span className="text-xs text-slate-500"><small className="block">Network</small><b className="text-[#0D1B3E]">{result.left_count} L · {result.right_count} R</b></span></button>)}</div></section>}
 
+      <div role="group" aria-label="Network view" className="mt-5 flex flex-wrap gap-2">
+        <button type="button" aria-pressed={view==='placement'} onClick={()=>setView('placement')} className={`rounded-lg border px-4 py-2 text-sm ${view==='placement'?'bg-[#0D1B3E] text-white':'bg-white'}`}>Placement View</button>
+        <button type="button" aria-pressed={view==='sponsors'} onClick={()=>setView('sponsors')} className={`rounded-lg border px-4 py-2 text-sm ${view==='sponsors'?'bg-[#0D1B3E] text-white':'bg-white'}`}>Sponsor View</button>
+      </div>
+      {view==='sponsors'?<SponsorExplorer key={sponsorRoot} initialRoot={sponsorRoot} endpoint="/api/admin/network/sponsors" />:<>
       {summary && <section className="mt-5 grid gap-3 sm:grid-cols-2 xl:grid-cols-5">{[
         ['Total tree accounts', summary.total_nodes, 'All accounts with binary placement', '#2563eb'],
         ['Active', summary.active_nodes, 'Active accounts in the tree', '#059669'],
@@ -173,6 +181,7 @@ export default function AdminNetworkPage() {
         <div className="overflow-x-auto p-8">{loading ? <div className="py-24 text-center text-sm text-slate-400">Loading binary network…</div> : data?.tree ? <NetworkBranch node={data.tree} onSelect={(userId) => void loadTree(userId)} /> : <div className="py-24 text-center text-sm text-slate-400">No binary network data available.</div>}</div>
         <div className="border-t bg-blue-50 p-4 text-xs text-blue-900"><b>Read-only safeguard:</b> this page does not move members or recalculate commissions. Any future placement-correction workflow must require a Security PIN, reason, impact preview, and audit record.</div>
       </section>
+      </>}
     </main>
   )
 }

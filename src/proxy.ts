@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server'
+import { portalNotFoundHtml } from '@/app/lib/portalNotFound'
 import { jwtVerify, type JWTPayload as JoseJWTPayload } from 'jose'
 import { adminStaffPermissionForPath, firstAdminStaffRoute, firstCityStaffRoute } from '@/app/lib/staffPermissions'
 import { decideMaintenanceAccess } from '@/app/lib/maintenancePolicy'
@@ -138,7 +139,7 @@ export async function proxy(req: NextRequest) {
   if (loginPath !== '/login') loginUrl.host = req.headers.get('host') || requestHostname(req)
   const domainDecision = domainLoginDecision(requestHostname(req),pathname)
   if (domainDecision==='not-found') {
-    return new NextResponse('Page not found.',{status:404,headers:{'Cache-Control':'no-store','Content-Type':'text/plain; charset=utf-8'}})
+    return new NextResponse(portalNotFoundHtml(loginPath),{status:404,headers:{'Cache-Control':'no-store','Content-Type':'text/html; charset=utf-8','X-Content-Type-Options':'nosniff'}})
   }
   if (domainDecision==='redirect') return NextResponse.redirect(loginUrl)
 

@@ -1,3 +1,5 @@
+import { nextDistributorStatus } from '@/app/lib/distributorStatus'
+import { sendSMS, smsWelcomeDistributor } from '@/app/lib/sms'
 import { withAdminActivity } from '@/app/lib/adminActivity'
 import { NextRequest, NextResponse } from 'next/server'
 import { getCurrentUser, hashPassword } from '@/app/lib/auth'
@@ -401,6 +403,8 @@ export async function POST(req: NextRequest) {
           full_name: full_name.trim(),
           mobile: mobile.trim(),
           password_hash: hashedPassword,
+          password_change_required: true,
+          password_is_temporary: true,
           role: role as any,
           status: 'active',
           address: address?.trim() || null,
@@ -459,9 +463,26 @@ export async function POST(req: NextRequest) {
       return newUser
     })
 
+    // Send only after commit. An SMS failure must never undo a registered account
+    // or return a registration failure that encourages creating it again.
+    const sms = await sendSMS(newDist.mobile, smsWelcomeDistributor({
+      username: newDist.username, password, branch: dist_level === 'branch',
+    }))
+    try {
+      await createRequiredAuditLog(prisma, {
+        user_id: user.id, user_name: user.full_name, user_role: 'admin',
+        activity_type: 'distributor_welcome_sms', category: 'admin',
+        description: sms.success ? 'Welcome SMS accepted by provider.' : 'Welcome SMS acceptance not confirmed; account remains registered.',
+        metadata: { recipient_user_id: newDist.id, accepted: sms.success },
+        ...getClientInfo(req),
+      })
+    } catch { console.error('[DISTRIBUTOR WELCOME SMS] Audit outcome unavailable') }
     return NextResponse.json({
       success: true,
       message: 'Distributor registered successfully.',
+      sms: { accepted: sms.success, message: sms.success
+        ? 'Welcome SMS accepted for sending. Delivery may take a moment.'
+        : 'Account registered, but SMS acceptance was not confirmed. Do not register again. Use the registration password or Reset Password if needed.' },
       distributor: { id: newDist.id, username: newDist.username },
     })
   } catch (error) {
@@ -516,7 +537,7 @@ export async function PATCH(req: NextRequest) {
 
     const profile = await prisma.distributorProfile.findUnique({
       where: { user_id: distributor_id },
-      select: { dist_level: true, id: true },
+      select: { dist_level: true, id: true, is_active: true },
     })
     if (!profile) {
       return NextResponse.json(
@@ -531,7 +552,7 @@ export async function PATCH(req: NextRequest) {
         where: { id: distributor_id },
         select: { status: true },
       })
-      const newStatus = current?.status === 'active' ? 'inactive' : 'active'
+      const newStatus = nextDistributorStatus(current?.status || 'inactive',profile.is_active)
       await prisma.$transaction(async tx => {
         await tx.user.update({ where: { id: distributor_id }, data: { status: newStatus } })
         await tx.distributorProfile.update({ where: { user_id: distributor_id }, data: { is_active: newStatus === 'active' } })

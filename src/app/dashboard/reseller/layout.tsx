@@ -22,7 +22,7 @@ const navItems = [
   {
     section: 'My Network',
     items: [
-      { label: 'Binary Tree',   href: '/dashboard/reseller/tree', icon: '🌳' },
+      { label: 'Team Structure',   href: '/dashboard/reseller/tree', icon: '🌳' },
       { label: 'Affiliates',    href: '/dashboard/reseller/genealogy', icon: '👥' },
       { label: 'Rank Advancement', href: '/dashboard/reseller/rank-advancement', icon: '♙' },
     ],

@@ -1,5 +1,6 @@
 'use client'
 
+import { isDistributorOperational } from '@/app/lib/distributorStatus'
 import { useState, useEffect, useCallback } from 'react'
 import Pagination, { PaginationMeta } from '@/app/components/ui/Pagination'
 
@@ -29,7 +30,8 @@ interface CityDist {
   id: string
   full_name: string
   username: string
-  distributor_profile?: { dist_level: string } | null
+  status: string
+  distributor_profile?: { dist_level: string; is_active: boolean } | null
 }
 
 const fmt = (n: number) => `₱${Number(n).toLocaleString('en-PH', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
@@ -510,10 +512,10 @@ export default function PinsPage() {
                 {showDistDrop && (
                   <div className="absolute top-full left-0 right-0 z-[9999] bg-white border border-[#0D1B3E]/10 rounded-xl shadow-xl mt-1 max-h-48 overflow-y-auto">
                     {eligiblePinRecipients.filter(d => !distSearch || d.full_name.toLowerCase().includes(distSearch.toLowerCase()) || d.username.toLowerCase().includes(distSearch.toLowerCase())).map(d => (
-                      <button key={d.id} onClick={() => { setForm({ ...form, city_dist_id: d.id }); setDistSearch(''); setShowDistDrop(false) }}
-                        className={`w-full text-left px-4 py-2.5 hover:bg-[#f8f9fc] text-sm transition-colors ${form.city_dist_id === d.id ? 'bg-[#f0f2f8]' : ''}`}>
+                      <button key={d.id} disabled={!isDistributorOperational(d.status,d.distributor_profile?.is_active)} onClick={() => { setForm({ ...form, city_dist_id: d.id }); setDistSearch(''); setShowDistDrop(false) }}
+                        className={`w-full text-left px-4 py-2.5 hover:bg-[#f8f9fc] text-sm transition-colors disabled:cursor-not-allowed disabled:opacity-50 ${form.city_dist_id === d.id ? 'bg-[#f0f2f8]' : ''}`}>
                         <p className="font-medium text-[#0D1B3E]">{d.full_name}</p>
-                        <p className="text-[10px] text-gray-400">@{d.username}{d.distributor_profile?.dist_level ? ` · ${d.distributor_profile.dist_level}` : ''}</p>
+                        <p className="text-[10px] text-gray-400">@{d.username}{d.distributor_profile?.dist_level ? ` · ${d.distributor_profile.dist_level}` : ''}{!isDistributorOperational(d.status,d.distributor_profile?.is_active) ? ' · Inactive account or profile' : ''}</p>
                       </button>
                     ))}
                   </div>

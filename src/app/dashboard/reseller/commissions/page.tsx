@@ -1,6 +1,7 @@
 'use client'
 
-import { useState, useEffect, useCallback } from 'react'
+import { Suspense, useState, useEffect, useCallback } from 'react'
+import { useSearchParams } from 'next/navigation'
 import Pagination, { PaginationMeta } from '@/app/components/ui/Pagination'
 
 // ============================================================
@@ -47,10 +48,10 @@ const COMMISSION_META: Record<string, { label: string; color: string; bg: string
     desc:  'Funded commissions from qualified repeat orders in your sponsor network',
   },
   sponsor_point: {
-    label: 'Sponsor Point',
+    label: 'Product Binary',
     color: '#1a7a4a',
     bg:    '#e8f7ef',
-    desc:  'Points converted when both legs meet the matching requirement',
+    desc:  'Commissions earned from eligible product volume matched across both teams',
   },
 }
 
@@ -62,13 +63,16 @@ function fmt(n: number) {
 // PAGE
 // ============================================================
 
-export default function ResellerCommissionsPage() {
+function CommissionHistory() {
+  const searchParams = useSearchParams()
+  const requestedType = searchParams.get('type') || 'all'
+  const initialType = Object.prototype.hasOwnProperty.call(COMMISSION_META,requestedType) ? requestedType : 'all'
   const [commissions, setCommissions] = useState<Commission[]>([])
   const [summary, setSummary]         = useState<Summary | null>(null)
   const [grandTotal, setGrandTotal]   = useState({ amount: 0, count: 0 })
   const [meta, setMeta]               = useState<PaginationMeta>({ total: 0, page: 1, pageSize: PAGE_SIZE, totalPages: 1 })
   const [loading, setLoading]         = useState(true)
-  const [typeFilter, setTypeFilter]   = useState('all')
+  const [typeFilter, setTypeFilter]   = useState(initialType)
   const [searchInput, setSearchInput] = useState('')
   const [search, setSearch]           = useState('')
   const [page, setPage]               = useState(1)
@@ -77,6 +81,8 @@ export default function ResellerCommissionsPage() {
     const t = setTimeout(() => setSearch(searchInput), 400)
     return () => clearTimeout(t)
   }, [searchInput])
+
+  useEffect(() => { setTypeFilter(initialType); setPage(1) }, [initialType])
 
   useEffect(() => { setPage(1) }, [typeFilter, search])
 
@@ -259,4 +265,8 @@ export default function ResellerCommissionsPage() {
       </div>
     </div>
   )
+}
+
+export default function ResellerCommissionsPage() {
+  return <Suspense fallback={<p className="py-12 text-center text-sm text-gray-400">Loading commissions…</p>}><CommissionHistory /></Suspense>
 }

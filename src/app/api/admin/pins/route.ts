@@ -213,7 +213,9 @@ export async function POST(req: NextRequest) {
         ? pinRecipient.distributor_profile.dist_level
         : null
     if (!recipientLevel) {
-      return NextResponse.json({ error: 'PIN recipient must be an active City Distributor or Hiroma Branch.' }, { status: 400 })
+      return NextResponse.json({ error: pinRecipient?.status === 'active' && pinRecipient.distributor_profile && !pinRecipient.distributor_profile.is_active
+        ? 'This account is active, but its distributor/Branch profile is inactive. Activate the profile in Distributors first; resolve any territory conflict before transferring PINs.'
+        : 'PIN recipient must be an active City Distributor or Hiroma Branch.' }, { status: 400 })
     }
 
     const expectedWorkflow = recipientLevel === 'branch' ? 'internal_transfer' : 'paid_sale'
