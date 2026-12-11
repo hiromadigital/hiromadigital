@@ -1,3 +1,4 @@
+import { calculatePackageEconomics } from './package-economics'
 import { explicitRegistrationPricing, allocateRegistrationLines, type RegistrationPricing } from './registrationPricing'
 export type RegistrationAcquisitionTier = 'admin' | 'city' | 'branch'
 
@@ -79,7 +80,7 @@ export function buildRegistrationPinSnapshot(input: {
   const seen = new Set<string>()
   const { customerLines, outletLines } = (() => {
     try {
-      const pricing = input.acquisitionTier === 'city' ? explicitRegistrationPricing(input) : null
+      const pricing = explicitRegistrationPricing(input) ? calculatePackageEconomics(input.products, input, input.acquisitionTier) : null
       return {
         customerLines: pricing ? allocateRegistrationLines(pricing.customerPayment, input.products.map(p => Number(p.product.price) * p.quantity)) : null,
         outletLines: pricing ? allocateRegistrationLines(pricing.resellerValue, input.products.map(p => (Number(p.product.reseller_price) || Number(p.product.price)) * p.quantity)) : null,
@@ -108,8 +109,8 @@ export function buildRegistrationPinSnapshot(input: {
   const acquisitionCost = money(products.reduce((sum, item) => sum + item.unit_acquisition_cost_snapshot * item.quantity, 0))
   const units = products.reduce((sum, item) => sum + item.quantity, 0)
   const pinAllocation = money(customerPayment - resellerValue)
-  const configuredPinPrice = input.acquisitionTier === 'city' && input.registration_customer_price != null
-    ? explicitRegistrationPricing(input)!.pinAllocation
+  const configuredPinPrice = input.registration_customer_price != null
+    ? calculatePackageEconomics(input.products, input, input.acquisitionTier).pinAllocation
     : positiveMoney(input.configuredPinPrice, 'Configured PIN price')
   const directAllocation = positiveMoney(input.directAllocation, 'Direct referral allocation')
   const points = Number(input.points)

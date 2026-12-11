@@ -25,7 +25,7 @@ interface UpgradePath {
   from_package: { id: string; name: string }
   products: Array<{ product_id: string; quantity: number; product: { name: string } }>
 }
-interface Package { city_registration_pin_price?: number; id: string; name: string; price: number; is_active: boolean; upgrade_paths_to: UpgradePath[] }
+interface Package { branch_registration_pin_reference?: number; city_registration_pin_price?: number; id: string; name: string; price: number; is_active: boolean; upgrade_paths_to: UpgradePath[] }
 interface CityDist {
   id: string
   full_name: string
@@ -478,7 +478,7 @@ export default function PinsPage() {
                   <option value="">Select package...</option>
                   {packages.filter((pkg) => form.pin_type !== 'upgrade' || !form.upgrade_from_package_id || pkg.upgrade_paths_to?.some((path) => path.from_package_id === form.upgrade_from_package_id)).map(p => {
                     const configuredPath = p.upgrade_paths_to?.find((path) => path.from_package_id === form.upgrade_from_package_id)
-                    return <option key={p.id} value={p.id}>{p.name} — {isBranchTransfer ? 'Funding reference: ' : 'Purchase price: '}{fmt(form.pin_type === 'upgrade' && configuredPath ? configuredPath.pin_price : (!isBranchTransfer ? p.city_registration_pin_price ?? p.price : p.price))}{isBranchTransfer ? ' · Transfer payment ₱0' : ''}</option>
+                    return <option key={p.id} value={p.id}>{p.name} — {isBranchTransfer ? 'Funding reference: ' : 'Purchase price: '}{fmt(form.pin_type === 'upgrade' && configuredPath ? configuredPath.pin_price : (!isBranchTransfer ? p.city_registration_pin_price ?? p.price : p.branch_registration_pin_reference ?? p.price))}{isBranchTransfer ? ' · Transfer payment ₱0' : ''}</option>
                   })}
                 </select>
               </div>

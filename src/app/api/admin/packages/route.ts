@@ -1,3 +1,4 @@
+import { calculatePackageEconomics } from '@/app/lib/package-economics'
 import { registrationPackageConfig, validateRegistrationPackage } from '@/app/lib/registrationPackageConfiguration'
 import { withAdminActivity } from '@/app/lib/adminActivity'
 import { createRequiredAuditLog } from '@/app/lib/auditLog'
@@ -93,6 +94,7 @@ export async function GET(req: NextRequest) {
     }
     const packagesWithCap = packages.map(p => ({
       ...p,
+      branch_registration_pin_reference: p.registration_customer_price != null ? calculatePackageEconomics(p.products, p, 'branch').pinAllocation : Number(p.price),
       city_registration_pin_price: p.registration_customer_price != null ? Number(p.registration_customer_price) - Number(p.registration_product_value) : Number(p.price),
       point_php_value: PRODUCT_BINARY_BASE_POINTS,
       daily_product_pairing_cap: getProductBinaryDailyCap(p.name),

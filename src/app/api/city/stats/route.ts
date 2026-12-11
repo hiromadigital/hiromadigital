@@ -659,6 +659,7 @@ export async function GET(req: NextRequest) {
         packageCustomerPayments,
         packageUnitsSold,
         registrationProductProfit,
+        branchRegistrationCompanyGrossMargin: isBranch ? packageCustomerPayments - packageCost : null,
         combinedProductRevenue,
         combinedProductCost,
         combinedProductProfit,
