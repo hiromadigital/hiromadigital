@@ -35,6 +35,7 @@ export async function sendSMS(mobile: string, message: string): Promise<SMSResul
   try {
     const res = await fetch(SEMAPHORE_API_URL, {
       method:  'POST',
+      signal: AbortSignal.timeout(10000),
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
         apikey:     SEMAPHORE_API_KEY,
@@ -47,16 +48,23 @@ export async function sendSMS(mobile: string, message: string): Promise<SMSResul
     const data = await res.json()
 
     if (!res.ok) {
-      console.error('[SMS] Semaphore error:', data)
-      return { success: false, error: data?.message || 'SMS send failed' }
+      console.error('[SMS] Provider rejected request', res.status)
+      return { success: false, error: 'SMS provider rejected the request' }
     }
 
-    console.log(`[SMS] ✅ Sent to ${number}`)
+    if (!Array.isArray(data) || data.length !== 1 || !data[0]?.message_id ||
+      !['queued', 'pending', 'sent'].includes(String(data[0]?.status).toLowerCase())) {
+      return { success: false, error: 'SMS provider did not confirm acceptance' }
+    }
     return { success: true }
   } catch (error: any) {
-    console.error('[SMS] Exception:', error?.message)
-    return { success: false, error: error?.message }
+    console.error('[SMS] Request failed')
+    return { success: false, error: 'SMS acceptance could not be confirmed' }
   }
+}
+
+export function smsWelcomeDistributor(input: { username: string; password: string; branch: boolean }): string {
+  return `Welcome to HIROMA! Your ${input.branch ? 'Branch' : 'Distributor'} account is registered.\nUsername: ${input.username}\nTemporary password: ${input.password}\nLogin: https://distributor.hiromadigital.com/login/distributor\nChange your password after signing in. Keep your credentials private.`
 }
 
 // ── SMS Templates ──

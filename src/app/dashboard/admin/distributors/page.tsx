@@ -187,6 +187,7 @@ export default function DistributorsPage() {
   const [formLoading, setFormLoading] = useState(false)
   const [formError, setFormError] = useState('')
   const [formSuccess, setFormSuccess] = useState('')
+  const [registrationNotice, setRegistrationNotice] = useState('')
   const [territoryCheck, setTerritoryCheck] = useState<{
     loading: boolean
     available: boolean | null
@@ -726,6 +727,7 @@ export default function DistributorsPage() {
           `Failed to create ${isBranchDirectory ? 'branch' : 'distributor'}.`,
       )
     } else {
+      setRegistrationNotice(`${isBranchDirectory ? 'Branch' : 'Distributor'} registered successfully. ${data.sms?.message || 'SMS status unavailable.'}`)
       setFormSuccess(
         `${isBranchDirectory ? 'Branch' : 'Distributor'} registered successfully!`,
       )
@@ -761,6 +763,7 @@ export default function DistributorsPage() {
 
   return (
     <div className="max-w-7xl mx-auto">
+      {registrationNotice && <p role="status" className="mb-4 rounded-xl border border-blue-200 bg-blue-50 p-3 text-sm text-blue-900">{registrationNotice}</p>}
         {statusError && <p role="alert" className="mb-4 rounded-xl border border-red-200 bg-red-50 p-3 text-sm text-red-700">{statusError}</p>}
       {/* Header */}
       <div className="flex items-center justify-between mb-6">
