@@ -2,7 +2,7 @@ import test from 'node:test'
 import os from 'node:os'
 import path from 'node:path'
 import { createUnilevelDatabase } from './fixtures/unilevelFixture'
-import { randomUUID } from 'node:crypto'
+import { randomUUID, createHash } from 'node:crypto'
 import fs from 'node:fs'
 import { spawn } from 'node:child_process'
 import { SignJWT } from 'jose'
@@ -391,6 +391,28 @@ async function main(branch: boolean, substitute = false) {
       portal: 'member',
     })
     assert.equal(login.status, 200, JSON.stringify(login))
+    const resetToken = randomUUID() + randomUUID()
+    await fixture.runtime.query('INSERT INTO password_reset_tokens(id,user_id,token_hash,expires_at,requested_by) VALUES($1,$2,$3,now()+interval \'30 minutes\',$4)', [randomUUID(), registration.data.reseller.id, createHash('sha256').update(resetToken).digest('hex'), scenario.adminId])
+    const resetPage = await fetch('http://localhost:3005/reset-password?token=' + encodeURIComponent(resetToken), { redirect: 'manual' })
+    assert.equal(resetPage.status, 200, 'A reset link must open without a signed-in session')
+    assert.equal(resetPage.headers.get('referrer-policy'), 'no-referrer')
+    await resetPage.body?.cancel()
+    const resetPassword = async (token: string, password: string) => {
+      const response = await fetch('http://localhost:3005/api/auth/password-reset', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ token, password }) })
+      await response.body?.cancel()
+      return response.status
+    }
+    const newPassword = 'new-local-only-password-2026'
+    assert.equal(await resetPassword('invalid-local-token', newPassword), 400)
+    const expiredToken = randomUUID() + randomUUID()
+    await fixture.runtime.query('INSERT INTO password_reset_tokens(id,user_id,token_hash,expires_at,requested_by) VALUES($1,$2,$3,now()-interval \'1 minute\',$4)', [randomUUID(), registration.data.reseller.id, createHash('sha256').update(expiredToken).digest('hex'), scenario.adminId])
+    assert.equal(await resetPassword(expiredToken, newPassword), 400)
+    assert.equal(await resetPassword(resetToken, newPassword), 200)
+    assert.equal(await resetPassword(resetToken, newPassword), 400, 'Used reset links cannot be replayed')
+    const afterReset = await request('/api/auth/login', { username: body.username, password: newPassword, portal: 'member' })
+    assert.equal(afterReset.status, 200)
+    const flags = (await fixture.runtime.query('SELECT password_change_required,password_is_temporary,password_changed_at IS NOT NULL AS changed FROM users WHERE id=$1', [registration.data.reseller.id])).rows[0]
+    assert.deepEqual(flags, { password_change_required: false, password_is_temporary: false, changed: true })
     console.log('PASS: new member login successful')
     console.log(
       'PASS: account created once, PIN used once, stock deducted once, identical retry and receipt recovery passed.',

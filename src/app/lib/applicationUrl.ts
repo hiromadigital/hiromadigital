@@ -48,3 +48,17 @@ export function resolveApplicationUrl(input: {
   }
   return parseExactApplicationOrigin(input.requestOrigin, false)
 }
+
+/** Account recovery belongs to the member app, never the marketing website. */
+export function resolveResellerApplicationUrl(input: Parameters<typeof resolveApplicationUrl>[0]): string {
+  const origin = resolveApplicationUrl(input)
+  const host = new URL(origin).hostname.toLowerCase()
+  const companyHosts = new Set([
+    'hiromadigital.com', 'www.hiromadigital.com', 'app.hiromadigital.com',
+    'member.hiromadigital.com', 'admin.hiromadigital.com', 'distributor.hiromadigital.com',
+  ])
+  if (companyHosts.has(host) || (input.production && host.endsWith('.vercel.app'))) {
+    return 'https://portal.hiromadigital.com'
+  }
+  return origin
+}

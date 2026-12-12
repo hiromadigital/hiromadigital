@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import test from 'node:test'
-import { resolveApplicationUrl } from '../src/app/lib/applicationUrl'
+import { resolveApplicationUrl, resolveResellerApplicationUrl } from '../src/app/lib/applicationUrl'
 
 test('production prefers an explicitly configured exact HTTPS application origin', () => {
   assert.equal(resolveApplicationUrl({
@@ -66,8 +66,17 @@ test('local development may use localhost HTTP but not an arbitrary HTTP host', 
 
 test('password reset resolves the trusted URL before creating a token', () => {
   const route = readFileSync('src/app/api/admin/resellers/[id]/password-reset/route.ts', 'utf8')
-  const resolution = route.indexOf('resolveApplicationUrl({')
+  const resolution = route.indexOf('resolveResellerApplicationUrl({')
   const token = route.indexOf('createPasswordResetToken()')
   assert.ok(resolution >= 0 && resolution < token)
   assert.doesNotMatch(route, /process\.env\.APP_URL \|\| req\.nextUrl\.origin/)
+})
+
+test('reseller recovery maps marketing and role aliases to the member portal without trusting request hosts', () => {
+  for (const host of ['hiromadigital.com', 'www.hiromadigital.com', 'admin.hiromadigital.com', 'distributor.hiromadigital.com', 'app.hiromadigital.com', 'member.hiromadigital.com']) {
+    assert.equal(resolveResellerApplicationUrl({ configuredUrl: `https://${host}`, requestOrigin: 'https://attacker.example', production: true }), 'https://portal.hiromadigital.com')
+  }
+  assert.equal(resolveResellerApplicationUrl({ vercelProductionUrl: 'hiroma.vercel.app', requestOrigin: 'https://attacker.example', production: true }), 'https://portal.hiromadigital.com')
+  assert.equal(resolveResellerApplicationUrl({ requestOrigin: 'http://localhost:3005', production: false }), 'http://localhost:3005')
+  assert.throws(() => resolveResellerApplicationUrl({ configuredUrl: 'https://hiromadigital.com@attacker.example/path', requestOrigin: 'https://portal.hiromadigital.com', production: true }))
 })
