@@ -434,8 +434,15 @@ async function main(branch: boolean, substitute = false) {
     )
   } finally {
     if (app) {
-      app.kill()
-      await new Promise((r) => setTimeout(r, 700))
+      const server = app
+      // Next.js drains active keep-alive connections on SIGTERM. Do not drop
+      // this scenario's database or start another server until it has exited.
+      await new Promise<void>((resolve) => {
+        if (server.exitCode !== null || server.signalCode !== null) { resolve(); return }
+        const force = setTimeout(() => server.kill('SIGKILL'), 10000)
+        server.once('exit', () => { clearTimeout(force); resolve() })
+        server.kill()
+      })
     }
     await fixture.close()
   }
