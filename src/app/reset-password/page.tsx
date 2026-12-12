@@ -52,17 +52,22 @@ function ResetPasswordForm() {
     if (password.length < 8) return setError("Your new password must be at least 8 characters.");
     if (password !== confirmPassword) return setError("The passwords do not match.");
     setLoading(true);
+    try {
     const response = await fetch("/api/auth/password-reset", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ token, password }),
     });
     const data = await response.json();
-    setLoading(false);
     if (!response.ok) return setError(data.error || "Unable to reset your password.");
     setSuccess(data.message);
     setPassword("");
     setConfirmPassword("");
+    } catch {
+      setError("We couldn't confirm the password reset because of a connection problem. Try signing in before requesting another reset link.");
+    } finally {
+      setLoading(false);
+    }
   };
 
   return (

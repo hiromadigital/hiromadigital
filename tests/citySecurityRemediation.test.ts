@@ -182,21 +182,17 @@ test('identity precheck uses no-store JSON POST rather than a PII URL', () => {
   }
 })
 
-test('welcome SMS issues one locked token and never accepts or embeds a password', () => {
+test('welcome SMS verifies the original temporary password without resetting or storing it', () => {
   const route = read('src/app/api/city/resellers/send-welcome-sms/route.ts')
   const template = read('src/app/lib/sms.ts')
   assert.match(route, /FOR UPDATE/)
-  assert.match(route, /expires_at: \{ gt: new Date\(\) \}/)
-  assert.match(route, /WelcomeLinkAlreadyIssuedError/)
-  assert.match(route, /createPasswordResetToken\(\)/)
-  assert.doesNotMatch(route, /\{ reseller_id, password \}/)
-  const callStart = route.indexOf('smsWelcomeReseller({')
-  const callEnd = route.indexOf('}),', callStart)
-  assert.ok(callStart >= 0 && callEnd > callStart)
-  assert.doesNotMatch(route.slice(callStart, callEnd), /password/)
-  assert.doesNotMatch(template, /Temporary Password:/)
-  assert.match(template, /setup_url/)
-  assert.match(template, /expires in 30 minutes/)
+  assert.match(route, /verifyPassword\(temporary_password, account.password_hash\)/)
+  assert.match(route, /password_change_required: true/)
+  assert.match(route, /reseller_welcome_sms_requested/)
+  assert.doesNotMatch(route, /createPasswordResetToken|passwordResetToken\.create|user\.update/)
+  assert.doesNotMatch(template, /setup_url|expires in 30 minutes/)
+  assert.match(template, /Temporary password:/)
+  assert.match(template, /Visit https:\/\/hiromadigital\.com/)
 })
 
 test('POS receipt replay is cashier-scoped for staff but remains owner-visible', () => {

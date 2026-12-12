@@ -79,7 +79,17 @@ export async function createUnilevelDatabase(connection: string, applyMigration 
     } catch (error) { await owner.query('ROLLBACK'); throw error }
 
     async function order(buyer: string, quantity: number, paid = true, source = seller) {
-      const key = id()
+      let key = id()
+      // The restored generator uses only six MD5 characters. These tests target
+      // settlement, so avoid an unrelated random order-number collision while
+      // retaining the real database generator and its unique constraint.
+      for (let attempt = 0; ; attempt++) {
+        const duplicate = await runtime.query(`SELECT EXISTS(SELECT 1 FROM orders
+          WHERE order_number='HRM-'||to_char(now(),'YYYY')||'-'||upper(substr(md5($1::text),1,6))) duplicate`, [key])
+        if (!duplicate.rows[0].duplicate) break
+        if (attempt >= 10) throw new Error('Could not allocate an isolated test order identifier')
+        key = id()
+      }
       await runtime.query('BEGIN')
       try {
         await runtime.query("INSERT INTO orders(id,buyer_id,seller_id,order_type,total_amount,pickup_scheduled_at,pickup_schedule_timezone) VALUES($1,$2,$3,'online',$4,now()+interval '1 day','Asia/Manila')", [key, buyer, source, quantity * 183])

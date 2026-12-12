@@ -10,7 +10,7 @@ import {
   verifyResellerSecurityPin,
 } from '@/app/lib/resellerSecurityPin'
 import { createRequiredAuditLog, formatMemberId, getClientInfo } from '@/app/lib/auditLog'
-import { ApplicationUrlConfigurationError, resolveApplicationUrl } from '@/app/lib/applicationUrl'
+import { ApplicationUrlConfigurationError, resolveResellerApplicationUrl } from '@/app/lib/applicationUrl'
 
 export async function POST(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   return withAdminActivity(req, async () => {
@@ -32,7 +32,7 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
     if (!apiKey || !from) return NextResponse.json({ error: 'Email delivery is not configured yet. Add RESEND_API_KEY and EMAIL_FROM to .env after domain verification.' }, { status: 503 })
     let baseUrl: string
     try {
-      baseUrl = resolveApplicationUrl({
+      baseUrl = resolveResellerApplicationUrl({
         configuredUrl: process.env.APP_URL,
         vercelProductionUrl: process.env.VERCEL_PROJECT_PRODUCTION_URL,
         requestOrigin: req.nextUrl.origin,
@@ -46,6 +46,7 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
 
     const { token, tokenHash } = createPasswordResetToken()
     const reset = await prisma.$transaction(async (tx) => {
+      await tx.$queryRaw`SELECT id FROM users WHERE id = ${reseller.id}::text FOR UPDATE`
       await tx.passwordResetToken.deleteMany({ where: { user_id: reseller.id, used_at: null } })
       const created = await tx.passwordResetToken.create({ data: { user_id: reseller.id, token_hash: tokenHash, expires_at: new Date(Date.now() + PASSWORD_RESET_TTL_MS), requested_by: admin.id } })
       await createRequiredAuditLog(tx, {
@@ -75,7 +76,7 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
             id: templateId,
             variables: {
               USER_NAME: reseller.full_name,
-              EXPIRY_HOURS: 30,
+              EXPIRY_HOURS: PASSWORD_RESET_TTL_MS / (60 * 60 * 1000),
               RESET_URL: link,
               CURRENT_YEAR: String(new Date().getFullYear()),
             },

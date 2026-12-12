@@ -33,7 +33,7 @@ const ROLE_ROUTES: Record<string, string> = {
 }
 
 // ── Public routes that don't need auth ──
-const PUBLIC_ROUTES = ['/', '/login', '/login/member', '/login/distributor', '/login/admin', '/forgot-password', '/support']
+const PUBLIC_ROUTES = ['/', '/login', '/login/member', '/login/distributor', '/login/admin', '/forgot-password', '/reset-password', '/support']
 
 const MAINTENANCE_STATUS_ROUTE = '/api/system/maintenance'
 const MAINTENANCE_PAGE = '/maintenance'
@@ -183,7 +183,13 @@ export async function proxy(req: NextRequest) {
 
   // ── Allow public routes ──
   if (pathname === MAINTENANCE_PAGE || PUBLIC_ROUTES.includes(pathname) || pathname.startsWith('/verify/')) {
-    return NextResponse.next()
+    const response = NextResponse.next()
+    if (pathname === '/reset-password') {
+      response.headers.set('Cache-Control', 'private, no-store')
+      response.headers.set('Referrer-Policy', 'no-referrer')
+      response.headers.set('X-Robots-Tag', 'noindex, nofollow')
+    }
+    return response
   }
 
   // ── Allow API routes to handle their own auth ──

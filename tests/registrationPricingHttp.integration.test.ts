@@ -2,7 +2,7 @@ import test from 'node:test'
 import os from 'node:os'
 import path from 'node:path'
 import { createUnilevelDatabase } from './fixtures/unilevelFixture'
-import { randomUUID } from 'node:crypto'
+import { randomUUID, createHash } from 'node:crypto'
 import fs from 'node:fs'
 import { spawn } from 'node:child_process'
 import { SignJWT } from 'jose'
@@ -10,6 +10,7 @@ import assert from 'node:assert/strict'
 import { readIssuedRegistrationPinSnapshot } from '../src/app/lib/registrationPinSnapshot'
 import { resolveRegistrationFulfillment } from '../src/app/lib/registrationFulfillment'
 const out = path.join(os.tmpdir(), 'hiroma-registration-pricing-e2e')
+const testOrigin = 'http://127.0.0.1:3005'
 fs.mkdirSync(out, { recursive: true })
 async function main(branch: boolean, substitute = false) {
   const fixture = await createUnilevelDatabase(
@@ -131,7 +132,7 @@ async function main(branch: boolean, substitute = false) {
     const log = fs.openSync(out + '/server.log', 'w')
     app = spawn(
       process.execPath,
-      ['node_modules/next/dist/bin/next', 'start', '--port', '3005'],
+      ['node_modules/next/dist/bin/next', 'start', '--hostname', '127.0.0.1', '--port', '3005'],
       {
         cwd: process.cwd(),
         env,
@@ -139,13 +140,23 @@ async function main(branch: boolean, substitute = false) {
         windowsHide: true,
       },
     )
-    for (let i = 0; i < 100; i++) {
+    fs.closeSync(log)
+    let lastProbe = 'No response'
+    let ready = false
+    for (let i = 0; i < 150; i++) {
+      if (app.exitCode !== null) { lastProbe = `Server exited with code ${app.exitCode}`; break }
       try {
-        const r = await fetch('http://localhost:3005/login/member')
-        if (r.ok) break
-      } catch {}
-      await new Promise((r) => setTimeout(r, 200))
-      if (i === 99) throw Error('Test server did not start')
+        const r = await fetch(testOrigin + '/login/member', { redirect: 'manual', signal: AbortSignal.timeout(2000) })
+        lastProbe = `HTTP ${r.status}`
+        await r.body?.cancel()
+        if (r.ok) { ready = true; break }
+      } catch (error) { lastProbe = error instanceof Error ? error.message : 'Connection failed' }
+      await new Promise((r) => setTimeout(r, 300))
+    }
+    if (!ready) {
+      const diagnostic = fs.readFileSync(out + '/server.log', 'utf8').slice(-5000)
+        .replace(/postgres(?:ql)?:\/\/[^\s"']+/gi, '[REDACTED_DATABASE_URL]')
+      throw Error(`Test server did not become ready (${lastProbe}).\n${diagnostic}`)
     }
     const token = await new SignJWT({
       id: scenario.seller,
@@ -162,7 +173,7 @@ async function main(branch: boolean, substitute = false) {
       Cookie: `hiroma_token=${token}`,
     }
     const request = async (url: string, body?: object, method?: string) => {
-      const r = await fetch('http://localhost:3005' + url, {
+      const r = await fetch(testOrigin + url, {
         method: method || (body ? 'POST' : 'GET'),
         headers,
         ...(body ? { body: JSON.stringify(body) } : {}),
@@ -377,12 +388,42 @@ async function main(branch: boolean, substitute = false) {
           dashboardBefore.data.stats.branchRegistrationCompanyGrossMargin,
         1998,
       )
+    const welcomeRoute = '/api/city/resellers/send-welcome-sms'
+    const mismatchedSms = await request(welcomeRoute, { reseller_id: registration.data.reseller.id, temporary_password: 'wrong-fixture-password' })
+    assert.equal(mismatchedSms.status, 409, JSON.stringify(mismatchedSms))
+    // Test env has no provider key: verify the real hash/claim path without sending any SMS.
+    const welcomeSms = await request(welcomeRoute, { reseller_id: registration.data.reseller.id, temporary_password: body.password })
+    assert.equal(welcomeSms.status, 502, JSON.stringify(welcomeSms))
+    assert.equal((await request(welcomeRoute, { reseller_id: registration.data.reseller.id, temporary_password: body.password })).status, 409)
+    assert.equal((await fixture.runtime.query('SELECT count(*)::int n FROM password_reset_tokens WHERE user_id=$1', [registration.data.reseller.id])).rows[0].n, 0)
     const login = await request('/api/auth/login', {
       username: body.username,
       password: body.password,
       portal: 'member',
     })
     assert.equal(login.status, 200, JSON.stringify(login))
+    const resetToken = randomUUID() + randomUUID()
+    await fixture.runtime.query('INSERT INTO password_reset_tokens(id,user_id,token_hash,expires_at,requested_by) VALUES($1,$2,$3,now()+interval \'30 minutes\',$4)', [randomUUID(), registration.data.reseller.id, createHash('sha256').update(resetToken).digest('hex'), scenario.adminId])
+    const resetPage = await fetch(testOrigin + '/reset-password?token=' + encodeURIComponent(resetToken), { redirect: 'manual' })
+    assert.equal(resetPage.status, 200, 'A reset link must open without a signed-in session')
+    assert.equal(resetPage.headers.get('referrer-policy'), 'no-referrer')
+    await resetPage.body?.cancel()
+    const resetPassword = async (token: string, password: string) => {
+      const response = await fetch(testOrigin + '/api/auth/password-reset', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ token, password }) })
+      await response.body?.cancel()
+      return response.status
+    }
+    const newPassword = 'new-local-only-password-2026'
+    assert.equal(await resetPassword('invalid-local-token', newPassword), 400)
+    const expiredToken = randomUUID() + randomUUID()
+    await fixture.runtime.query('INSERT INTO password_reset_tokens(id,user_id,token_hash,expires_at,requested_by) VALUES($1,$2,$3,now()-interval \'1 minute\',$4)', [randomUUID(), registration.data.reseller.id, createHash('sha256').update(expiredToken).digest('hex'), scenario.adminId])
+    assert.equal(await resetPassword(expiredToken, newPassword), 400)
+    assert.equal(await resetPassword(resetToken, newPassword), 200)
+    assert.equal(await resetPassword(resetToken, newPassword), 400, 'Used reset links cannot be replayed')
+    const afterReset = await request('/api/auth/login', { username: body.username, password: newPassword, portal: 'member' })
+    assert.equal(afterReset.status, 200)
+    const flags = (await fixture.runtime.query('SELECT password_change_required,password_is_temporary,password_changed_at IS NOT NULL AS changed FROM users WHERE id=$1', [registration.data.reseller.id])).rows[0]
+    assert.deepEqual(flags, { password_change_required: false, password_is_temporary: false, changed: true })
     console.log('PASS: new member login successful')
     console.log(
       'PASS: account created once, PIN used once, stock deducted once, identical retry and receipt recovery passed.',
@@ -393,8 +434,15 @@ async function main(branch: boolean, substitute = false) {
     )
   } finally {
     if (app) {
-      app.kill()
-      await new Promise((r) => setTimeout(r, 700))
+      const server = app
+      // Next.js drains active keep-alive connections on SIGTERM. Do not drop
+      // this scenario's database or start another server until it has exited.
+      await new Promise<void>((resolve) => {
+        if (server.exitCode !== null || server.signalCode !== null) { resolve(); return }
+        const force = setTimeout(() => server.kill('SIGKILL'), 10000)
+        server.once('exit', () => { clearTimeout(force); resolve() })
+        server.kill()
+      })
     }
     await fixture.close()
   }

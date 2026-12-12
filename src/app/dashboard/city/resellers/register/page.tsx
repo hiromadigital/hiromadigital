@@ -160,6 +160,7 @@ function CityRegisterResellerPageInner() {
   } | null>(null);
   const [smsPromptOpen, setSmsPromptOpen] = useState(false);
   const [smsSending, setSmsSending] = useState(false);
+  const welcomePassword = useRef('');
   const [smsStatus, setSmsStatus] = useState<{
     type: "success" | "error" | "skipped";
     message: string;
@@ -753,6 +754,7 @@ function CityRegisterResellerPageInner() {
 
     setFormLoading(true);
     setFormError(""); setFormStockError(null);
+    welcomePassword.current = form.password;
 
     try {
     const res = await recoverableFinancialFetch("/api/city/resellers", {
@@ -818,25 +820,37 @@ function CityRegisterResellerPageInner() {
 
   const sendWelcomeSms = async () => {
     if (!successData) return;
+    if (!welcomePassword.current) {
+      setSmsPromptOpen(false);
+      setSmsStatus({ type: 'error', message: 'The original registration password is no longer available in this tab. Use the approved password reset process; do not create another account.' });
+      return;
+    }
     setSmsSending(true);
+    try {
     const res = await fetch("/api/city/resellers/send-welcome-sms", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
         reseller_id: successData.id,
+        temporary_password: welcomePassword.current,
       }),
     });
     const data = await res.json();
-    setSmsSending(false);
-    setSmsPromptOpen(false);
     setSmsStatus(
       res.ok
         ? {
             type: "success",
-            message: data.message || "A one-time password setup link was sent by SMS.",
+            message: data.message || "The welcome SMS with username and temporary password was accepted for sending.",
           }
         : { type: "error", message: data.error || "SMS could not be sent." },
     );
+    } catch {
+      setSmsStatus({ type: 'error', message: 'The account is registered, but SMS delivery could not be confirmed. Contact Admin before retrying.' });
+    } finally {
+      welcomePassword.current = '';
+      setSmsSending(false);
+      setSmsPromptOpen(false);
+    }
   };
 
   if(!draftReady)return <p role="status" className="p-6 text-sm text-gray-500">Restoring registration draft…</p>;
@@ -1670,7 +1684,7 @@ function CityRegisterResellerPageInner() {
             {/* Terms & Conditions */}
             <p className="text-[11px] text-gray-400 -mt-2">
               Generated from the member&apos;s name initials plus six random digits.
-              It is required to create the account, but it is never sent in the welcome SMS.
+              This temporary password is used to create the account and can be sent in the welcome SMS. The reseller must change it after signing in.
             </p>
             <div className="bg-[#fef9ee] border border-[#C9A84C]/30 rounded-lg p-3">
               <label className="flex items-start gap-2.5 cursor-pointer">
@@ -1792,16 +1806,17 @@ function CityRegisterResellerPageInner() {
               📱
             </div>
             <h3 className="text-lg font-bold text-[#0D1B3E] text-center mt-3">
-              Send a secure setup link?
+              Send login details by SMS?
             </h3>
             <p className="text-sm text-gray-500 text-center mt-2">
-              Send the username and a single-use password setup link to the
+              Send the package, username and temporary password to the
               reseller&apos;s registered mobile number via SMS?
             </p>
             <div className="flex gap-2 mt-5">
               <button
                 onClick={() => {
                   setSmsPromptOpen(false);
+                  welcomePassword.current = '';
                   setSmsStatus({
                     type: "skipped",
                     message: "SMS sending was skipped.",
