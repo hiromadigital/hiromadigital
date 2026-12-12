@@ -73,19 +73,20 @@ export function smsWelcomeReseller({
   full_name,
   username,
   package_name,
-  setup_url,
+  password,
 }: {
   full_name:    string
   username:     string
   package_name: string
-  setup_url:    string
+  password:     string
 }): string {
   const first_name = full_name.split(' ')[0]
   return `Welcome to HIROMA, ${first_name}! Your account has been successfully activated.
 
 Package: ${package_name}
 Username: ${username}
-Set your password using this one-time link (expires in 30 minutes): ${setup_url}
+Temporary password: ${password}
+Visit https://hiromadigital.com to log in.
 
-Never share this link or your login credentials. Welcome to the HIROMA Digital Community.`
+Change your password after signing in. Never share your login credentials. Welcome to the HIROMA Digital Community.`
 }

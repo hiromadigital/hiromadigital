@@ -377,6 +377,14 @@ async function main(branch: boolean, substitute = false) {
           dashboardBefore.data.stats.branchRegistrationCompanyGrossMargin,
         1998,
       )
+    const welcomeRoute = '/api/city/resellers/send-welcome-sms'
+    const mismatchedSms = await request(welcomeRoute, { reseller_id: registration.data.reseller.id, temporary_password: 'wrong-fixture-password' })
+    assert.equal(mismatchedSms.status, 409, JSON.stringify(mismatchedSms))
+    // Test env has no provider key: verify the real hash/claim path without sending any SMS.
+    const welcomeSms = await request(welcomeRoute, { reseller_id: registration.data.reseller.id, temporary_password: body.password })
+    assert.equal(welcomeSms.status, 502, JSON.stringify(welcomeSms))
+    assert.equal((await request(welcomeRoute, { reseller_id: registration.data.reseller.id, temporary_password: body.password })).status, 409)
+    assert.equal((await fixture.runtime.query('SELECT count(*)::int n FROM password_reset_tokens WHERE user_id=$1', [registration.data.reseller.id])).rows[0].n, 0)
     const login = await request('/api/auth/login', {
       username: body.username,
       password: body.password,
