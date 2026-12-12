@@ -160,7 +160,9 @@ export async function GET(req:NextRequest){
         WHERE im.order_id::text=o.id::text AND im.product_id::text=oi.product_id::text
         ORDER BY im.created_at DESC LIMIT 1
       ) movement ON true
-      WHERE seller.role='admin' AND o.status='delivered' AND o.payment_status='paid'
+      WHERE (seller.role='admin' OR (seller.role='city' AND EXISTS (
+        SELECT 1 FROM distributor_profiles dp WHERE dp.user_id=seller.id AND dp.dist_level::text='branch'
+      ))) AND o.financial_purpose='commerce' AND o.status='delivered' AND o.payment_status='paid'
         AND COALESCE(o.delivered_at,o.created_at) <= ${to}
     ), pin_sales AS (
       SELECT

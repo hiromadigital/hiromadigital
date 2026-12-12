@@ -7,9 +7,10 @@ import { randomUUID } from 'node:crypto'
 import { Client } from 'pg'
 
 const connection = process.env.UNILEVEL_INTEGRATION_DATABASE_URL
+const extraMigrations = process.env.HIROMA_TEST_BRANCH_SALE_FUNDING === 'on' ? ['20261212010000_branch_sale_funded_stock'] : []
 
 test('Unilevel funded settlement and retry boundaries', { skip: !connection }, async t => {
-  const fixture = await createUnilevelDatabase(connection!)
+  const fixture = await createUnilevelDatabase(connection!, true, extraMigrations)
   const previousUrl = process.env.DATABASE_URL
   process.env.DATABASE_URL = fixture.runtimeUrl
   const originalPrisma = globalThis.prisma
@@ -298,7 +299,7 @@ test('upgrade preserves a previously credited v1 award and never credits it a se
 })
 
 test('retry leases exclude overlapping workers and recover after interruption and backoff', { skip: !connection }, async () => {
-  const fixture = await createUnilevelDatabase(connection!)
+  const fixture = await createUnilevelDatabase(connection!, true, extraMigrations)
   const second = new Client({ connectionString: fixture.runtimeUrl })
   await second.connect()
   try {

@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs'
 import { gunzipSync } from 'node:zlib'
 import { Client } from 'pg'
 
-export async function createUnilevelDatabase(connection: string, applyMigration = true) {
+export async function createUnilevelDatabase(connection: string, applyMigration = true, extraMigrations: string[] = []) {
   const target = new URL(connection)
   if (!['127.0.0.1', 'localhost'].includes(target.hostname)) {
     throw new Error('Unilevel integration tests require an explicit local PostgreSQL service.')
@@ -23,6 +23,10 @@ export async function createUnilevelDatabase(connection: string, applyMigration 
     await owner.query('SET search_path=public')
     await owner.query(`REVOKE CREATE,TEMP ON DATABASE "${name}" FROM PUBLIC; REVOKE CREATE ON SCHEMA public FROM PUBLIC`)
     if (applyMigration) await owner.query(readFileSync('prisma/migrations/20261119010000_independent_unilevel_settlement/migration.sql', 'utf8'))
+    for (const migration of extraMigrations) {
+      if (!/^\d{14}_[a-z0-9_]+$/.test(migration)) throw new Error('Invalid isolated test migration name')
+      await owner.query(readFileSync(`prisma/migrations/${migration}/migration.sql`, 'utf8'))
+    }
     await admin.query(`CREATE ROLE "${role}" LOGIN PASSWORD '${password}' NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION NOBYPASSRLS`)
     await owner.query('SELECT configure_financial_runtime_role($1)', [role])
   } catch (error) {

@@ -244,7 +244,7 @@ export default function ReserveLedgerPage() {
             {[
               ["Product sales collected by HIROMA", data.company_funding_bridge.product_sales, "Paid and delivered product orders sold directly by HIROMA up to the selected end date."],
               ["Cost of the products sold", data.company_funding_bridge.product_cost, "What HIROMA paid for the products included in those delivered sales."],
-              ["Profit before other expenses from products", data.company_funding_bridge.product_gross_margin, "Product sales minus product cost. Counted once when the paid order is delivered."],
+              ["Profit before other expenses from products", data.company_funding_bridge.product_gross_margin, "Admin and company-owned Branch product sales minus product cost. Counted once when the paid order is delivered."],
               ["Money collected from PIN sales", data.company_funding_bridge.pin_sales, "Paid and approved PIN purchases, including reconciled older registrations."],
               ["Total company money available before commissions", data.company_funding_bridge.realized_company_contribution, "Product gross margin plus paid PIN proceeds. This is before taxes and operating expenses."],
               ["Total money HIROMA must keep ready", data.company_funding_bridge.required_protected_cash, "The exact commissions members have earned but HIROMA has not released yet."],
