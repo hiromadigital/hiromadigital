@@ -10,6 +10,7 @@ import assert from 'node:assert/strict'
 import { readIssuedRegistrationPinSnapshot } from '../src/app/lib/registrationPinSnapshot'
 import { resolveRegistrationFulfillment } from '../src/app/lib/registrationFulfillment'
 const out = path.join(os.tmpdir(), 'hiroma-registration-pricing-e2e')
+const testOrigin = 'http://127.0.0.1:3005'
 fs.mkdirSync(out, { recursive: true })
 async function main(branch: boolean, substitute = false) {
   const fixture = await createUnilevelDatabase(
@@ -131,7 +132,7 @@ async function main(branch: boolean, substitute = false) {
     const log = fs.openSync(out + '/server.log', 'w')
     app = spawn(
       process.execPath,
-      ['node_modules/next/dist/bin/next', 'start', '--port', '3005'],
+      ['node_modules/next/dist/bin/next', 'start', '--hostname', '127.0.0.1', '--port', '3005'],
       {
         cwd: process.cwd(),
         env,
@@ -139,13 +140,23 @@ async function main(branch: boolean, substitute = false) {
         windowsHide: true,
       },
     )
-    for (let i = 0; i < 100; i++) {
+    fs.closeSync(log)
+    let lastProbe = 'No response'
+    let ready = false
+    for (let i = 0; i < 150; i++) {
+      if (app.exitCode !== null) { lastProbe = `Server exited with code ${app.exitCode}`; break }
       try {
-        const r = await fetch('http://localhost:3005/login/member')
-        if (r.ok) break
-      } catch {}
-      await new Promise((r) => setTimeout(r, 200))
-      if (i === 99) throw Error('Test server did not start')
+        const r = await fetch(testOrigin + '/login/member', { redirect: 'manual', signal: AbortSignal.timeout(2000) })
+        lastProbe = `HTTP ${r.status}`
+        await r.body?.cancel()
+        if (r.ok) { ready = true; break }
+      } catch (error) { lastProbe = error instanceof Error ? error.message : 'Connection failed' }
+      await new Promise((r) => setTimeout(r, 300))
+    }
+    if (!ready) {
+      const diagnostic = fs.readFileSync(out + '/server.log', 'utf8').slice(-5000)
+        .replace(/postgres(?:ql)?:\/\/[^\s"']+/gi, '[REDACTED_DATABASE_URL]')
+      throw Error(`Test server did not become ready (${lastProbe}).\n${diagnostic}`)
     }
     const token = await new SignJWT({
       id: scenario.seller,
@@ -162,7 +173,7 @@ async function main(branch: boolean, substitute = false) {
       Cookie: `hiroma_token=${token}`,
     }
     const request = async (url: string, body?: object, method?: string) => {
-      const r = await fetch('http://localhost:3005' + url, {
+      const r = await fetch(testOrigin + url, {
         method: method || (body ? 'POST' : 'GET'),
         headers,
         ...(body ? { body: JSON.stringify(body) } : {}),
@@ -393,12 +404,12 @@ async function main(branch: boolean, substitute = false) {
     assert.equal(login.status, 200, JSON.stringify(login))
     const resetToken = randomUUID() + randomUUID()
     await fixture.runtime.query('INSERT INTO password_reset_tokens(id,user_id,token_hash,expires_at,requested_by) VALUES($1,$2,$3,now()+interval \'30 minutes\',$4)', [randomUUID(), registration.data.reseller.id, createHash('sha256').update(resetToken).digest('hex'), scenario.adminId])
-    const resetPage = await fetch('http://localhost:3005/reset-password?token=' + encodeURIComponent(resetToken), { redirect: 'manual' })
+    const resetPage = await fetch(testOrigin + '/reset-password?token=' + encodeURIComponent(resetToken), { redirect: 'manual' })
     assert.equal(resetPage.status, 200, 'A reset link must open without a signed-in session')
     assert.equal(resetPage.headers.get('referrer-policy'), 'no-referrer')
     await resetPage.body?.cancel()
     const resetPassword = async (token: string, password: string) => {
-      const response = await fetch('http://localhost:3005/api/auth/password-reset', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ token, password }) })
+      const response = await fetch(testOrigin + '/api/auth/password-reset', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ token, password }) })
       await response.body?.cancel()
       return response.status
     }
