@@ -25,6 +25,7 @@ async function main(branch: boolean, substitute = false) {
       '20261211130000_scope_registration_pricing_to_city',
       '20261211140000_align_branch_registration_customer_total',
       '20261211150000_equivalent_registration_fulfillment',
+      '20261212010000_branch_sale_funded_stock',
     ])
       await fixture.owner.query(
         fs.readFileSync(`prisma/migrations/${name}/migration.sql`, 'utf8'),
@@ -160,9 +161,9 @@ async function main(branch: boolean, substitute = false) {
       'Content-Type': 'application/json',
       Cookie: `hiroma_token=${token}`,
     }
-    const request = async (url: string, body?: object) => {
+    const request = async (url: string, body?: object, method?: string) => {
       const r = await fetch('http://localhost:3005' + url, {
-        method: body ? 'POST' : 'GET',
+        method: method || (body ? 'POST' : 'GET'),
         headers,
         ...(body ? { body: JSON.stringify(body) } : {}),
       })
@@ -173,6 +174,32 @@ async function main(branch: boolean, substitute = false) {
         throw Error(`Non-JSON response ${r.status} on ${url}`)
       }
       return { status: r.status, data }
+    }
+    if (branch && !substitute) {
+      const transfer = randomUUID()
+      const incomingProducts: string[] = []
+      // Fresh Branch: the registration SKU is unavailable until this receipt.
+      await fixture.owner.query('BEGIN; SET LOCAL session_replication_role=replica')
+      await fixture.owner.query('UPDATE inventory SET quantity=0,reserved_quantity=0 WHERE owner_id=$1 AND product_id=$2', [scenario.seller, scenario.product])
+      await fixture.owner.query('COMMIT')
+      await fixture.runtime.query("INSERT INTO inventory_transfers(id,reference_number,admin_id,recipient_id,dispatched_by_actor_id,reference_value,updated_at) VALUES($1::uuid,$1::text,$2::text,$3::text,$2::uuid,11000,now())", [transfer, scenario.adminId, scenario.seller])
+      for (let i = 0; i < 10; i++) {
+        const productId = i === 0 ? scenario.product : randomUUID()
+        incomingProducts.push(productId)
+        if (i > 0) await fixture.owner.query("INSERT INTO products(id,name,type,price,cost_price,reseller_price,city_price,branch_price,pu_value,binary_eligible) SELECT $1,'Receiving scent '||$2::text,type,price,cost_price,reseller_price,city_price,branch_price,pu_value,binary_eligible FROM products WHERE id=$3", [productId, i, scenario.product])
+        await fixture.runtime.query(`INSERT INTO inventory_movements(id,transfer_id,admin_id,recipient_id,product_id,quantity,unit_cost,unit_price,reference_value,sale_value,admin_profit,is_sale,admin_stock_before,admin_stock_after,recipient_stock_before,recipient_stock_after)
+          VALUES($1,$2,$3,$4,$5,11,100,100,1100,0,0,false,1000,989,0,0)`, [randomUUID(), transfer, scenario.adminId, scenario.seller, productId])
+      }
+      assert.equal((await fixture.runtime.query('SELECT count(*)::int n FROM product_binary_funding_lots')).rows[0].n, 0)
+      const received = await request(`/api/inventory/transfers/${transfer}`, { action: 'received_full' }, 'PATCH')
+      assert.equal(received.status, 200, JSON.stringify(received))
+      const incoming = await fixture.runtime.query('SELECT quantity FROM inventory WHERE owner_id=$1 AND product_id=ANY($2::text[])', [scenario.seller, incomingProducts])
+      assert.equal(incoming.rows.length, 10)
+      assert.ok(incoming.rows.every(row => row.quantity === 11))
+      assert.equal((await fixture.runtime.query('SELECT count(*)::int n FROM product_binary_funding_lots')).rows[0].n, 0)
+      const repeated = await request(`/api/inventory/transfers/${transfer}`, { action: 'received_full' }, 'PATCH')
+      assert.equal(repeated.status, 409)
+      assert.equal((await fixture.runtime.query('SELECT sum(quantity)::int units FROM inventory WHERE owner_id=$1 AND product_id=ANY($2::text[])', [scenario.seller, incomingProducts])).rows[0].units, 110)
     }
     const catalog = await request('/api/city/packages')
     assert.equal(catalog.status, 200, JSON.stringify(catalog))
@@ -311,7 +338,7 @@ async function main(branch: boolean, substitute = false) {
     ).rows[0]
     assert.equal(state.status, 'used')
     assert.equal(state.accounts, 1)
-    assert.equal(state.stock, substitute ? 15 : 10)
+    assert.equal(state.stock, branch && !substitute ? 1 : substitute ? 15 : 10)
     if (substitute) {
       assert.equal((await fixture.owner.query('SELECT quantity FROM inventory WHERE owner_id=$1 AND product_id=$2', [scenario.seller, replacement])).rows[0].quantity, 15)
       const fulfillment = await fixture.runtime.query('SELECT snapshot FROM registration_pin_fulfillments WHERE pin_id=$1', [pin])

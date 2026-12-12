@@ -21,6 +21,7 @@ const protectedTables = [
   "pin_requests",
   "registration_financials",
   "registration_pin_fulfillments",
+  "branch_product_sale_funding",
   "financial_operation_receipts",
   "request_receipts",
   "pin_registration_product_snapshots",
