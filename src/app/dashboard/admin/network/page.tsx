@@ -59,7 +59,7 @@ function NetworkCard({ node, onSelect }: { node: NetworkNode; onSelect: (userId:
           <div className="rounded-lg bg-amber-50 p-2"><span className="text-amber-600">Right leg</span><b className="block text-amber-800">{number.format(node.right_count)}</b></div>
         </div>
         <dl className="mt-3 space-y-1 text-[10px] text-slate-500">
-          <div className="flex gap-1"><dt className="font-semibold">Referrer:</dt><dd className="truncate">{node.sponsor_username ? `@${node.sponsor_username}` : 'None / root'}</dd></div>
+          <div className="flex gap-1"><dt className="font-semibold">Sponsor:</dt><dd className="truncate">{node.sponsor_username ? `@${node.sponsor_username}` : 'None / root'}</dd></div>
           <div className="flex gap-1"><dt className="font-semibold">Binary parent:</dt><dd className="truncate">{node.parent_username ? `@${node.parent_username}` : 'None / root'}</dd></div>
           <div className="flex gap-1"><dt className="font-semibold">Points:</dt><dd>{number.format(node.left_points)} L · {number.format(node.right_points)} R</dd></div>
         </dl>
@@ -156,7 +156,7 @@ export default function AdminNetworkPage() {
   return (
     <main className="mx-auto max-w-[1700px] p-4 text-[#0D1B3E] md:p-6">
       <header className="flex flex-col gap-4 border-b border-[#0D1B3E]/10 pb-5 xl:flex-row xl:items-end xl:justify-between">
-        <div><p className="text-xs font-bold uppercase tracking-[.2em] text-[#C9A84C]">MLM network administration</p><h1 className="mt-1 text-2xl font-bold">Team Structure</h1><p className="mt-1 max-w-3xl text-sm text-slate-500">Search and audit referrer relationships, binary placements, and left/right network structure. This explorer is read-only.</p></div>
+        <div><p className="text-xs font-bold uppercase tracking-[.2em] text-[#C9A84C]">MLM network administration</p><h1 className="mt-1 text-2xl font-bold">Team Structure</h1><p className="mt-1 max-w-3xl text-sm text-slate-500">Search and audit sponsor relationships, binary placements, and left/right network structure. This explorer is read-only.</p></div>
         <form onSubmit={searchNetwork} className="flex w-full max-w-xl gap-2"><input value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Name, username, or Member ID" className="min-w-0 flex-1 rounded-lg border bg-white px-3 py-2.5 text-sm" /><button disabled={searching} className="rounded-lg bg-[#0D1B3E] px-4 py-2.5 text-sm font-semibold text-white disabled:opacity-50">{searching ? 'Searching…' : 'Search network'}</button></form>
       </header>
 
@@ -165,7 +165,7 @@ export default function AdminNetworkPage() {
 
       <div role="group" aria-label="Network view" className="mt-5 flex flex-wrap gap-2">
         <button type="button" aria-pressed={view==='placement'} onClick={()=>setView('placement')} className={`rounded-lg border px-4 py-2 text-sm ${view==='placement'?'bg-[#0D1B3E] text-white':'bg-white'}`}>Placement View</button>
-        <button type="button" aria-pressed={view==='sponsors'} onClick={()=>setView('sponsors')} className={`rounded-lg border px-4 py-2 text-sm ${view==='sponsors'?'bg-[#0D1B3E] text-white':'bg-white'}`}>Referrer View</button>
+        <button type="button" aria-pressed={view==='sponsors'} onClick={()=>setView('sponsors')} className={`rounded-lg border px-4 py-2 text-sm ${view==='sponsors'?'bg-[#0D1B3E] text-white':'bg-white'}`}>Sponsor View</button>
       </div>
       {view==='sponsors'?<SponsorExplorer key={sponsorRoot} initialRoot={sponsorRoot} endpoint="/api/admin/network/sponsors" />:<>
       {summary && <section className="mt-5 grid gap-3 sm:grid-cols-2 xl:grid-cols-5">{[
@@ -177,7 +177,7 @@ export default function AdminNetworkPage() {
       ].map(([label, value, note, accent]) => <div key={String(label)} className="rounded-2xl border bg-white p-4 shadow-sm" style={{ borderTop: `4px solid ${accent}` }}><p className="text-[11px] font-semibold uppercase text-slate-500">{label}</p><p className="mt-2 text-2xl font-bold">{number.format(Number(value))}</p><p className="mt-1 text-xs text-slate-400">{note}</p></div>)}</section>}
 
       <section className="mt-5 overflow-hidden rounded-2xl border bg-[#F7F8FC]">
-        <div className="flex flex-col gap-3 border-b bg-white p-4 sm:flex-row sm:items-center"><div className="mr-auto"><h2 className="font-bold">Binary placement explorer</h2><p className="text-xs text-slate-500">Blue = left placement · Gold = right placement. Referrer and binary parent may be different.</p></div><label className="text-xs text-slate-500">Visible levels<select value={depth} onChange={(event) => void loadTree(data?.tree.user_id || '', Number(event.target.value))} className="ml-2 rounded-lg border bg-white px-3 py-2 text-sm"><option value={1}>2 levels</option><option value={2}>3 levels</option><option value={3}>4 levels</option></select></label>{data?.tree.parent_user_id && <button type="button" onClick={() => void loadTree(data.tree.parent_user_id!)} className="rounded-lg border px-3 py-2 text-xs font-semibold">View parent</button>}<button type="button" onClick={() => void loadTree('', depth)} className="rounded-lg bg-[#0D1B3E] px-3 py-2 text-xs font-semibold text-white">Back to network root</button></div>
+        <div className="flex flex-col gap-3 border-b bg-white p-4 sm:flex-row sm:items-center"><div className="mr-auto"><h2 className="font-bold">Binary placement explorer</h2><p className="text-xs text-slate-500">Blue = left placement · Gold = right placement. Sponsor and binary parent may be different.</p></div><label className="text-xs text-slate-500">Visible levels<select value={depth} onChange={(event) => void loadTree(data?.tree.user_id || '', Number(event.target.value))} className="ml-2 rounded-lg border bg-white px-3 py-2 text-sm"><option value={1}>2 levels</option><option value={2}>3 levels</option><option value={3}>4 levels</option></select></label>{data?.tree.parent_user_id && <button type="button" onClick={() => void loadTree(data.tree.parent_user_id!)} className="rounded-lg border px-3 py-2 text-xs font-semibold">View parent</button>}<button type="button" onClick={() => void loadTree('', depth)} className="rounded-lg bg-[#0D1B3E] px-3 py-2 text-xs font-semibold text-white">Back to network root</button></div>
         <div className="overflow-x-auto p-8">{loading ? <div className="py-24 text-center text-sm text-slate-400">Loading binary network…</div> : data?.tree ? <NetworkBranch node={data.tree} onSelect={(userId) => void loadTree(userId)} /> : <div className="py-24 text-center text-sm text-slate-400">No binary network data available.</div>}</div>
         <div className="border-t bg-blue-50 p-4 text-xs text-blue-900"><b>Read-only safeguard:</b> this page does not move members or recalculate commissions. Any future placement-correction workflow must require a Security PIN, reason, impact preview, and audit record.</div>
       </section>

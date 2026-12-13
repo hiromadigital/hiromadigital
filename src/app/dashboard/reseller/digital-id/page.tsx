@@ -149,7 +149,7 @@ export default function DigitalIdPage() {
       <div className={styles.stamps} aria-hidden="true">
         {Array.from({length:pending.goal},(_,i)=><i key={i} data-earned={i<pending.bottles}/>)}
       </div>
-    </div> : <Detail label="Referrer" value={sponsor?.full_name || 'No referrer recorded'}
+    </div> : <Detail label="Sponsor" value={sponsor?.full_name || 'No sponsor recorded'}
       secondary={sponsor?.member_id ? 'Member ID: ' + sponsor.member_id : undefined} />}
   </>
 

@@ -172,6 +172,27 @@ for(const reprice of [false,true]) for(const branch of [false,true]) test((repri
       assert.equal(exportResult.status,200)
       const detail=await routes.POST(new NextRequest(url,{method:'POST',headers:{origin:'http://localhost'},body:JSON.stringify({ids:batches.find((b:{reference:string})=>b.reference===data.reference_number).ids,action:'view'})}))
       assert.deepEqual((await detail.json()).pins.map((p:{pin_code:string})=>p.pin_code).sort(),pins.map(p=>p.pin_code).sort())
+      const denied=await routes.POST(new NextRequest(url,{method:'POST',headers:{origin:'https://invalid.example'},body:JSON.stringify({ids:[pins[0].id],action:'view'})}))
+      assert.equal(denied.status,403)
+      const audit=(await f.owner.query(`SELECT activity_type,user_id,metadata,description FROM audit_logs
+        WHERE metadata->>'path'='/api/admin/pins/transactions'`)).rows
+      assert.equal(audit.length,8)
+      for(const pin of pins) assert.ok(!JSON.stringify(audit).includes(pin.pin_code))
+      const requests=audit.filter(row=>row.activity_type==='admin_request_started')
+      assert.equal(new Set(requests.map(row=>row.metadata.audit_request_id)).size,3)
+      for(const event of ['pin_codes_exported','pin_codes_viewed','admin_request_failed']){
+        const record=audit.find(row=>row.activity_type===event)
+        assert.equal(record.user_id,scenario.adminId)
+        const related=audit.filter(row=>row.metadata.audit_request_id===record.metadata.audit_request_id)
+        assert.ok(related.some(row=>row.activity_type==='admin_request_started'))
+        if(event==='admin_request_failed'){
+          assert.equal(record.metadata.http_status,403)
+          assert.equal(related.length,2)
+        }else{
+          assert.deepEqual([...record.metadata.pin_ids].sort(),pins.map(pin=>pin.id).sort())
+          assert.ok(related.some(row=>row.activity_type==='admin_request_completed' && row.metadata.http_status===200))
+        }
+      }
       actor={id:outlet,role:'city',username:'qa.outlet',full_name:'Test Outlet'}
       const handlers:Record<string,any>={
         '/api/city/pins/verify':require('../src/app/api/city/pins/verify/route'),

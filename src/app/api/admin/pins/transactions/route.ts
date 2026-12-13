@@ -1,3 +1,4 @@
+import { withAdminActivity } from '@/app/lib/adminActivity'
 import { NextRequest, NextResponse } from 'next/server'
 import { getCurrentUser } from '@/app/lib/auth'
 import { createRequiredAuditLog, getClientInfo } from '@/app/lib/auditLog'
@@ -59,18 +60,20 @@ export async function GET(req:NextRequest) {
 }
 
 export async function POST(req:NextRequest) {
-  const user = await getCurrentUser()
-  if (user?.role !== 'admin' || user.is_admin_delegate) return fail('Admin access required.',403)
-  if (req.headers.get('origin')!==req.nextUrl.origin) return fail('Invalid origin.',403)
-  const body = await req.json().catch(()=>null)
-  const ids = body?.ids
-  if (!['view','export'].includes(body?.action) || !Array.isArray(ids) || !ids.length || ids.length>100 ||
-    ids.some(id=>typeof id!=='string'||id.length>80) || new Set(ids).size!==ids.length) return fail('Invalid PIN selection.')
-  const pins = await prisma.pin.findMany({where:{id:{in:ids}},orderBy:{id:'asc'},
-    select:{id:true,pin_code:true,status:true,used_at:true,used_by_user:{select:{full_name:true}}}})
-  if (pins.length!==ids.length) return fail('Refresh PIN Manager and try again.',409)
-  await createRequiredAuditLog(prisma,{user_id:user.actor_id||user.id,user_name:user.actor_name||user.full_name,
-    user_role:'admin',category:'pin',activity_type:body.action==='export'?'pin_codes_exported':'pin_codes_viewed',
-    description:'Requested '+pins.length+' PIN codes for '+body.action+'.',metadata:{pin_ids:ids},status:'completed',...getClientInfo(req)})
-  return NextResponse.json({pins},{headers})
+  return withAdminActivity(req, async () => {
+    const user = await getCurrentUser()
+    if (user?.role !== 'admin' || user.is_admin_delegate) return fail('Admin access required.',403)
+    if (req.headers.get('origin')!==req.nextUrl.origin) return fail('Invalid origin.',403)
+    const body = await req.json().catch(()=>null)
+    const ids = body?.ids
+    if (!['view','export'].includes(body?.action) || !Array.isArray(ids) || !ids.length || ids.length>100 ||
+      ids.some(id=>typeof id!=='string'||id.length>80) || new Set(ids).size!==ids.length) return fail('Invalid PIN selection.')
+    const pins = await prisma.pin.findMany({where:{id:{in:ids}},orderBy:{id:'asc'},
+      select:{id:true,pin_code:true,status:true,used_at:true,used_by_user:{select:{full_name:true}}}})
+    if (pins.length!==ids.length) return fail('Refresh PIN Manager and try again.',409)
+    await createRequiredAuditLog(prisma,{user_id:user.actor_id||user.id,user_name:user.actor_name||user.full_name,
+      user_role:'admin',category:'pin',activity_type:body.action==='export'?'pin_codes_exported':'pin_codes_viewed',
+      description:'Requested '+pins.length+' PIN codes for '+body.action+'.',metadata:{pin_ids:ids},status:'completed',...getClientInfo(req)})
+    return NextResponse.json({pins},{headers})
+  })
 }

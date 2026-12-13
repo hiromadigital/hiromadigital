@@ -13,7 +13,7 @@ import { resolveRegistrationFulfillment } from '../src/app/lib/registrationFulfi
 const out = path.join(os.tmpdir(), 'hiroma-registration-pricing-e2e')
 const testOrigin = 'http://127.0.0.1:3005'
 fs.mkdirSync(out, { recursive: true })
-async function main(branch: boolean, substitute = false, bonuses?: { direct: boolean; binary: boolean }, retired = false, scent = false) {
+async function main(branch: boolean, substitute = false, priorPolicy?: { direct: boolean; binary: boolean }, scent = false) {
   const expectedProfit=scent?(branch?83:1567):(branch?830:100)
   const fixture = await createUnilevelDatabase(
     process.env.HIROMA_REGISTRATION_E2E_DATABASE_URL!,
@@ -117,7 +117,7 @@ async function main(branch: boolean, substitute = false, bonuses?: { direct: boo
       } catch (error) { await fixture.owner.query('ROLLBACK'); throw error }
     }
     // The PIN already exists: policy applies at registration, not issue time.
-    if (bonuses) await scheduleBonusPolicy(bonuses.direct, bonuses.binary)
+    if (priorPolicy) await scheduleBonusPolicy(priorPolicy.direct, priorPolicy.binary)
     if (!branch) await scenario.stock(20)
     await fixture.owner.query(
       'BEGIN; SET LOCAL session_replication_role=replica',
@@ -152,15 +152,23 @@ async function main(branch: boolean, substitute = false, bonuses?: { direct: boo
       await fixture.owner.query('UPDATE inventory SET quantity=0 WHERE owner_id=$1 AND product_id=$2',[scenario.seller,scenario.product])
       await fixture.owner.query('COMMIT')
     }
-    if (retired) {
-      await fixture.owner.query(fs.readFileSync('prisma/migrations/20261213020000_retire_recruitment_compensation/migration.sql','utf8'))
-      await fixture.owner.query('SELECT configure_financial_runtime_role($1)', [new URL(fixture.runtimeUrl).username])
-      bonuses={direct:false,binary:false}
+    // Issue under the historical policy, then redeem against the complete V2 schema.
+    for (const migration of [
+      '20261213020000_retire_recruitment_compensation',
+      '20261213030000_registration_scent_selection',
+      '20261213040000_single_bottle_starter',
+      '20261213050000_member_activation',
+      '20261213060000_city_load_wallet',
+      '20261213070000_five_level_team_sales',
+      '20261213080000_single_identity_active_sponsors',
+      '20261213090000_activation_before_product_volume',
+      '20261213100000_starter_catalog_prices',
+    ]) {
+      await fixture.owner.query(fs.readFileSync('prisma/migrations/'+migration+'/migration.sql','utf8'))
     }
-    const secret = 'registration-local-test-only-signing-secret-2026'
-    await fixture.owner.query(fs.readFileSync('prisma/migrations/20261213030000_registration_scent_selection/migration.sql','utf8'))
     await fixture.owner.query('SELECT configure_financial_runtime_role($1)',[new URL(fixture.runtimeUrl).username])
     if(scent)await fixture.owner.query('INSERT INTO registration_scent_options(package_id,product_id) VALUES($1,$2)',[pkg,replacement])
+    const secret = randomUUID()
     const env = {
       ...process.env,
       DATABASE_URL: fixture.runtimeUrl,
@@ -402,8 +410,6 @@ async function main(branch: boolean, substitute = false, bonuses?: { direct: boo
       registration.data.package.registration_profit,
       expectedProfit,
     )
-    // Re-enabling must not retroactively pay a registration completed OFF.
-    if (!retired && bonuses && (!bonuses.direct || !bonuses.binary)) await scheduleBonusPolicy(true, true)
     const repeat = await request('/api/city/resellers', body)
     assert.equal(repeat.status, 200)
     assert.equal(
@@ -416,32 +422,30 @@ async function main(branch: boolean, substitute = false, bonuses?: { direct: boo
     assert.equal(recovered.data.state, 'completed')
     const decision = (await fixture.runtime.query(`SELECT id,bonus_policy_id,direct_referral_enabled,package_binary_enabled,
       direct_referral_allocation,binary_commission_allocation FROM registration_financials WHERE pin_id=$1`, [pin])).rows[0]
-    assert.equal(decision.direct_referral_enabled, bonuses?.direct ?? true)
-    assert.equal(decision.package_binary_enabled, bonuses?.binary ?? true)
+    assert.equal(decision.direct_referral_enabled, false)
+    assert.equal(decision.package_binary_enabled, false)
     const evidence = (await fixture.runtime.query(`SELECT
       (SELECT count(*)::int FROM direct_referral_settlement_events WHERE registration_financial_id=$1::uuid) direct_events,
       (SELECT count(*)::int FROM binary_settlement_events WHERE source_kind='registration' AND source_event_id=$2) binary_events,
       (SELECT count(*)::int FROM binary_reserve_lots WHERE registration_financial_id=$1::uuid) reserves`, [decision.id, pin])).rows[0]
-    assert.equal(evidence.direct_events, bonuses?.direct === false ? 0 : 1)
-    assert.equal(evidence.binary_events, bonuses?.binary === false ? 0 : 1)
-    assert.equal(evidence.reserves, bonuses?.binary === false ? 0 : 1)
-    if (bonuses) {
-      if (!bonuses.direct && !bonuses.binary) {
-        const existingWallets = (await fixture.runtime.query('SELECT user_id,balance,reserved_balance,total_earned,total_withdrawn FROM wallets WHERE user_id=ANY($1::text[]) ORDER BY user_id',[walletsBefore.map(w=>w.user_id)])).rows
-        assert.deepEqual(existingWallets,walletsBefore,'OFF registration cannot change previously earned balances')
-      }
+    assert.equal(evidence.direct_events, 0)
+    assert.equal(evidence.binary_events, 0)
+    assert.equal(evidence.reserves, 0)
+    {
+      const existingWallets = (await fixture.runtime.query('SELECT user_id,balance,reserved_balance,total_earned,total_withdrawn FROM wallets WHERE user_id=ANY($1::text[]) ORDER BY user_id',[walletsBefore.map(w=>w.user_id)])).rows
+      assert.deepEqual(existingWallets,walletsBefore,'OFF registration cannot change previously earned balances')
       const retained = (await fixture.runtime.query('SELECT * FROM registration_bonus_retentions WHERE registration_financial_id=$1', [decision.id])).rows[0]
-      if(retired) assert.equal(retained.retirement_version,'product-only-registration-v1')
-      assert.equal(Number(retained.direct_amount), bonuses.direct ? 0 : Number(decision.direct_referral_allocation))
-      assert.equal(Number(retained.binary_amount), bonuses.binary ? 0 : Number(decision.binary_commission_allocation))
+      assert.equal(retained.retirement_version,'product-only-registration-v1')
+      assert.equal(Number(retained.direct_amount), Number(decision.direct_referral_allocation))
+      assert.equal(Number(retained.binary_amount), Number(decision.binary_commission_allocation))
       assert.equal((await fixture.runtime.query(`SELECT count(*)::int n FROM commissions WHERE source_event_kind='registration'
-        AND source_event_id=$1 AND type='direct_referral'`, [pin])).rows[0].n, bonuses.direct ? 1 : 0)
+        AND source_event_id=$1 AND type='direct_referral'`, [pin])).rows[0].n, 0)
       assert.equal((await fixture.runtime.query('SELECT sponsor_id FROM binary_tree_nodes WHERE user_id=$1', [registration.data.reseller.id])).rows[0].sponsor_id, scenario.members[0])
       await assert.rejects(fixture.runtime.query('UPDATE registration_financials SET direct_referral_enabled=true WHERE id=$1', [decision.id]))
       await assert.rejects(fixture.runtime.query('UPDATE registration_bonus_retentions SET direct_amount=0 WHERE registration_financial_id=$1', [decision.id]))
-      if (!bonuses.direct) await assert.rejects(fixture.runtime.query(`INSERT INTO commissions(id,event_key,source_event_kind,source_event_id,rule_version,user_id,type,amount,source_user_id)
+      await assert.rejects(fixture.runtime.query(`INSERT INTO commissions(id,event_key,source_event_kind,source_event_id,rule_version,user_id,type,amount,source_user_id)
         VALUES($1::text,$1::text,'registration',$2,'registration-direct-v1',$3,'direct_referral',1,$4)`, [randomUUID(),pin,scenario.members[0],registration.data.reseller.id]), /disabled/)
-      if (!bonuses.binary) await assert.rejects(fixture.runtime.query(`INSERT INTO binary_settlement_events(id,source_kind,source_event_id,source_user_id,parent_node_id,source_leg,source_points)
+      await assert.rejects(fixture.runtime.query(`INSERT INTO binary_settlement_events(id,source_kind,source_event_id,source_user_id,parent_node_id,source_leg,source_points)
         VALUES($1,'registration',$2,$3,$4,'left',1)`, [randomUUID(),pin,registration.data.reseller.id,scenario.members[0]]), /disabled/)
     }
     const state = (
@@ -534,7 +538,7 @@ async function main(branch: boolean, substitute = false, bonuses?: { direct: boo
     assert.equal(afterReset.status, 200)
     const flags = (await fixture.runtime.query('SELECT password_change_required,password_is_temporary,password_changed_at IS NOT NULL AS changed FROM users WHERE id=$1', [registration.data.reseller.id])).rows[0]
     assert.deepEqual(flags, { password_change_required: false, password_is_temporary: false, changed: true })
-    if (retired || (bonuses?.direct && bonuses.binary)) {
+    {
       const endpoint = testOrigin + '/api/admin/settings/registration-bonuses'
       const denied = await fetch(endpoint, { headers })
       assert.equal(denied.status,403)
@@ -545,7 +549,7 @@ async function main(branch: boolean, substitute = false, bonuses?: { direct: boo
       // NextURL canonicalizes loopback hosts to localhost in this Next version.
       const ownerHeaders = { 'Content-Type':'application/json', Cookie:`hiroma_token=${ownerToken}`, Origin:'http://localhost:3005' }
       const getPolicy = await fetch(endpoint,{headers:ownerHeaders})
-      assert.equal(getPolicy.status,retired?200:503)
+      assert.equal(getPolicy.status,200)
       const policy = await getPolicy.json()
       const scheduled = {direct_referral_enabled:false,package_binary_enabled:false,apply_to_unused_pins:true,
         expected_latest_id:null,effective_at:new Date(Date.now()+300_000).toISOString(),reason:'Approved HTTP owner policy test',securityPin:'123456'}
@@ -559,7 +563,7 @@ async function main(branch: boolean, substitute = false, bonuses?: { direct: boo
       assert.equal(staleSave.status,410)
       await staleSave.body?.cancel()
       const refreshed = await (await fetch(endpoint,{headers:ownerHeaders})).json()
-      if(retired){
+      {
         assert.equal(refreshed.direct_referral_enabled,false)
         assert.equal(refreshed.package_binary_enabled,false)
         assert.equal(refreshed.pu_per_leg,1)
@@ -618,11 +622,8 @@ test(
     await main(false, false, { direct: false, binary: true })
     await main(false, false, { direct: true, binary: false })
     await main(false, false, { direct: true, binary: true })
-    await main(false, false, undefined, true)
-    await main(true, false, undefined, true)
-    await main(false, true, undefined, true)
     }
-    await main(false,false,undefined,true,true)
-    await main(true,false,undefined,true,true)
+    await main(false,false,undefined,true)
+    await main(true,false,undefined,true)
   },
 )

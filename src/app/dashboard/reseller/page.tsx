@@ -393,7 +393,7 @@ export default function ResellerDashboardPage() {
               <dl>
                 <div><dt>Total Affiliates</dt><dd>{leftCount + rightCount}</dd></div>
                 <div><dt>Position</dt><dd>{stats.tree?.position || '—'}</dd></div>
-                <div><dt>Referrer</dt><dd>{stats.tree?.sponsor?.full_name || 'Hiroma'}</dd></div>
+                <div><dt>Sponsor</dt><dd>{stats.tree?.sponsor?.full_name || 'Hiroma'}</dd></div>
               </dl>
               <Link className={styles.treeButton} href="/dashboard/reseller/tree">🌳 View Team Structure</Link>
             </section>
@@ -698,7 +698,7 @@ export default function ResellerDashboardPage() {
               <span className="font-semibold text-[#0D1B3E] capitalize">{stats.tree?.position || '—'}</span>
             </div>
             <div className="flex justify-between text-sm">
-              <span className="text-gray-400">Referrer</span>
+              <span className="text-gray-400">Sponsor</span>
               <span className="font-semibold text-[#0D1B3E] truncate max-w-[120px]">{stats.tree?.sponsor?.full_name || '—'}</span>
             </div>
           </div>
@@ -863,7 +863,7 @@ export default function ResellerDashboardPage() {
 const DASHBOARD_SEARCH_ITEMS = [
   { id: 'nav-dashboard', title: 'Dashboard overview', description: 'Account summary and performance', href: '/dashboard/reseller', keywords: 'home overview account performance', category: 'Page' },
   { id: 'nav-tree', title: 'Team Structure', description: 'View your left and right affiliate network', href: '/dashboard/reseller/tree', keywords: 'genealogy left right network team downline', category: 'Page' },
-  { id: 'nav-affiliates', title: 'Affiliates', description: 'View your registered affiliates', href: '/dashboard/reseller/genealogy', keywords: 'referrals members genealogy downline referrer team members', category: 'Page' },
+  { id: 'nav-affiliates', title: 'Affiliates', description: 'View your registered affiliates', href: '/dashboard/reseller/genealogy', keywords: 'referrals members genealogy downline sponsor referrer team members', category: 'Page' },
   { id: 'nav-rank', title: 'Rank Advancement', description: 'Review your quarterly PU goal and rank progress', href: '/dashboard/reseller/rank-advancement', keywords: 'rank points pu bronze silver gold progress quarter goal', category: 'Page' },
   { id: 'nav-wallet', title: 'Earnings Wallet', description: 'Balances and commission history', href: '/dashboard/reseller/wallet', keywords: 'wallet balance income earnings commission unilevel product binary product matching rewards team sales commission', category: 'Page' },
   { id: 'nav-payouts', title: 'Payouts', description: 'Track withdrawal and payout status', href: '/dashboard/reseller/payouts', keywords: 'withdraw withdrawal released pending approved rejected cash', category: 'Page' },
