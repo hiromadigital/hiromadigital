@@ -22,6 +22,8 @@ const protectedTables = [
   "registration_financials",
   "registration_pin_fulfillments",
   "branch_product_sale_funding",
+  "registration_bonus_policies",
+  "registration_bonus_retentions",
   "financial_operation_receipts",
   "request_receipts",
   "pin_registration_product_snapshots",
@@ -99,6 +101,12 @@ const protectedTables = [
 ] as const;
 
 const protectedFinancialFunctions = [
+  "public.validate_registration_bonus_policy()",
+  "public.verify_registration_bonus_policy_audit()",
+  "public.capture_registration_bonus_policy()",
+  "public.record_registration_bonus_retention()",
+  "public.guard_disabled_registration_bonus()",
+  "public.verify_registration_bonus_commit()",
   "public.configure_financial_runtime_role(text)",
   "public.assert_complete_product_order(uuid)",
   "public.require_completed_prepared_product_order()",
@@ -323,6 +331,19 @@ async function main() {
         `Financial schema is incomplete; missing protected tables: ${quoteSummary([...missingTables])}. Apply migrations with the owner role first.`,
       );
     }
+
+    const bonusAccess = await client.query<{ safe: boolean }>(`
+      SELECT has_table_privilege(current_user,'public.registration_bonus_policies','SELECT,INSERT')
+        AND NOT has_any_column_privilege(current_user,'public.registration_bonus_policies','UPDATE')
+        AND NOT has_table_privilege(current_user,'public.registration_bonus_policies','DELETE,TRUNCATE')
+        AND has_table_privilege(current_user,'public.registration_bonus_retentions','SELECT')
+        AND NOT has_any_column_privilege(current_user,'public.registration_bonus_retentions','INSERT,UPDATE')
+        AND NOT has_table_privilege(current_user,'public.registration_bonus_retentions','DELETE,TRUNCATE')
+        AND NOT EXISTS(SELECT 1 FROM pg_roles r CROSS JOIN unnest(ARRAY[
+          'public.registration_bonus_policies','public.registration_bonus_retentions']) AS t(name)
+          WHERE r.rolname IN ('anon','authenticated') AND has_table_privilege(r.oid,t.name,'SELECT,INSERT,UPDATE,DELETE,TRUNCATE')) AS safe
+    `);
+    if (!bonusAccess.rows[0]?.safe) throw new Error('Registration bonus policies require append-only owner writes, internal retention writes and no anonymous table access.');
 
     const weeklyAccess = await client.query<{ name: string; safe: boolean }>(`
       SELECT name, has_table_privilege(current_user, name, 'SELECT')

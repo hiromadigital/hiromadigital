@@ -6,13 +6,14 @@ import { randomUUID, createHash } from 'node:crypto'
 import fs from 'node:fs'
 import { spawn } from 'node:child_process'
 import { SignJWT } from 'jose'
+import { hash } from 'bcryptjs'
 import assert from 'node:assert/strict'
 import { readIssuedRegistrationPinSnapshot } from '../src/app/lib/registrationPinSnapshot'
 import { resolveRegistrationFulfillment } from '../src/app/lib/registrationFulfillment'
 const out = path.join(os.tmpdir(), 'hiroma-registration-pricing-e2e')
 const testOrigin = 'http://127.0.0.1:3005'
 fs.mkdirSync(out, { recursive: true })
-async function main(branch: boolean, substitute = false) {
+async function main(branch: boolean, substitute = false, bonuses?: { direct: boolean; binary: boolean }) {
   const fixture = await createUnilevelDatabase(
     process.env.HIROMA_REGISTRATION_E2E_DATABASE_URL!,
   )
@@ -27,6 +28,7 @@ async function main(branch: boolean, substitute = false) {
       '20261211140000_align_branch_registration_customer_total',
       '20261211150000_equivalent_registration_fulfillment',
       '20261212010000_branch_sale_funded_stock',
+      '20261213010000_registration_bonus_policy',
     ])
       await fixture.owner.query(
         fs.readFileSync(`prisma/migrations/${name}/migration.sql`, 'utf8'),
@@ -99,6 +101,22 @@ async function main(branch: boolean, substitute = false) {
       await fixture.owner.query('ROLLBACK')
       throw e
     }
+    async function scheduleBonusPolicy(direct: boolean, binary: boolean) {
+      await fixture.owner.query('BEGIN')
+      try {
+        const { rows: [policy] } = await fixture.owner.query(
+          `INSERT INTO registration_bonus_policies(direct_referral_enabled,package_binary_enabled,effective_at,created_by,reason)
+           VALUES($1,$2,date_trunc('milliseconds',transaction_timestamp())+interval '1 millisecond',$3,'Approved isolated registration policy') RETURNING id,effective_at`,
+          [direct, binary, scenario.adminId])
+        await fixture.owner.query(`INSERT INTO audit_logs(id,user_id,activity_type,category,description,status,metadata)
+          VALUES($1,$2,'registration_bonus_policy_scheduled','commission','Isolated policy audit','completed',$3::jsonb)`,
+          [randomUUID(), scenario.adminId, JSON.stringify({ policy_id: policy.id, direct_referral_enabled: direct,
+            package_binary_enabled: binary, effective_at: policy.effective_at.toISOString() })])
+        await fixture.owner.query('COMMIT')
+      } catch (error) { await fixture.owner.query('ROLLBACK'); throw error }
+    }
+    // The PIN already exists: policy applies at registration, not issue time.
+    if (bonuses) await scheduleBonusPolicy(bonuses.direct, bonuses.binary)
     if (!branch) await scenario.stock(20)
     await fixture.owner.query(
       'BEGIN; SET LOCAL session_replication_role=replica',
@@ -306,6 +324,7 @@ async function main(branch: boolean, substitute = false) {
       identity_document_number: '123',
     })
     assert.equal(invalid.status, 400, JSON.stringify(invalid))
+    const walletsBefore = (await fixture.runtime.query('SELECT user_id,balance,reserved_balance,total_earned,total_withdrawn FROM wallets ORDER BY user_id')).rows
     const registration = await request('/api/city/resellers', body)
     console.log(
       'Actual registration HTTP',
@@ -331,6 +350,8 @@ async function main(branch: boolean, substitute = false) {
       registration.data.package.registration_profit,
       branch ? 830 : 100,
     )
+    // Re-enabling must not retroactively pay a registration completed OFF.
+    if (bonuses && (!bonuses.direct || !bonuses.binary)) await scheduleBonusPolicy(true, true)
     const repeat = await request('/api/city/resellers', body)
     assert.equal(repeat.status, 200)
     assert.equal(
@@ -341,6 +362,35 @@ async function main(branch: boolean, substitute = false) {
       '/api/city/financial-operations?kind=registration&source_id=' + pin,
     )
     assert.equal(recovered.data.state, 'completed')
+    const decision = (await fixture.runtime.query(`SELECT id,bonus_policy_id,direct_referral_enabled,package_binary_enabled,
+      direct_referral_allocation,binary_commission_allocation FROM registration_financials WHERE pin_id=$1`, [pin])).rows[0]
+    assert.equal(decision.direct_referral_enabled, bonuses?.direct ?? true)
+    assert.equal(decision.package_binary_enabled, bonuses?.binary ?? true)
+    const evidence = (await fixture.runtime.query(`SELECT
+      (SELECT count(*)::int FROM direct_referral_settlement_events WHERE registration_financial_id=$1::uuid) direct_events,
+      (SELECT count(*)::int FROM binary_settlement_events WHERE source_kind='registration' AND source_event_id=$2) binary_events,
+      (SELECT count(*)::int FROM binary_reserve_lots WHERE registration_financial_id=$1::uuid) reserves`, [decision.id, pin])).rows[0]
+    assert.equal(evidence.direct_events, bonuses?.direct === false ? 0 : 1)
+    assert.equal(evidence.binary_events, bonuses?.binary === false ? 0 : 1)
+    assert.equal(evidence.reserves, bonuses?.binary === false ? 0 : 1)
+    if (bonuses) {
+      if (!bonuses.direct && !bonuses.binary) {
+        const existingWallets = (await fixture.runtime.query('SELECT user_id,balance,reserved_balance,total_earned,total_withdrawn FROM wallets WHERE user_id=ANY($1::text[]) ORDER BY user_id',[walletsBefore.map(w=>w.user_id)])).rows
+        assert.deepEqual(existingWallets,walletsBefore,'OFF registration cannot change previously earned balances')
+      }
+      const retained = (await fixture.runtime.query('SELECT * FROM registration_bonus_retentions WHERE registration_financial_id=$1', [decision.id])).rows[0]
+      assert.equal(Number(retained.direct_amount), bonuses.direct ? 0 : Number(decision.direct_referral_allocation))
+      assert.equal(Number(retained.binary_amount), bonuses.binary ? 0 : Number(decision.binary_commission_allocation))
+      assert.equal((await fixture.runtime.query(`SELECT count(*)::int n FROM commissions WHERE source_event_kind='registration'
+        AND source_event_id=$1 AND type='direct_referral'`, [pin])).rows[0].n, bonuses.direct ? 1 : 0)
+      assert.equal((await fixture.runtime.query('SELECT sponsor_id FROM binary_tree_nodes WHERE user_id=$1', [registration.data.reseller.id])).rows[0].sponsor_id, scenario.members[0])
+      await assert.rejects(fixture.runtime.query('UPDATE registration_financials SET direct_referral_enabled=true WHERE id=$1', [decision.id]))
+      await assert.rejects(fixture.runtime.query('UPDATE registration_bonus_retentions SET direct_amount=0 WHERE registration_financial_id=$1', [decision.id]))
+      if (!bonuses.direct) await assert.rejects(fixture.runtime.query(`INSERT INTO commissions(id,event_key,source_event_kind,source_event_id,rule_version,user_id,type,amount,source_user_id)
+        VALUES($1::text,$1::text,'registration',$2,'registration-direct-v1',$3,'direct_referral',1,$4)`, [randomUUID(),pin,scenario.members[0],registration.data.reseller.id]), /disabled/)
+      if (!bonuses.binary) await assert.rejects(fixture.runtime.query(`INSERT INTO binary_settlement_events(id,source_kind,source_event_id,source_user_id,parent_node_id,source_leg,source_points)
+        VALUES($1,'registration',$2,$3,$4,'left',1)`, [randomUUID(),pin,registration.data.reseller.id,scenario.members[0]]), /disabled/)
+    }
     const state = (
       await fixture.owner.query(
         'SELECT p.status::text,p.used_by,(SELECT COUNT(*)::int FROM users WHERE username=$2) accounts,(SELECT quantity FROM inventory WHERE owner_id=$3 AND product_id=$4) stock FROM pins p WHERE p.id=$1',
@@ -424,6 +474,34 @@ async function main(branch: boolean, substitute = false) {
     assert.equal(afterReset.status, 200)
     const flags = (await fixture.runtime.query('SELECT password_change_required,password_is_temporary,password_changed_at IS NOT NULL AS changed FROM users WHERE id=$1', [registration.data.reseller.id])).rows[0]
     assert.deepEqual(flags, { password_change_required: false, password_is_temporary: false, changed: true })
+    if (bonuses?.direct && bonuses.binary) {
+      const endpoint = testOrigin + '/api/admin/settings/registration-bonuses'
+      const denied = await fetch(endpoint, { headers })
+      assert.equal(denied.status,403)
+      await denied.body?.cancel()
+      await fixture.owner.query('UPDATE users SET two_factor_enabled=true,two_factor_pin_hash=$2 WHERE id=$1',[scenario.adminId,await hash('123456',4)])
+      const ownerToken = await new SignJWT({id:scenario.adminId,role:'admin',username:'hiroma',full_name:'Fixture Owner'})
+        .setProtectedHeader({alg:'HS256'}).setIssuedAt().setExpirationTime('1h').sign(new TextEncoder().encode(secret))
+      // NextURL canonicalizes loopback hosts to localhost in this Next version.
+      const ownerHeaders = { 'Content-Type':'application/json', Cookie:`hiroma_token=${ownerToken}`, Origin:'http://localhost:3005' }
+      const getPolicy = await fetch(endpoint,{headers:ownerHeaders})
+      assert.equal(getPolicy.status,200)
+      const policy = await getPolicy.json()
+      const scheduled = {direct_referral_enabled:false,package_binary_enabled:false,apply_to_unused_pins:true,
+        expected_latest_id:policy.latest_id,effective_at:new Date(Date.now()+300_000).toISOString(),reason:'Approved HTTP owner policy test',securityPin:'123456'}
+      const invalidOrigin = await fetch(endpoint,{method:'PATCH',headers:{...ownerHeaders,Origin:'https://attacker.example'},body:JSON.stringify(scheduled)})
+      assert.equal(invalidOrigin.status,403)
+      await invalidOrigin.body?.cancel()
+      const saved = await fetch(endpoint,{method:'PATCH',headers:ownerHeaders,body:JSON.stringify(scheduled)})
+      const savedPolicy = await saved.json()
+      assert.equal(saved.status,200,JSON.stringify(savedPolicy))
+      const staleSave = await fetch(endpoint,{method:'PATCH',headers:ownerHeaders,body:JSON.stringify(scheduled)})
+      assert.equal(staleSave.status,409)
+      await staleSave.body?.cancel()
+      const refreshed = await (await fetch(endpoint,{headers:ownerHeaders})).json()
+      assert.equal(refreshed.current.direct_referral_enabled,true,'A future OFF policy must not turn off current bonuses early')
+      assert.equal(refreshed.versions[0].id,savedPolicy.id)
+    }
     console.log('PASS: new member login successful')
     console.log(
       'PASS: account created once, PIN used once, stock deducted once, identical retry and receipt recovery passed.',
@@ -449,11 +527,16 @@ async function main(branch: boolean, substitute = false) {
 }
 test(
   'City and Branch HTTP registration preserves exact pricing, stock, ledger, retry and login',
-  { skip: !process.env.HIROMA_REGISTRATION_E2E_DATABASE_URL, timeout: 180000 },
+  { skip: !process.env.HIROMA_REGISTRATION_E2E_DATABASE_URL, timeout: 300000 },
   async () => {
     await main(false)
     await main(true)
     await main(false, true)
     await main(true, true)
+    await main(false, false, { direct: false, binary: false })
+    await main(true, false, { direct: false, binary: false })
+    await main(false, false, { direct: false, binary: true })
+    await main(false, false, { direct: true, binary: false })
+    await main(false, false, { direct: true, binary: true })
   },
 )

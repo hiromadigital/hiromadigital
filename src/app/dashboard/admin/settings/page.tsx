@@ -8,6 +8,7 @@ import ProfilePhotoUploader from '@/app/components/profile/ProfilePhotoUploader'
 import ProductBinaryMatchSettings from '@/app/components/admin/ProductBinaryMatchSettings'
 import PackageBinaryCapSettings from '@/app/components/admin/PackageBinaryCapSettings'
 import PackageBinaryRewardSettings from '@/app/components/admin/PackageBinaryRewardSettings'
+import RegistrationBonusSettings from '@/app/components/admin/RegistrationBonusSettings'
 import { readSettingsResponse } from '@/app/lib/settingsResponse'
 
 // ============================================================
@@ -418,6 +419,9 @@ export default function SettingsPage() {
           <PasskeySettings />
         </SettingsSection>
 
+        <SettingsSection title="New registration bonuses" desc="Schedule Direct Referral and Package Binary ON/OFF policies.">
+          <RegistrationBonusSettings />
+        </SettingsSection>
         <SettingsSection title="Package Binary cap" desc="Manage daily limits and unmatched points.">
           <PackageBinaryCapSettings />
         </SettingsSection>
