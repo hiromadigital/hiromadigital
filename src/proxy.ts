@@ -111,6 +111,8 @@ function requiredStaffPermission(pathname: string, method: string): string | nul
   if (pathname.startsWith('/dashboard/city/resellers') || pathname.startsWith('/api/city/resellers')) return 'resellers'
   if (pathname.startsWith('/dashboard/city/pins') || pathname.startsWith('/api/city/pins')) return 'pins'
   if (pathname.startsWith('/dashboard/city/inventory') || pathname.startsWith('/api/city/inventory') || pathname.startsWith('/api/reward-stock-replacements')) return 'inventory'
+  if (pathname === '/dashboard/city/load' || pathname === '/api/city/load') return '__owner_only__'
+  if (pathname === '/api/city/orders/reseller-orders' && method === 'GET') return 'orders|pos'
   if (pathname.startsWith('/dashboard/city/orders') || pathname.startsWith('/api/city/orders') || pathname.startsWith('/api/orders/')) return 'orders'
   if (pathname.startsWith('/dashboard/city/pos/adjustments') || pathname.startsWith('/api/city/pos/adjustments')) return 'pos|pos_approve'
   if (pathname.startsWith('/dashboard/city/pos/approvals') || pathname.startsWith('/api/city/pos/approvals')) return 'pos_approve'

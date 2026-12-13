@@ -9,6 +9,7 @@ interface Stats {
   canViewFinancials: boolean
   accountType: string
   isStaff: boolean
+  isCityOwner?: boolean
   staffPermissions: string[]
   generatedAt: string
   actionSummary: {
@@ -60,6 +61,7 @@ interface Stats {
   totalCost: number
   totalProfit: number
   totalUnitsSold: number
+  orderLoadCost?: number
   orderRevenue: number
   orderCost: number
   orderProfit: number
@@ -298,6 +300,8 @@ export default function CityDashboardPage() {
           <button type="button" onClick={() => setRefreshKey((key) => key + 1)} className="font-bold underline underline-offset-2">Retry now</button>
         </div>
       )}
+
+      {stats.isCityOwner && !stats.isStaff && <LoadBalanceCard />}
 
       {/* Tabs */}
       <div className="flex gap-1 bg-white rounded-xl border border-[#0D1B3E]/8 p-1 w-fit overflow-x-auto">
@@ -702,7 +706,7 @@ export default function CityDashboardPage() {
         <>
           <div className="grid grid-cols-2 md:grid-cols-3 gap-3">
             <StatCard label="Delivered Product Revenue"  value={fmt(stats.orderRevenue)}              color="#2563eb" icon="🛒" sub={`${stats.orderUnitsSold} units`} />
-            <StatCard label="Delivered Product Cost"     value={fmt(stats.orderCost)}                 color="#e05252" icon="🏷️" sub={stats.financialIntegrity.order_cost_fallback_rows > 0 ? `Includes ${stats.financialIntegrity.order_cost_fallback_rows} legacy catalog-cost fallback${stats.financialIntegrity.order_cost_fallback_rows === 1 ? "" : "s"}` : "Historical acquisition cost"} />
+            <StatCard label={stats.orderLoadCost?"Product + Load Cost":"Delivered Product Cost"}     value={fmt(stats.orderCost)}                 color="#e05252" icon="🏷️" sub={stats.orderLoadCost ? "Includes "+fmt(stats.orderLoadCost)+" prepaid load" : stats.financialIntegrity.order_cost_fallback_rows > 0 ? `Includes ${stats.financialIntegrity.order_cost_fallback_rows} legacy catalog-cost fallback${stats.financialIntegrity.order_cost_fallback_rows === 1 ? "" : "s"}` : "Historical acquisition cost"} />
             <StatCard label="Delivered Product Gross Profit" value={fmt(stats.orderProfit)} color="#1a7a4a" icon="📈" sub="Revenue minus product cost; before operating expenses or refunds" />
           </div>
           <div className="bg-white rounded-2xl border border-[#0D1B3E]/8 overflow-hidden">
@@ -923,5 +927,52 @@ export default function CityDashboardPage() {
       )}
 
     </div>
+  )
+}
+
+
+function LoadBalanceCard() {
+  const [rate, setRate] = useState(0)
+  const [balance, setBalance] = useState<number | null>()
+  useEffect(() => {
+    let controller: AbortController | undefined
+    async function refresh() {
+      controller?.abort()
+      controller = new AbortController()
+      const { signal } = controller
+      try {
+        const response = await fetch('/api/city/load?view=balance', { cache: 'no-store', signal })
+        if (!response.ok) throw Error()
+        const data = await response.json()
+        if (!signal.aborted) setRate(data.rate)
+        if (!signal.aborted) setBalance(Number.isSafeInteger(data.balance) ? data.balance : null)
+      } catch {
+        if (!signal.aborted) setBalance(null)
+      }
+    }
+    void refresh()
+    window.addEventListener('focus', refresh)
+    return () => {
+      controller?.abort()
+      window.removeEventListener('focus', refresh)
+    }
+  }, [])
+
+  const bottles = balance == null || !rate ? null : Math.floor(balance / rate)
+  return (
+    <section className="flex flex-wrap items-center gap-3 rounded-xl bg-[#0d1b3e] px-5 py-3 text-sm text-white">
+      <Link href="/dashboard/city/load" className="flex flex-1 flex-wrap items-center gap-x-4 gap-y-2 py-1">
+        <span>Available load</span>
+        <strong className="text-lg">{balance === undefined ? 'Loading…' : balance === null ? 'Unavailable' : '₱' + balance.toLocaleString('en-PH')}</strong>
+        {bottles !== null && <>
+          <span className={bottles < 1 ? 'text-red-300' : bottles < 5 ? 'text-amber-300' : 'text-emerald-300'}>
+            {bottles < 1 ? 'Insufficient load' : bottles < 5 ? 'Low load' : 'Sufficient load'}
+          </span>
+          <span>{bottles} activation {bottles === 1 ? 'bottle' : 'bottles'}</span>
+        </>}
+        <span className="text-[#f5d780] hover:underline">View wallet →</span>
+      </Link>
+      <Link href="/dashboard/city/load#purchase" className="rounded-lg bg-[#edcd75] px-4 py-2 font-semibold text-[#0d1b3e]">Purchase load</Link>
+    </section>
   )
 }

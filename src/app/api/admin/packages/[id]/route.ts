@@ -1,3 +1,4 @@
+import {saveStarter,starterTerms} from '@/app/lib/singleBottleStarter'
 import { getCompensationRetirement, getEditableRegistrationPackageId } from '@/app/lib/compensationRetirement'
 import { retiredPackageInput, updateRetainedPackage } from '@/app/lib/retiredPackageEditing'
 import { registrationPackageConfig, validateRegistrationPackage } from '@/app/lib/registrationPackageConfiguration'
@@ -31,7 +32,22 @@ export async function PUT(
     const retirement = await getCompensationRetirement(prisma)
     const editableId = await getEditableRegistrationPackageId(prisma, retirement)
     if (id !== editableId) return NextResponse.json({ error: 'Legacy package tiers are read-only.' }, { status: 410 })
-    const input = retiredPackageInput(await req.json())
+    const body = await req.json()
+    if (body?.mode === 'one-bottle') {
+      if (!retirement.active || retirement.registration_package_id !== id)
+        return NextResponse.json({error:'One-bottle pricing requires the registration retirement migration.'},{status:409})
+      const terms = starterTerms(body.pin,body.units,body.ids,body.srp)
+      await prisma.$transaction(async tx => {
+        const {prior} = await saveStarter(tx,id,terms)
+        await createRequiredAuditLog(tx,{user_id:user.id,user_name:user.full_name,user_role:'admin',
+          activity_type:'registration_pricing_updated',category:'admin',description:'Updated one-bottle registration pricing and scents.',
+          metadata:{package_id:id,previous_total:Number(prior.registration_customer_price),previous_city_retained:Number(prior.registration_product_value),
+            previous_points:Number(prior.pairing_bonus_value),previous_direct:Number(prior.direct_referral_bonus),city_pin:body.pin,...terms},
+          risk_level:'high',status:'completed'})
+      },{isolationLevel:'Serializable'})
+      return NextResponse.json({success:true})
+    }
+    const input = retiredPackageInput(body)
     const pkg = await prisma.$transaction(async tx => {
       const result = await updateRetainedPackage(tx,id,input)
       await createRequiredAuditLog(tx,{user_id:user.id,user_name:user.full_name,user_role:'admin',activity_type:'registration_pricing_updated',

@@ -470,10 +470,10 @@ export default function PosRegistrationsPage() {
                   {[
                     ["Complete address", address(reviewing)],
                     [
-                      "Direct sponsor full name",
+                      "Direct referrer full name",
                       reviewing.applicant_snapshot?.referrer_full_name,
                     ],
-                    ["Direct sponsor username", reviewing.referrer_username],
+                    ["Direct referrer username", reviewing.referrer_username],
                     [
                       "Direct upline full name",
                       reviewing.applicant_snapshot?.upline_full_name,

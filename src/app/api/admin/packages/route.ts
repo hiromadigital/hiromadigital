@@ -1,3 +1,4 @@
+import {isSingleBottle} from '@/app/lib/starterMode'
 import { calculatePackageEconomics } from '@/app/lib/package-economics'
 import { registrationPackageConfig, validateRegistrationPackage } from '@/app/lib/registrationPackageConfiguration'
 import { withAdminActivity } from '@/app/lib/adminActivity'
@@ -95,8 +96,10 @@ export async function GET(req: NextRequest) {
         }))
       }
     }
+    const single = retirement.active && retirement.registration_package_id ? await isSingleBottle(prisma,retirement.registration_package_id) : false
     const packagesWithCap = packages.map(p => ({
       ...p,
+      single_bottle_starter: single && p.id === retirement.registration_package_id,
       branch_registration_pin_reference: p.registration_customer_price != null ? calculatePackageEconomics(p.products, p, 'branch').pinAllocation : Number(p.price),
       city_registration_pin_price: p.registration_customer_price != null ? Number(p.registration_customer_price) - Number(p.registration_product_value) : Number(p.price),
       point_php_value: PRODUCT_BINARY_BASE_POINTS,

@@ -1,3 +1,6 @@
+import { pendingSponsorMessage } from '@/app/lib/sponsorMessage'
+import { memberActivation } from '@/app/lib/memberActivation'
+import {registrationRewards} from '@/app/lib/starterMode'
 import { NextRequest, NextResponse } from "next/server";
 import { Prisma } from "@prisma/client";
 import { getCurrentUser } from "@/app/lib/auth";
@@ -470,6 +473,8 @@ export async function POST(req: NextRequest) {
           referrer.status !== "active" ||
           (referrer.role !== "reseller" && referrer.username !== "hiroma")
         ) throw new Error("POS_REFERRER_INVALID");
+        const sponsorActivation = await memberActivation(tx, referrer.id);
+        if (sponsorActivation && !sponsorActivation.activated_at) throw new Error("POS_SPONSOR_PENDING");
         if (!upline?.binary_tree_node) throw new Error("POS_UPLINE_INVALID");
         await assertPlacementWithinReferrerSubtree(
           tx,
@@ -490,8 +495,7 @@ export async function POST(req: NextRequest) {
           configuredPinPrice: packageRow.price,
           registration_customer_price: packageRow.registration_customer_price,
           registration_product_value: packageRow.registration_product_value,
-          directAllocation: packageRow.direct_referral_bonus,
-          points: packageRow.pairing_bonus_value,
+          ...await registrationRewards(tx,packageRow),
           acquisitionTier,
           products: packageRow.products,
         });
@@ -708,6 +712,7 @@ export async function POST(req: NextRequest) {
         "Open a valid cashier shift before accepting a registration.",
       POS_PACKAGE_INVALID: "The selected registration package is unavailable.",
       POS_OUTLET_INVALID: "The City/Branch outlet is inactive or has an invalid pricing tier.",
+      POS_SPONSOR_PENDING: pendingSponsorMessage,
       POS_REFERRER_INVALID: "The selected sponsor is missing, inactive, or not eligible to sponsor a reseller.",
       POS_UPLINE_INVALID: "The selected upline does not have a valid binary-tree position.",
       POS_SLOT_UNAVAILABLE: "The selected upline leg is already occupied. Refresh the placement before accepting payment.",

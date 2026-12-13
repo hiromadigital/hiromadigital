@@ -1,5 +1,6 @@
 "use client";
 
+import { pendingSponsorMessage } from '@/app/lib/sponsorMessage'
 import { validateIdentityDocument } from '@/app/lib/identityDocumentInput'
 import { REGISTRATION_DRAFT_PREFIX, readRegistrationDraft, sanitizeRegistrationDraft } from '@/app/lib/registrationDraft'
 import { recoverableFinancialFetch } from '@/app/lib/recoverableFinancialRequest'
@@ -606,7 +607,7 @@ function CityRegisterResellerPageInner() {
           });
         } else if (posRequestedPosition) {
           setReferralError(
-            `The paid POS placement (${posRequestedPosition} under @${posRequestedUpline}) is no longer available. Start an authorized correction; do not substitute another sponsor, upline, or leg.`,
+            `The paid POS placement (${posRequestedPosition} under @${posRequestedUpline}) is no longer available. Start an authorized correction; do not substitute another referrer, upline, or leg.`,
           );
         }
       }
@@ -889,7 +890,7 @@ function CityRegisterResellerPageInner() {
           <div className="mt-3 grid gap-2 rounded-lg border border-emerald-200 bg-white/70 p-3 sm:grid-cols-2">
             <div>
               <span className="block text-xs font-semibold uppercase tracking-wide text-emerald-700">
-                Direct sponsor on signed form
+                Direct referrer on signed form
               </span>
               <strong>{posSponsorFullName || "Not provided"}</strong>
               {referralInput && <span className="ml-1">@{referralInput}</span>}
@@ -1290,8 +1291,9 @@ function CityRegisterResellerPageInner() {
                 </button>
               </div>
               {referralError && (
-                <div className="mt-2 bg-red-50 border border-red-200 rounded-lg px-3 py-2">
-                  <p className="text-red-500 text-xs">{referralError}</p>
+                <div role="alert" className="mt-2 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-800">
+                  {referralError === pendingSponsorMessage && <p className="font-semibold">Sponsor activation required</p>}
+                  <p className="leading-5">{referralError}</p>
                 </div>
               )}
             </div>
@@ -1316,11 +1318,6 @@ function CityRegisterResellerPageInner() {
                         ? "Top node"
                         : `Package: ${referralData.package}`}
                     </p>
-                    {referralData.daily_cap_reached && (
-                      <p className="text-xs text-[#9a6f1e] mt-0.5">
-                        ⚠️ Daily cap reached — overflow to Hiroma
-                      </p>
-                    )}
                   </div>
                 </div>
 

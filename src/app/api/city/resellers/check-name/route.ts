@@ -36,8 +36,8 @@ export async function POST(req: NextRequest) {
       return json({
         ready: false,
         count: 0,
-        max: 7,
-        remaining: 7,
+        max: 1,
+        remaining: 1,
         proposed_username: '',
       })
     }
@@ -66,7 +66,7 @@ export async function POST(req: NextRequest) {
     })
   } catch (error) {
     const message = error instanceof Error ? error.message : 'Unable to generate username.'
-    const isLimit = message.startsWith('Maximum accounts')
+    const isLimit = message.startsWith('This person already has')
     return json({ error: message }, isLimit ? 409 : 400)
   }
 }

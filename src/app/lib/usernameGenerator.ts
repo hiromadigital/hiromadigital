@@ -2,7 +2,7 @@ import prisma from '@/app/lib/prisma'
 import { getPersonNameCoreParts, normalizePersonName, getPersonAccountNameKey } from '@/app/lib/nameFormat'
 import { hashIdentityDocument } from '@/app/lib/identityDocument'
 
-const MAX_ACCOUNTS_PER_PERSON = 7
+const MAX_ACCOUNTS_PER_PERSON = 1
 
 type ExistingIdentityAccount = {
   username: string
@@ -90,7 +90,7 @@ export async function generateUsernamePlan(input: {
     throw new Error('Matching legal name and birth date require identity review. Choosing a different person cannot reset the account limit.')
   }
   if (existingAccountCount >= MAX_ACCOUNTS_PER_PERSON) {
-    throw new Error(`Maximum accounts (${MAX_ACCOUNTS_PER_PERSON}) reached for this person.`)
+    throw new Error(`This person already has a reseller account. Please use account recovery.`)
   }
 
   const isFirstAccount = existingAccountCount === 0

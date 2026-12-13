@@ -54,7 +54,7 @@ function EarningsDetailsModal({ performer, period, from, to, onClose }: { perfor
       <div className="flex items-start justify-between bg-[#010521] px-6 py-4"><div><h2 className="font-bold text-white">Earnings Details</h2><p className="mt-0.5 text-xs text-white/60">{performer.full_name} · @{performer.username}</p></div><button onClick={onClose} aria-label="Close earnings details" className="text-xl text-white/60 hover:text-white">✕</button></div>
       <div className="max-h-[calc(90vh-72px)] overflow-y-auto p-5">
         <div className="mb-4 grid grid-cols-2 gap-3 sm:grid-cols-4">{[
-          ['Direct', performer.direct_referral], ['Package Binary', performer.binary_commission], ['Product Binary', performer.product_binary], ['Total', performer.total_income],
+          ['Product Matching Rewards', performer.product_binary], ['Total', performer.total_income],
         ].map(([label, value]) => <div key={String(label)} className="rounded-xl bg-[#F4F6FA] p-3"><p className="text-[10px] font-bold uppercase text-gray-400">{label}</p><p className="mt-1 font-extrabold text-[#0D1B3E]">{formatPeso(Number(value))}</p></div>)}</div>
         {loading ? <p className="py-10 text-center text-sm text-gray-400">Loading commission entries...</p> : error ? <p className="rounded-xl bg-red-50 p-4 text-sm text-red-700">{error}</p> : entries.length === 0 ? <p className="py-10 text-center text-sm text-gray-400">No commission entries in this period.</p> : <div className="space-y-2">{entries.map((entry) => <div key={entry.id} className="flex flex-col justify-between gap-2 rounded-xl border border-[#0D1B3E]/10 p-3 sm:flex-row sm:items-center"><div><p className="text-sm font-bold text-[#0D1B3E]">{entry.type_label}</p><p className="text-xs text-gray-500">{new Date(entry.created_at).toLocaleString('en-PH', { timeZone: 'Asia/Manila', dateStyle: 'medium', timeStyle: 'short' })}{entry.source_name ? ` · From ${entry.source_name} (@${entry.source_username})` : ''}</p></div><div className="text-left sm:text-right"><p className="font-extrabold text-[#187443]">{formatPeso(entry.amount)}</p>{entry.points != null && <p className="text-xs text-gray-400">{entry.points.toLocaleString()} points</p>}</div></div>)}</div>}
         {meta.capped && <p className="mt-3 text-xs text-[#9a6f1e]">Showing the latest {meta.shown} of {meta.total.toLocaleString()} entries for this period.</p>}
@@ -158,7 +158,7 @@ export default function CityTopPerformersPage() {
 
       <div className="bg-[#fef9ee] border border-[#C9A84C]/30 rounded-xl px-4 py-3 mb-5">
         <p className="text-xs text-[#7a6428]">
-          Rankings use credited reseller income: direct referral, package binary, product binary, and other applicable commissions.
+          Rankings use credited reseller income: Product Matching Rewards, other eligible commissions and historical credits.
           A reseller moves to the new location&apos;s ranking when their official City/Branch assignment changes.
         </p>
       </div>
@@ -198,10 +198,7 @@ export default function CityTopPerformersPage() {
               <p className="text-xs text-[#0D1B3E]">{performer.package_name}</p>
               <div>
                 <p className="text-[11px] text-gray-500 leading-relaxed">
-                  Direct {formatPeso(performer.direct_referral)} {'\u00B7'} Binary {formatPeso(performer.binary_commission)}
-                </p>
-                <p className="text-[11px] text-gray-500 leading-relaxed">
-                  Product binary {formatPeso(performer.product_binary)} {'\u00B7'} Other {formatPeso(performer.other_income)}
+                  Product Matching Rewards {formatPeso(performer.product_binary)} {'\u00B7'} Other {formatPeso(performer.other_income)}
                 </p>
                 <p className="text-[10px] text-gray-400">{performer.commission_count} credited commissions</p>
               </div>

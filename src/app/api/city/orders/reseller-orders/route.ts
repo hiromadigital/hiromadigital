@@ -1,3 +1,7 @@
+import {StarterUnavailable,starterPricing,loadPerBottle} from '@/app/lib/starterPricing'
+import { randomUUID } from 'node:crypto'
+import { availableLoad, chargeCityLoad, LoadConflict, shortfall } from '@/app/lib/cityLoad'
+import {memberActivation,activationCheckout} from '@/app/lib/memberActivation'
 import { NextRequest, NextResponse } from 'next/server'
 import { getCurrentUser } from '@/app/lib/auth'
 import prisma from '@/app/lib/prisma'
@@ -26,6 +30,7 @@ export async function GET(req: NextRequest) {
     const search = searchParams.get('search') || ''
     const memberId = searchParams.get('member_id')?.trim().toUpperCase() || ''
 
+    const username=searchParams.get('username')?.trim().replace(/^@/,'')
     if (memberId) {
       if (!/^HRM-\d{4}-\d{6}$/.test(memberId)) {
         return NextResponse.json({ error: 'Invalid Hiroma Member ID.' }, { status: 400 })
@@ -33,6 +38,7 @@ export async function GET(req: NextRequest) {
       const reseller = await prisma.user.findFirst({
         where: {
           member_id: memberId,
+          ...(username?{username:{equals:username,mode:'insensitive' as const}}:{}),
           role: 'reseller',
           status: 'active',
         },
@@ -46,14 +52,22 @@ export async function GET(req: NextRequest) {
       if (!reseller) {
         return NextResponse.json({ error: 'Active reseller not found for this Member ID.' }, { status: 404 })
       }
+      const state=await memberActivation(prisma,reseller.id)
+      const pending=!!state && !state.activated_at
+      const outlet = await prisma.distributorProfile.findFirst({where:{user_id:user.id,is_active:true},select:{dist_level:true}})
+      if (!outlet || !['branch','city'].includes(outlet.dist_level)) return NextResponse.json({error:'Active outlet required.'},{status:403})
+      const load = pending && outlet.dist_level==='city' ? await availableLoad(prisma,user.id) : null
+      const rate=load===null?null:await loadPerBottle(prisma)
+      if (load!==null && rate!==null && load<rate) return NextResponse.json({error:shortfall(load,rate)},{status:409})
       const proof = await issueWalkInScanProof(prisma, user.id, reseller.id)
       return NextResponse.json({
-        reseller,
+        reseller:{...reseller,pending,load,rate},
         scan_proof: proof.token,
         scan_proof_expires_at: proof.expiresAt.toISOString(),
-      })
+      },{headers:{'Cache-Control':'private, no-store'}})
     }
 
+    if(user.is_staff && !user.permissions?.includes("orders")) return NextResponse.json({error:"Member ID required."},{status:403})
     const resellers = await prisma.user.findMany({
       where: {
         role:       'reseller',
@@ -77,6 +91,7 @@ export async function GET(req: NextRequest) {
 
     return NextResponse.json({ resellers })
   } catch (error) {
+    if(error instanceof StarterUnavailable) return Response.json({error:error.message},{status:409})
     console.error('[CITY RESELLER ORDER GET ERROR]', error)
     return NextResponse.json({ error: 'Something went wrong.' }, { status: 500 })
   }
@@ -90,7 +105,7 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
     }
 
-    const { reseller_id, scan_proof, customer_name, notes, cash_received, items } = await req.json()
+    const { reseller_id, scan_proof, customer_name, notes, cash_received, expected_total, expected_load_rate, items } = await req.json()
     const isNonMemberSale = !reseller_id
     if (!items || !Array.isArray(items) || items.length === 0)
       return NextResponse.json({ error: 'Order must have at least one item.' }, { status: 400 })
@@ -119,8 +134,12 @@ export async function POST(req: NextRequest) {
       select: { dist_level: true },
     })
     const isBranch = sellerProfile?.dist_level === 'branch'
+    const activation=reseller ? await memberActivation(prisma,reseller.id) : null
+    const pending=activation && !activation.activated_at
+    const hold=activationCheckout(activation,isBranch || sellerProfile?.dist_level==='city',items)
+    if(hold) return NextResponse.json({error:hold},{status:409})
     const products   = await prisma.product.findMany({
-      where:  { id: { in: productIds }, is_active: true },
+      where:  { id: { in: productIds }, is_active: true, ...(pending?{...await starterPricing(prisma),binary_eligible:true,pu_value:1}:{}) },
       select: {
         id: true, name: true, price: true, reseller_price: true,
         cost_price: true, city_price: true, branch_price: true,
@@ -135,7 +154,7 @@ export async function POST(req: NextRequest) {
 
     const orderItems = items.map((item: { product_id: string; quantity: number }) => {
       const product    = productMap.get(item.product_id)!
-      const unit_price = isNonMemberSale
+      const unit_price = pending || isNonMemberSale
         ? Number(product.price)
         : Number(product.reseller_price || product.price)
       const unit_acquisition_cost = isBranch
@@ -147,6 +166,9 @@ export async function POST(req: NextRequest) {
     })
     const cashReceived = Number(cash_received)
     const totalCents = Math.round(total_amount * 100)
+    if(expected_total!==undefined && Math.round(expected_total*100)!==totalCents) {
+      return NextResponse.json({error:'Pricing changed. Verify the member and review the cart again.'},{status:409})
+    }
     const cashReceivedCents = Math.round(cashReceived * 100)
     if (!Number.isFinite(cashReceived) || cashReceived < 0 || cashReceivedCents < totalCents) {
       return NextResponse.json({
@@ -180,17 +202,26 @@ export async function POST(req: NextRequest) {
       }, { status: 409 })
     }
 
+    const orderId=randomUUID()
     const order = await prisma.$transaction(async (tx) => {
       if (!isNonMemberSale) {
         await consumeWalkInScanProof(tx, String(scan_proof || ''), user.id, reseller_id)
       }
+      if(pending && !isBranch) {
+        const current=await starterPricing(tx)
+        if(expected_load_rate!==current.price-current.reseller_price)
+          throw new LoadConflict('The load rate changed. Verify the member again before taking payment.')
+        if(products.some(p=>Number(p.price)!==current.price || Number(p.city_price)!==current.city_price || Number(p.reseller_price)!==current.reseller_price)) throw new LoadConflict('Ask Admin to review activation product pricing.')
+        await chargeCityLoad(tx,user.id,user.actor_id||user.id,reseller_id,orderId,scan_proof,orderItems.reduce((sum,i)=>sum+i.quantity,0))
+      }
       await consumeAvailableStock(tx, user.id, orderItems)
       const newOrder = await tx.order.create({
         data: {
+          id: orderId,
           buyer_id:          reseller_id || user.id,
           seller_id:         user.id,
-          order_type: 'offline',
-          status:            'delivered', // immediate — city dist is present
+          order_type: 'offline', fulfillment_method: 'walk_in',
+          status:            'delivered',
           total_amount,
           delivered_at:      new Date(),
           is_cross_purchase: false,
@@ -244,6 +275,8 @@ export async function POST(req: NextRequest) {
         }
       }
 
+      // Capture paid delivery before the deferred load-to-stamp foreign key runs.
+      if(pending && !isBranch) await tx.$executeRaw`SET CONSTRAINTS orders_qualify_product_binary IMMEDIATE`
       return newOrder
     })
 
@@ -288,7 +321,7 @@ export async function POST(req: NextRequest) {
         order_id: order.id,
         buyer_id: reseller_id || null,
         customer_name: reseller?.full_name || String(customer_name || '').trim() || 'Walk-in Customer',
-        pricing: isNonMemberSale ? 'srp' : 'reseller_price',
+        pricing: pending || isNonMemberSale ? 'srp' : 'reseller_price',
         payment_method: 'cash',
         payment_status: 'paid',
         cash_received: cashReceived,
@@ -315,6 +348,8 @@ export async function POST(req: NextRequest) {
       ...(rewardsWarning ? { rewards_warning: rewardsWarning } : {}),
     })
   } catch (error) {
+    if(error instanceof StarterUnavailable) return Response.json({error:error.message},{status:409})
+    if(error instanceof LoadConflict) return NextResponse.json({error:error.message},{status:409})
     if (error instanceof InvalidWalkInScanProofError) {
       return NextResponse.json({ error: error.message }, { status: 403 })
     }
@@ -322,6 +357,6 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: 'Insufficient available stock. Pending orders may have reserved the remaining quantity.' }, { status: 409 })
     }
     console.error('[CITY RESELLER ORDER POST ERROR]', error)
-    return NextResponse.json({ error: 'Something went wrong.' }, { status: 500 })
+    return NextResponse.json({ error: 'Unable to confirm checkout. Check the order and wallet history before starting another sale.' }, { status: 500 })
   }
 }

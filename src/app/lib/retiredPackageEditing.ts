@@ -1,3 +1,4 @@
+import {isSingleBottle} from './starterMode'
 import type { Prisma } from '@prisma/client'
 import { registrationPackageConfig, validateRegistrationPackage } from './registrationPackageConfiguration'
 import { assertRegistrationPinFunding, PackageFundingConfigurationError } from './packageUpgradeConfiguration'
@@ -26,6 +27,7 @@ export function retiredPackageInput(body: unknown) {
 export async function updateRetainedPackage(tx: Prisma.TransactionClient,id: string,input: ReturnType<typeof retiredPackageInput>) {
   await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext('package-upgrade-funding-configuration'))`
   const prior=await tx.package.findUniqueOrThrow({where:{id}})
+  if(await isSingleBottle(tx,id)) throw new PackageFundingConfigurationError('Use the one-bottle Starter editor.')
   if(input.name!==prior.name) throw new PackageFundingConfigurationError('The retained registration package cannot be renamed.')
   if(input.price!==Number(prior.price)) throw new PackageFundingConfigurationError('The legacy funding reference is preserved. Edit the registration customer price and product allocation instead.')
   // Preserve legacy source values for historical contracts; they are no longer

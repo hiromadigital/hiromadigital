@@ -1309,3 +1309,37 @@
 .portraitMemberBack .backMemberDetails dd { font-size: 20px; }
 .portraitMemberBack .backMemberDetails dt { font-size: 13px; }
 .portraitMemberBack .backMemberDetails p { font-size: 15px; }
+
+/* Limit the frosted treatment to decoration so verification stays readable. */
+.frontCard.lockedCard .peopleMark,
+.frontCard.lockedCard .crestMark,
+.frontCard.lockedCard .hologramSheen {
+  filter: blur(5px) grayscale(1);
+  opacity: .18;
+}
+.lockedCard .memberRibbon {
+  background: linear-gradient(110deg, #d7e4f2, #a8bdd5);
+}
+.lockedBenefit {
+  position: relative;
+  overflow: hidden;
+  max-width: 250px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  border: 1px solid #ccd8e7;
+  background: linear-gradient(110deg, #e7eef7, #fff7e2);
+  color: #102347;
+  font-size: 14px;
+}
+.stamps {
+  display: flex;
+  gap: 4px;
+  margin-top: 8px;
+}
+.stamps i {
+  flex: 1;
+  height: 6px;
+  background: #c6d1df;
+  border-radius: 5px;
+}
+.stamps i[data-earned='true'] { background: #ba8018; }

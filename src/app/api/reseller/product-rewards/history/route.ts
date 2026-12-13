@@ -1,3 +1,4 @@
+import {pendingActivation} from '@/app/lib/pendingActivation'
 import { NextRequest, NextResponse } from 'next/server'
 import { getCurrentUser } from '@/app/lib/auth'
 import prisma from '@/app/lib/prisma'
@@ -7,6 +8,7 @@ import { loadProductRewardHistory, rewardHistoryPagination } from '@/app/lib/pro
 export async function GET(req: NextRequest) {
   try {
     const user = await getCurrentUser()
+    if (user?.role==='reseller' && await pendingActivation(user.id)) return Response.json({error:'Complete your membership activation first.'},{status:403})
     if (!user || user.role !== 'reseller') return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
     const pagination = rewardHistoryPagination(req.nextUrl.searchParams)
     const result = await prisma.$transaction(async tx => {

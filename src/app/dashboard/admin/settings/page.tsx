@@ -420,7 +420,7 @@ export default function SettingsPage() {
         <SettingsSection title="Product-based compensation" desc="Registration bonus retirement and product-sales rules.">
           <RegistrationBonusSettings />
         </SettingsSection>
-        <SettingsSection title="Product Binary matching" desc="Set the product units required on each leg.">
+        <SettingsSection title="product matching" desc="Set the product units required on each leg.">
           <ProductBinaryMatchSettings />
         </SettingsSection>
 

@@ -36,7 +36,7 @@ export async function GET(req: NextRequest, context: RouteContext<'/api/city/top
       prisma.commission.count({ where }),
     ])
 
-    const labels = { direct_referral: 'Direct Referral', binary_pairing: 'Package Binary', sponsor_point: 'Product Binary', multilevel: 'Other Income' }
+    const labels = { direct_referral: 'Direct Referral', binary_pairing: 'Package Binary', sponsor_point: 'Product Matching Rewards', multilevel: 'Team Sales Commission' }
     return NextResponse.json({
       reseller: { ...reseller.user, package_name: reseller.package.name },
       entries: rows.map((row) => ({

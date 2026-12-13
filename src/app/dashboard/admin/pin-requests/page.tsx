@@ -178,7 +178,7 @@ export default function AdminPinRequestsPage() {
               {/* Package */}
               <div>
                 <span className="text-xs bg-[#fef6e4] text-[#9a6f1e] px-2 py-0.5 rounded-full">{r.package?.name || '—'}</span>
-                <p className="text-[10px] text-gray-400 mt-0.5">₱{Number(r.package?.price || 0).toLocaleString()}/PIN</p>
+                <p className="text-[10px] text-gray-400 mt-0.5">₱{(Number(r.total_amount) / r.quantity).toLocaleString()}/PIN</p>
               </div>
 
               {/* Qty / Total */}

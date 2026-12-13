@@ -1,3 +1,4 @@
+import {registrationRewards} from '@/app/lib/starterMode'
 import {hasRegistrationScentOptions} from '@/app/lib/registrationScentSelection'
 import { withAdminActivity } from '@/app/lib/adminActivity'
 import { NextRequest, NextResponse } from 'next/server'
@@ -198,8 +199,7 @@ export async function POST(req: NextRequest) {
       configuredPinPrice: pkg.price,
           registration_customer_price: pkg.registration_customer_price,
           registration_product_value: pkg.registration_product_value,
-      directAllocation: pkg.direct_referral_bonus,
-      points: pkg.pairing_bonus_value,
+      ...await registrationRewards(prisma,pkg),
       acquisitionTier,
       products: pkg.products,
     })

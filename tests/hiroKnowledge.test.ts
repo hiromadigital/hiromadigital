@@ -113,7 +113,8 @@ test('explains what Hiroma is', () => {
 test('explains direct referral without inventing an unconfigured amount', () => {
   const reply = answerHiroQuestion('Unsaon pag-work sa direct referral bonus?', account)
   assert.equal(reply.matchedIntent, 'direct-referral')
-  assert.match(reply.answer, /configured package rules/i)
+  assert.match(reply.answer, /after retirement, registration earns no commission/i)
+  assert.match(reply.answer, /previous credits remain in wallet history/i)
 })
 
 test('explains member QR without exposing sensitive credentials', () => {
@@ -127,4 +128,15 @@ test('explains reseller and non-member pricing', () => {
   const reply = answerHiroQuestion('Unsa difference sa SRP ug reseller price?', account)
   assert.equal(reply.matchedIntent, 'pricing')
   assert.match(reply.answer, /non-member/i)
+})
+
+test('recognizes old and new reward names and answers with current labels', () => {
+  for (const phrase of ['Product Matching Rewards', 'Product Binary']) {
+    const reply = answerHiroQuestion(phrase, account)
+    assert.equal(reply.matchedIntent, 'product-binary')
+    assert.match(reply.answer, /Product Matching Rewards/)
+  }
+  for (const phrase of ['Team Sales Commission', 'Unilevel']) {
+    assert.match(answerHiroQuestion(phrase, account).answer, /Team Sales Commission/)
+  }
 })

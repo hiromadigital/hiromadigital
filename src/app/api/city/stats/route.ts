@@ -1,3 +1,4 @@
+import {cityLoadCosts} from '@/app/lib/cityLoad'
 import { NextRequest, NextResponse } from 'next/server'
 import { getCurrentUser } from '@/app/lib/auth'
 import prisma from '@/app/lib/prisma'
@@ -12,7 +13,7 @@ export async function GET(req: NextRequest) {
     }
     const profile = await prisma.distributorProfile.findUnique({
       where: { user_id: user.id },
-      select: { dist_level: true },
+      select: { dist_level: true, is_active: true },
     })
     const isBranch = profile?.dist_level === 'branch'
     const canViewFinancials = canViewCityDashboardFinancials(user)
@@ -185,7 +186,7 @@ export async function GET(req: NextRequest) {
       },
       select: {
         quantity: true,
-        subtotal: true,
+        order_id:true, subtotal: true,
         unit_acquisition_cost: true,
         product: { select: { cost_price: true, city_price: true, branch_price: true } },
         order: { select: { is_non_member_sale: true, buyer: { select: { role: true } } } },
@@ -244,7 +245,7 @@ export async function GET(req: NextRequest) {
         buyer: { select: { role: true } },
         items: {
           select: {
-            quantity: true, subtotal: true, unit_acquisition_cost: true,
+            quantity: true, order_id:true, subtotal: true, unit_acquisition_cost: true,
             product: { select: { id: true, cost_price: true, city_price: true, branch_price: true, name: true } },
           },
         },
@@ -286,6 +287,11 @@ export async function GET(req: NextRequest) {
       registrationSnapshotsPromise,
     ])
 
+    const loadCosts = await cityLoadCosts(prisma,user.id,[
+      ...todayWalkInItems.map(i=>i.order_id), ...deliveredOrders.flatMap(o=>o.items.map(i=>i.order_id))
+    ])
+    const loadCost = (item:{order_id:string;quantity:number}) => (loadCosts.get(item.order_id)??0)*item.quantity
+    const orderLoadCost = deliveredOrders.reduce((sum,o)=>sum+o.items.reduce((s,i)=>s+loadCost(i),0),0)
     const salesRevenueToday     = todayWalkInItems.reduce((s, i) => s + Number(i.subtotal || 0), 0)
     const salesRevenueYesterday = yesterdayWalkInItems.reduce((s, i) => s + Number(i.subtotal || 0), 0)
     const unitsSoldToday        = todayWalkInItems.reduce((s, i) => s + i.quantity, 0)
@@ -295,7 +301,7 @@ export async function GET(req: NextRequest) {
       const unitCost = item.unit_acquisition_cost == null
         ? inventoryCost(item.product)
         : Number(item.unit_acquisition_cost)
-      const profit = Number(item.subtotal || 0) - unitCost * item.quantity
+      const profit = Number(item.subtotal || 0) - unitCost * item.quantity - loadCost(item)
       if (item.order.is_non_member_sale || item.order.buyer.role !== 'reseller') nonMemberProfitToday += profit
       else resellerOrderProfitToday += profit
     }
@@ -312,7 +318,7 @@ export async function GET(req: NextRequest) {
       (s, o) => s + o.items.reduce(
         (ss, i) => ss + (i.unit_acquisition_cost == null
           ? inventoryCost(i.product)
-          : Number(i.unit_acquisition_cost)) * i.quantity,
+          : Number(i.unit_acquisition_cost)) * i.quantity + loadCost(i),
         0
       ),
       0
@@ -335,7 +341,7 @@ export async function GET(req: NextRequest) {
             ? inventoryCost(item.product)
             : Number(item.unit_acquisition_cost)
           summary.revenue += revenue
-          summary.cost += unitCost * item.quantity
+          summary.cost += unitCost * item.quantity + loadCost(item)
           summary.units += item.quantity
         }
         return summary
@@ -360,7 +366,7 @@ export async function GET(req: NextRequest) {
         productMovement[productId].revenue += Number(item.subtotal)
         productMovement[productId].cost += (item.unit_acquisition_cost == null
           ? inventoryCost(item.product)
-          : Number(item.unit_acquisition_cost)) * item.quantity
+          : Number(item.unit_acquisition_cost)) * item.quantity + loadCost(item)
       }
     }
     const topProducts = Object.values(productMovement).sort((a, b) => b.qty - a.qty).slice(0, 10)
@@ -592,6 +598,8 @@ export async function GET(req: NextRequest) {
         },
         accountType: profile?.dist_level || 'city',
         isStaff: Boolean(user.is_staff),
+        isCityOwner: profile?.dist_level === 'city' && profile.is_active && !user.is_staff &&
+          !user.is_admin_delegate && (!user.actor_id || user.actor_id === user.id),
         staffPermissions: user.permissions || [],
         generatedAt: new Date().toISOString(),
         actionSummary: {
@@ -646,6 +654,7 @@ export async function GET(req: NextRequest) {
         totalCost,
         totalProfit,
         totalUnitsSold,
+        orderLoadCost,
         orderRevenue,
         orderCost,
         orderProfit,

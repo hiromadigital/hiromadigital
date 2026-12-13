@@ -43,6 +43,7 @@ const navItems: NavGroup[] = [
   {
     section: "Distribution",
     items: [
+      { label: "Load Wallet", href: "/dashboard/city/load", icon: "💳" },
       { label: "PINs", href: "/dashboard/city/pins", icon: "🔑" },
       { label: "Inventory", href: "/dashboard/city/inventory", icon: "📦" },
       { label: "Orders", href: "/dashboard/city/orders", icon: "🛒" },
@@ -254,7 +255,7 @@ function Sidebar({
       >
         {navItems.map((group) => {
           const visibleItems = [
-              ...group.items,
+              ...group.items.filter(item=>item.href!=="/dashboard/city/load" || (!user?.is_staff && user?.distributor_profile?.dist_level==="city")),
               ...(group.section === "Main" && !user?.is_staff
                 ? [staffNavItem]
                 : []),

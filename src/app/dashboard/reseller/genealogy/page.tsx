@@ -88,7 +88,7 @@ export default function ResellerGenealogyPage() {
 
       <div role="group" aria-label="Genealogy view" className="mb-5 flex flex-wrap gap-2">
         <button type="button" aria-pressed={view==='members'} onClick={()=>setView('members')} className={`rounded-lg border px-4 py-2 text-sm ${view==='members'?'bg-[#0D1B3E] text-white':'bg-white'}`}>Team Members</button>
-        <button type="button" aria-pressed={view==='sponsors'} onClick={()=>setView('sponsors')} className={`rounded-lg border px-4 py-2 text-sm ${view==='sponsors'?'bg-[#0D1B3E] text-white':'bg-white'}`}>Sponsor View</button>
+        <button type="button" aria-pressed={view==='sponsors'} onClick={()=>setView('sponsors')} className={`rounded-lg border px-4 py-2 text-sm ${view==='sponsors'?'bg-[#0D1B3E] text-white':'bg-white'}`}>Referrer View</button>
       </div>
       {view==='sponsors'?<SponsorExplorer endpoint="/api/reseller/genealogy/sponsors" />:<>
       {/* Summary cards */}
@@ -222,7 +222,7 @@ export default function ResellerGenealogyPage() {
                       }`}>{node.user.status}</span>
                     </div>
                     <div>
-                      <p className="text-gray-400 mb-0.5">Sponsor</p>
+                      <p className="text-gray-400 mb-0.5">Referrer</p>
                       <p className="font-medium text-[#0D1B3E]">
                         {node.sponsor ? `${node.sponsor.full_name} (@${node.sponsor.username})` : '—'}
                       </p>

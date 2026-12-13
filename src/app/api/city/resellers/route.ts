@@ -1,3 +1,5 @@
+import { pendingSponsorMessage } from '@/app/lib/sponsorMessage'
+import { memberActivation } from '@/app/lib/memberActivation'
 import {selectedScentFulfillment} from '@/app/lib/registrationScentSelection'
 import { operationIdentity, replayFinancialOperation, lockFinancialOperation, recordFinancialOperation, OperationRecoveryConflict } from "@/app/lib/financialOperationRecovery";
 import { NextRequest, NextResponse } from "next/server";
@@ -539,6 +541,11 @@ export async function POST(req: NextRequest) {
       );
     }
 
+    const sponsorActivation = await memberActivation(prisma, referrer.id);
+    if (sponsorActivation && !sponsorActivation.activated_at) {
+      return NextResponse.json({ error: pendingSponsorMessage }, { status: 409 });
+    }
+
     const effectiveCount = usernamePlan.existingAccountCount;
     const maxAllowed = usernamePlan.maxAccounts;
 
@@ -941,6 +948,9 @@ export async function POST(req: NextRequest) {
         },
       });
 
+      if (registrationSnapshot.points === 0 && packageUnitsSnapshot === 1 && !(await memberActivation(tx, created.id))) {
+        throw new RegistrationPinSnapshotError('Membership activation setup is required before registration.')
+      }
       const bonusPolicy = await readRegistrationBonusDecision(tx, registrationFinancial.id)
       const directReferral = !bonusPolicy.direct_referral_enabled
         ? { capExceeded: false, payable: 0, flashout: 0 }
@@ -1041,7 +1051,7 @@ export async function POST(req: NextRequest) {
         create: {
           normalized_name: usernamePlan.identityKey,
           count: 1,
-          max_allowed: 7,
+          max_allowed: 1,
         },
       });
 
@@ -1115,9 +1125,12 @@ export async function POST(req: NextRequest) {
       );
     }
     const identityError = error instanceof Error ? error.message : '';
+    if (identityError.includes('Select an activated reseller as sponsor.')) {
+      return NextResponse.json({ error: pendingSponsorMessage }, { status: 409 });
+    }
     const safeIdentityErrors = [
-      'Maximum accounts (7) reached for this person.',
-      'Maximum accounts (7) reached for this person, including inactive and suspended accounts.',
+      'This person already has a reseller account. Please use account recovery.',
+      'Placement must be within the sponsor team.',
       'This ID belongs to an existing identity with different legal details. Identity review is required.',
       'Matching legal name and birth date require identity review. Choosing a different person cannot reset the account limit.',
     ];

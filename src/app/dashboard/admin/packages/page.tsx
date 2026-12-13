@@ -16,6 +16,8 @@ interface Product {
   city_price: number
   branch_price: number
   cost_price: number
+  is_active: boolean
+  binary_eligible: boolean
   type: string
 }
 
@@ -35,6 +37,7 @@ interface UpgradePath {
 }
 
 interface Package {
+  single_bottle_starter?: boolean
   branch_registration_pin_reference?: number
   registration_customer_price?: number | null
   registration_product_value?: number | null
@@ -95,11 +98,6 @@ export default function PackagesPage() {
   const [selectedProducts, setSelectedProducts] = useState<
     { product_id: string; quantity: number }[]
   >([])
-  const cityProductCost = selectedProducts.length > 0 && selectedProducts.every(sp => products.some(p => p.id === sp.product_id))
-    ? selectedProducts.reduce((sum, sp) => { const product = products.find(p => p.id === sp.product_id)!; return sum + (Number(product.city_price) || Number(product.cost_price)) * sp.quantity }, 0)
-    : null
-  const branchResellerValue = cityProductCost == null ? null : selectedProducts.reduce((sum, sp) => { const p = products.find(p => p.id === sp.product_id)!; return sum + (Number(p.reseller_price) || Number(p.price)) * sp.quantity }, 0)
-  const branchProductCost = cityProductCost == null ? null : selectedProducts.reduce((sum, sp) => { const p = products.find(p => p.id === sp.product_id)!; return sum + (Number(p.branch_price) || Number(p.cost_price)) * sp.quantity }, 0)
   const [upgradePaths, setUpgradePaths] = useState<UpgradePath[]>([])
   const [formLoading, setFormLoading] = useState(false)
   const [formError, setFormError]     = useState('')
@@ -109,7 +107,7 @@ export default function PackagesPage() {
     setLoading(true)
     Promise.all([
       fetch('/api/admin/packages').then((r) => r.json()),
-      fetch('/api/admin/products').then((r) => r.json()),
+      fetch('/api/admin/products?pageSize=1000').then((r) => r.json()),
     ])
       .then(([pkgData, prodData]) => {
         setPackages(pkgData.packages || [])
@@ -152,8 +150,20 @@ export default function PackagesPage() {
     setShowForm(true)
   }
 
+  const [choices,setChoices] = useState<string[]>([])
+  const [loaded,setLoaded] = useState(false)
+  const [legacy,setLegacy] = useState(false)
+  const ref = products.find(p=>choices.includes(p.id))
+  const srp = Number(ref?.price || 0)
+  const retained = Number(ref?.reseller_price || 0)
+  const pin = srp-retained
+  const scents = products.filter(p => p.is_active && p.binary_eligible && Number(p.price)>Number(p.reseller_price))
   const openEdit = (pkg: Package) => {
     setEditPkg(pkg)
+    setLegacy(false)
+    const configured = pkg.single_bottle_starter
+    setChoices([])
+    setLoaded(!configured)
     setForm({
       name:                      pkg.name,
       price:                     String(pkg.price),
@@ -222,9 +232,21 @@ export default function PackagesPage() {
     })
   }
 
+  useEffect(() => {
+    if (!showForm || !editPkg || !editPkg.single_bottle_starter) return
+    let cancelled = false
+    fetch('/api/admin/packages/'+editPkg.id+'/scents',{cache:'no-store'}).then(async res=>{
+      if (!res.ok) throw new Error()
+      const data = await res.json()
+      if (!cancelled) { setChoices(data.options); setLoaded(true) }
+    }).catch(()=>{if (!cancelled) setFormError('Could not load scents. Reopen the editor to retry.')})
+    return ()=>{cancelled=true}
+  },[editPkg,showForm])
+
   const handleSubmit = async () => {
     if (!editPkg || editPkg.id !== retirement.registration_package_id) { setFormError('Choose the editable registration package.'); return }
-    if (!form.name || !Number.isFinite(effectivePinPrice) || effectivePinPrice <= 0) { setFormError('Please fill in all required registration pricing fields.'); return }
+    if (formLoading || (!legacy && (!loaded || !retirement.active || !choices.length))) return
+    if (legacy && (!form.name || !Number.isFinite(effectivePinPrice) || effectivePinPrice <= 0)) { setFormError('Please fill in all required registration pricing fields.'); return }
 
     setFormLoading(true)
     setFormError('')
@@ -233,16 +255,17 @@ export default function PackagesPage() {
     const url    = editPkg ? `/api/admin/packages/${editPkg.id}` : '/api/admin/packages'
     const method = editPkg ? 'PUT' : 'POST'
 
+    try {
     const res = await fetch(url, {
       method,
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
+      body: JSON.stringify(legacy ? {
         name:                      form.name.trim(),
         price:                     parseFloat(form.price),
         registration_customer_price: form.registration_customer_price === '' ? null : Number(form.registration_customer_price),
         registration_product_value: form.registration_product_value === '' ? null : Number(form.registration_product_value),
         products:                  selectedProducts.filter((p) => p.product_id),
-      }),
+      } : {mode:'one-bottle',pin,srp,units:1,ids:choices}),
     })
 
     const data = await res.json()
@@ -253,7 +276,9 @@ export default function PackagesPage() {
       fetchData()
       setTimeout(() => { setShowForm(false); setFormSuccess('') }, 1200)
     }
-    setFormLoading(false)
+    } catch {
+      setFormError('Could not confirm the update. Refresh before trying again.')
+    } finally { setFormLoading(false) }
   }
 
   const handleToggle = async (id: string, current: boolean) => {
@@ -287,7 +312,7 @@ export default function PackagesPage() {
         <label className="text-xs"><input type="checkbox" checked={showLegacy} onChange={e=>setShowLegacy(e.target.checked)} /> Show legacy tiers</label>
       </div>
 
-      {!retirement.active && <p role="status" className="mb-4 rounded-lg bg-amber-50 p-3 text-sm">Starter pricing and included products are editable. Recruitment compensation retirement is pending migration; existing live compensation rules remain in effect until cutover.</p>}
+      {!retirement.active && <p role="status" className="mb-4 rounded-lg bg-amber-50 p-3 text-sm">One-bottle pricing is available for preview until migration.</p>}
       {/* Package Cards */}
       {loading ? (
         <div className="flex items-center justify-center py-20">
@@ -306,16 +331,7 @@ export default function PackagesPage() {
               <div className="bg-[#010521] px-4 py-3 flex items-center justify-between">
                 <div>
                   <h3 className="text-white font-semibold text-sm">{pkg.name}</h3>
-                  <p className="text-[#C9A84C] text-xs mt-0.5">
-                    Branch registration funding reference: ₱{Number(pkg.branch_registration_pin_reference ?? pkg.price).toLocaleString()}
-                  </p>
-                  <p className="text-[#e8f7ef] text-xs mt-0.5">Branch internal transfer payment: ₱0</p>
-                  {pkg.registration_customer_price != null && <p className="text-[#C9A84C] text-xs mt-0.5">City registration: PHP {Number(pkg.registration_customer_price).toLocaleString()} · City PIN: PHP {(Number(pkg.registration_customer_price) - Number(pkg.registration_product_value)).toLocaleString()}</p>}
-                  {pkg.products.length > 0 && (
-                    <p className="text-[#e8f7ef] text-xs mt-0.5">
-                      Standard / Branch registration price: ₱{pkg.registration_customer_price != null ? Number(pkg.registration_customer_price).toLocaleString() : pkg.products.reduce((s, p) => s + Number(p.product.price || p.product.reseller_price || 0) * p.quantity, 0).toLocaleString()}
-                    </p>
-                  )}
+                  <p className="text-[#C9A84C] text-xs mt-1">City PIN ₱{pkg.registration_customer_price != null ? (Number(pkg.registration_customer_price)-Number(pkg.registration_product_value)).toLocaleString() : Number(pkg.price).toLocaleString()} · Branch transfer ₱0</p>
                 </div>
                 <span className={`text-xs px-2 py-0.5 rounded-full ${pkg.is_active ? 'bg-[#e8f7ef] text-[#1a7a4a]' : 'bg-[#fdecea] text-[#a03030]'}`}>
                   {pkg.id !== retirement.registration_package_id ? 'Legacy · read-only' : pkg.is_active ? 'Active' : 'Inactive'}
@@ -324,10 +340,8 @@ export default function PackagesPage() {
 
               {/* Bonus Values */}
               <div className="p-4">
-                <p className="mb-4 text-xs text-gray-500">Registration does not award Direct Referral or Package Binary after the approved cutover. Product Binary uses 1 PU left + 1 PU right. Legacy financial values remain in historical records.</p>
-
-                {/* Products */}
-                {pkg.products.length > 0 && (
+                {pkg.single_bottle_starter ? <p className="text-sm mb-4">₱{Number(pkg.registration_customer_price)} · 1 bottle · Customer’s choice</p> :
+                 pkg.products.length > 0 && (
                   <>
                     <p className="text-xs text-gray-400 uppercase tracking-wide mb-2">Included products</p>
                     <div className="flex flex-col gap-1 mb-4">
@@ -373,66 +387,53 @@ export default function PackagesPage() {
       {/* Form Modal */}
       {showForm && (
         <div className="fixed inset-0 bg-black/50 z-50 flex items-center justify-center px-4">
-          <div className="bg-white rounded-2xl w-full max-w-3xl shadow-2xl overflow-hidden">
+          <div className="bg-white rounded-2xl w-full max-w-xl shadow-2xl overflow-hidden">
             <div className="bg-[#010521] px-6 py-4 flex items-center justify-between">
               <h2 className="text-white font-semibold text-sm">
-                {editPkg ? 'Edit package' : 'Create new package'}
+                Edit Starter
               </h2>
-              <button onClick={() => setShowForm(false)} className="text-white/50 hover:text-white text-lg cursor-pointer">✕</button>
+              <button disabled={formLoading} aria-label="Close" onClick={() => setShowForm(false)} className="text-white/50 hover:text-white text-lg cursor-pointer">✕</button>
             </div>
 
             <div className="p-6 flex flex-col gap-4 max-h-[80vh] overflow-y-auto">
 
-              {/* Package name & price */}
-              <div className="grid grid-cols-2 gap-3">
-                <div>
-                  <label className="block text-xs text-gray-400 mb-1">Package name <span className="text-[#C9A84C]">*</span></label>
-                  <input value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })}
-                    placeholder="e.g. Gold, Silver"
-                    className="w-full bg-[#F0F2F8] border border-[#0D1B3E]/15 rounded-lg px-3 py-2 text-sm outline-none focus:border-[#C9A84C]" />
+              {editPkg && !editPkg.single_bottle_starter && <div className="flex gap-4 text-sm">
+                {[false,true].map(old=><button key={String(old)} disabled={formLoading} aria-pressed={legacy===old}
+                  onClick={()=>{setLegacy(old);setFormError('')}} className="pb-1 border-b-2 border-transparent aria-pressed:border-[#C9A84C] aria-pressed:font-semibold">
+                  {old?'Current bundle':'One bottle · New'}
+                </button>)}
+              </div>}
+              {!legacy ? <form id="starter" onSubmit={e=>{e.preventDefault();void handleSubmit()}} className="space-y-4 text-sm">
+                <div className="grid grid-cols-2 gap-3">
+                  <label>City PIN price (₱)
+                    <input readOnly value={ref ? pin : "Select a scent"}
+                      className="mt-1 w-full rounded-lg border border-slate-200 bg-[#F0F2F8] p-2"/>
+                  </label>
+                  <label>Required bottles<input readOnly value="1" className="mt-1 w-full rounded-lg border border-slate-200 bg-[#F0F2F8] p-2"/></label>
                 </div>
-                <div>
-                  {explicitPricing ? (
-                    <div className="rounded-lg border border-[#C9A84C]/30 bg-[#fef9ee] p-3 text-xs text-[#0D1B3E] space-y-2" aria-live="polite">
-                      <p className="font-semibold">Automatically calculated registration allocations</p>
-                      <p>City PIN purchase price: PHP {Number.isFinite(effectivePinPrice) ? effectivePinPrice.toLocaleString() : 'Complete pricing below'}</p>
-                      <p>Branch funding reference: {branchResellerValue == null ? 'Select products below' : `PHP ${(Number(form.registration_customer_price) - branchResellerValue).toLocaleString()}`}</p>
-                      <p>Branch internal transfer payment: PHP 0</p>
-                      <p className="text-gray-500">Calculated from the registration total and product allocations below. The legacy fallback is not used for new PINs under this pricing.</p>
-                    </div>
-                  ) : <>
-                  <label className="block text-xs text-gray-400 mb-1">Legacy funding reference (used without explicit registration pricing) <span className="text-[#C9A84C]">*</span></label>
-                  <input readOnly type="number" value={form.price}
-                    placeholder="e.g. 2500"
-                    className="w-full bg-[#F0F2F8] border border-[#0D1B3E]/15 rounded-lg px-3 py-2 text-sm outline-none focus:border-[#C9A84C]" />
-                  <p className="mt-2 text-xs text-gray-500">Branch internal transfer payment is ₱0. This legacy reference is used only without explicit registration pricing. When a total is set below, the Branch funding reference is calculated from that total minus regular reseller product value. It is not a Branch payment.</p>
-                  </>}
-                </div>
+                <dl className="grid grid-cols-[1fr_auto] gap-2 bg-slate-50 p-3 rounded-lg text-xs">
+                  <dt>Customer pays</dt><dd>{ref ? "₱"+srp : "—"}</dd>
+                  <dt>City keeps for the product</dt><dd>{ref ? '₱'+retained : '—'}</dd>
+                  <dt>Branch transfer · No sale</dt><dd>₱0</dd>
+                </dl>
+                <fieldset>
+                  <legend className="font-semibold">Eligible scents</legend>
+                  <p className="my-1 text-xs text-slate-500">The customer picks one scent in stock at the registering outlet.</p>
+                  <div className="grid grid-cols-2 gap-2 max-h-44 overflow-auto py-2">
+                    {scents.map(p=><label key={p.id} className="flex items-center gap-2 text-xs">
+                      <input type="checkbox" checked={choices.includes(p.id)} onChange={e=>setChoices(e.target.checked?[...choices,p.id]:choices.filter(id=>id!==p.id))}/>{p.name}
+                    </label>)}
+                  </div>
+                  {!scents.length && <p>No eligible scents available.</p>}
+                </fieldset>
+                {!retirement.active && <p className="text-xs text-amber-800">Preview only until migration. Current pricing stays active.</p>}
+              </form> : <>
+              <div className="grid grid-cols-2 gap-3 text-xs">
+                <label>Registration total (₱)<input type="number" value={form.registration_customer_price} onChange={e=>setForm({...form,registration_customer_price:e.target.value})} className="mt-1 w-full bg-[#F0F2F8] rounded-lg p-2"/></label>
+                <label>City product value (₱)<input type="number" value={form.registration_product_value} onChange={e=>setForm({...form,registration_product_value:e.target.value})} className="mt-1 w-full bg-[#F0F2F8] rounded-lg p-2"/></label>
               </div>
-
-              <p className="rounded-lg bg-[#F0F2F8] p-3 text-sm">Recruitment bonuses and package upgrades are retired. Only registration pricing and included products can be edited.</p>
-
-              <fieldset className="rounded-xl border border-[#C9A84C]/40 p-4 space-y-3">
-                <legend className="text-sm font-semibold text-[#0D1B3E]">Reseller registration pricing (optional)</legend>
-                <p className="text-xs text-gray-500">Leave both blank to retain legacy SRP pricing. The total applies to newly issued City and Branch registration PINs. The discounted product allocation below applies only to franchise City Distributors. Regular orders and existing PINs keep their original pricing.</p>
-                <label className="block text-xs">Total reseller registration price — City and Branch (PHP)
-                  <input type="number" min="0.01" step="0.01" value={form.registration_customer_price} onChange={e => setForm({ ...form, registration_customer_price: e.target.value })} className="mt-1 w-full rounded-lg border p-2" placeholder="2998" />
-                </label>
-                <label className="block text-xs">Product allocation retained by City Distributor (PHP)
-                  <input type="number" min="0.01" step="0.01" value={form.registration_product_value} onChange={e => setForm({ ...form, registration_product_value: e.target.value })} className="mt-1 w-full rounded-lg border p-2" placeholder="1730" />
-                </label>
-                {explicitPricing && <div className="text-xs text-[#0D1B3E] space-y-1">
-                  <p>City Distributor PIN purchase price: PHP {Number.isFinite(effectivePinPrice) ? effectivePinPrice.toLocaleString() : '—'}</p>
-                  <p>City registration gross profit: PHP {cityProductCost == null ? 'Select products to calculate' : (Number(form.registration_product_value) - cityProductCost).toLocaleString()}</p>
-                  {branchResellerValue != null && <p>Branch registration funding reference (not a payment): PHP {(Number(form.registration_customer_price) - branchResellerValue).toLocaleString()}</p>}
-                  {branchProductCost != null && <p>Company Branch gross margin before product-sale funding and operating expenses: PHP {(Number(form.registration_customer_price) - branchProductCost).toLocaleString()}</p>}
-                  <p>Repeat orders use regular reseller prices. Branch registration uses the same customer total, regular reseller product value and HQ acquisition cost.</p>
-                </div>}
-              </fieldset>
-              {/* Products in package */}
               <div>
-                {editPkg && <RegistrationScents packageId={editPkg.id} />}
-                <p className="mb-3 rounded-lg bg-blue-50 p-3 text-xs text-blue-900">Unused registration PINs can use updated contents only when total quantity, product value and outlet cost remain equal. Original payment snapshots and previously earned commissions stay unchanged; future registrations follow the retirement policy. Paid POS intakes and completed registrations keep their original contents.</p>
+                {editPkg && <details><summary className="text-xs cursor-pointer">Scent options</summary><RegistrationScents packageId={editPkg.id} /></details>}
                 <div className="flex items-center justify-between mb-2">
                   <div className="flex items-center justify-between">
                     <label className="text-xs text-gray-400">Included products</label>
@@ -484,6 +485,7 @@ export default function PackagesPage() {
                 )}
               </div>
 
+              </>}
               {formError && (
                 <div className="bg-red-50 border border-red-200 rounded-lg px-3 py-2">
                   <p className="text-red-500 text-xs">{formError}</p>
@@ -496,11 +498,11 @@ export default function PackagesPage() {
               )}
 
               <div className="flex gap-2 pt-2">
-                <button onClick={() => setShowForm(false)}
+                <button disabled={formLoading} onClick={() => setShowForm(false)}
                   className="flex-1 bg-[#F0F2F8] text-[#0D1B3E] text-sm rounded-lg py-2.5 hover:bg-[#e4e7f0] transition-colors">
                   Cancel
                 </button>
-                <button onClick={handleSubmit} disabled={formLoading}
+                <button form={legacy ? undefined : 'starter'} type={legacy?'button':'submit'} onClick={legacy?handleSubmit:undefined} disabled={formLoading || (!legacy && (!loaded || !retirement.active || !choices.length))}
                   className="flex-1 bg-[#C9A84C] text-[#0D1B3E] font-semibold text-sm rounded-lg py-2.5 hover:bg-[#E8C96A] transition-colors disabled:opacity-60">
                   {formLoading ? 'Saving...' : editPkg ? 'Update package' : 'Create package'}
                 </button>

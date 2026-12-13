@@ -337,7 +337,7 @@ export default function ResellerTreePage() {
       <div className="flex flex-col gap-3 rounded-2xl border border-[#0D1B3E]/8 bg-white p-3 shadow-sm sm:flex-row sm:items-center sm:justify-between">
         <div className="inline-flex rounded-xl bg-[#f1f4f9] p-1" role="group" aria-label="Team structure viewing mode">
           <button type="button" onClick={() => changeMode('package')} className={`min-h-10 rounded-lg px-4 text-sm font-semibold transition ${mode === 'package' ? 'bg-[#0D1B3E] text-white shadow-sm' : 'text-gray-500 hover:text-[#0D1B3E]'}`}>Package Binary</button>
-          <button type="button" onClick={() => changeMode('product')} className={`min-h-10 rounded-lg px-4 text-sm font-semibold transition ${mode === 'product' ? 'bg-[#0D1B3E] text-white shadow-sm' : 'text-gray-500 hover:text-[#0D1B3E]'}`}>Product Binary</button>
+          <button type="button" onClick={() => changeMode('product')} className={`min-h-10 rounded-lg px-4 text-sm font-semibold transition ${mode === 'product' ? 'bg-[#0D1B3E] text-white shadow-sm' : 'text-gray-500 hover:text-[#0D1B3E]'}`}>Product Matching Rewards</button>
         </div>
         <p className="text-xs leading-5 text-gray-500">{mode === 'package' ? 'Registration placement, affiliate counts, pairing points, and Package Binary carryover.' : 'Eligible product activity, team PU carryover, completed pairs, and quarterly personal PU.'}</p>
       </div>
@@ -384,8 +384,8 @@ export default function ResellerTreePage() {
             {[
               { label: 'Total Left Product PU', value: `${productBinary.left_total_pu} PU`, sub: `${productBinary.leftPu} PU available carryover`, color: '#2563EB', icon: '◀' },
               { label: 'Total Right Product PU', value: `${productBinary.right_total_pu} PU`, sub: `${productBinary.rightPu} PU available carryover`, color: '#B86409', icon: '▶' },
-              { label: 'Total Product Binary Earnings', value: fmt(productBinary.total_earned), sub: 'Your accumulated Product Binary income since joining', color: '#168052', icon: '💰' },
-              { label: 'Lifetime Completed Pairs', value: productBinary.lifetime_pairs.toLocaleString(), sub: 'All Product Binary pairs completed since joining', color: '#16766F', icon: '🔗' },
+              { label: 'Total Product Matching Rewards', value: fmt(productBinary.total_earned), sub: 'Product Matching Rewards credited since joining', color: '#168052', icon: '💰' },
+              { label: 'Lifetime Completed Pairs', value: productBinary.lifetime_pairs.toLocaleString(), sub: 'All qualifying pairs completed since joining', color: '#16766F', icon: '🔗' },
               { label: 'Personal PU', value: `${earnings.total_pu} PU`, sub: productBinary.rank_progress.next_rank ? `${productBinary.rank_progress.next_rank.remaining_pu} PU more to ${rankLabel(productBinary.rank_progress.next_rank.name)}` : "Top rank reached", color: '#A17820', icon: '🏅' },
             ].map((card) => (
               <div key={card.label} className="group relative min-h-32 overflow-hidden rounded-xl border p-4 text-white transition-all duration-300 hover:-translate-y-1 hover:shadow-xl" style={{ background: `linear-gradient(145deg, rgba(255,255,255,.18), rgba(0,0,0,.15)), ${card.color}`, borderColor: 'rgba(255,255,255,.3)', borderTop: '3px solid rgba(255,255,255,.62)', boxShadow: `0 10px 26px ${card.color}38` }}>
@@ -503,7 +503,7 @@ export default function ResellerTreePage() {
                   {selectedNode.is_self && productBinary ? (
                     <div className="space-y-3">
                       <div className="rounded-xl border border-[#dbe7ff] bg-[#f6f9ff] p-4">
-                        <p className="text-xs font-bold text-[#0D1B3E]">Your Product Binary Position</p>
+                        <p className="text-xs font-bold text-[#0D1B3E]">Your Product Matching Rewards Position</p>
                         <p className="mt-1 text-[11px] leading-5 text-gray-500">Each unused Product PU has its own expiry date. Your oldest valid PU is used first. New purchases do not extend existing PU expiry. Personal PU for quarterly rank qualification is separate.</p>
                         <div className="mt-3 grid grid-cols-2 gap-2">
                           <div className="rounded-lg bg-white p-3"><span className="text-[10px] text-blue-600">LEFT CARRYOVER</span><strong className="mt-1 block text-xl text-[#0D1B3E]">{productBinary.leftPu} PU</strong></div>
@@ -521,15 +521,15 @@ export default function ResellerTreePage() {
                         )}
                         <div className="flex justify-between gap-4"><span className="text-gray-400">Configured maximum per pair</span><strong className="text-right text-[#0D1B3E]">{fmt(productBinary.rank_progress.current_pair_rate_amount)}/pair</strong></div>
                         <div className="flex justify-between"><span className="text-gray-400">Lifetime Completed Pairs</span><strong className="text-[#0D1B3E]">{productBinary.lifetime_pairs}</strong></div>
-                        <div className="flex justify-between gap-4 border-t pt-2"><span className="text-gray-400">Total Product Binary Earnings</span><strong className="text-right text-[#168052]">{fmt(productBinary.total_earned)}</strong></div>
-                        <p className="text-[10px] leading-4 text-gray-500">Your accumulated Product Binary income since joining.</p>
+                        <div className="flex justify-between gap-4 border-t pt-2"><span className="text-gray-400">Total Product Matching Rewards</span><strong className="text-right text-[#168052]">{fmt(productBinary.total_earned)}</strong></div>
+                        <p className="text-[10px] leading-4 text-gray-500">Product Matching Rewards credited since joining.</p>
                       </div>
                     </div>
                   ) : (
                     <div className="rounded-xl border border-[#dbe7ff] bg-[#f6f9ff] p-4">
                       <p className="text-xs font-bold text-[#0D1B3E]">Eligible Product Activity</p>
                       <p className="mt-3 text-3xl font-extrabold text-[#2563eb]">{selectedNode.product_purchase_pu} <span className="text-sm font-semibold text-gray-400">PU</span></p>
-                      <p className="mt-1 text-[11px] leading-5 text-gray-500">Lifetime eligible product PU recorded for this downline. Private wallet, earnings, rank balance, and personal carryover are not shown.</p>
+                      <p className="mt-1 text-[11px] leading-5 text-gray-500">Lifetime eligible product PU recorded for this team member. Private wallet, earnings, rank balance, and personal carryover are not shown.</p>
                       {selectedNode.latest_product_purchase_at && <p className="mt-3 border-t border-[#dbe7ff] pt-2 text-[10px] text-gray-500">Latest eligible activity: {new Date(selectedNode.latest_product_purchase_at).toLocaleDateString('en-PH', { month: 'short', day: 'numeric', year: 'numeric' })}</p>}
                     </div>
                   )}
@@ -552,8 +552,6 @@ export default function ResellerTreePage() {
               </div>
               <div className="space-y-2">
                 {[
-                  { label: 'Direct Referral', value: fmt(selectedNode.direct_referral_earned), color: '#C9A84C' },
-                  { label: 'Binary Pairing',  value: fmt(selectedNode.binary_pairing_earned),  color: '#1a7a4a' },
                   { label: 'Product Points',  value: fmt(selectedNode.product_points_earned),  color: '#2563eb' },
                   { label: 'Total Earned',    value: fmt(selectedNode.total_earned),            color: '#0D1B3E', bold: true },
                 ].map(e => (

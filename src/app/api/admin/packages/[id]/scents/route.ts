@@ -1,3 +1,4 @@
+import {isSingleBottle} from '@/app/lib/starterMode'
 import { NextRequest,NextResponse } from 'next/server'
 import {getCurrentUser} from '@/app/lib/auth'
 import prisma from '@/app/lib/prisma'
@@ -25,6 +26,7 @@ export async function PUT(req:NextRequest,{params}:Context){return withAdminActi
  if(products!==ids.length)return NextResponse.json({error:'Choose active, eligible perfumes only.'},{status:400})
  await prisma.$transaction(async tx=>{
   await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${'registration-scents:'+id}))`
+  if(await isSingleBottle(tx,id))throw new Error('Use the Starter editor to change scents.')
   await tx.$executeRaw`DELETE FROM registration_scent_options WHERE package_id=${id}`
   for(const productId of ids)await tx.$executeRaw`INSERT INTO registration_scent_options(package_id,product_id) VALUES(${id},${productId})`
   await createRequiredAuditLog(tx,{user_id:user.id,user_name:user.full_name,user_role:'admin',activity_type:'registration_scents_updated',category:'admin',description:'Updated allowed one-bottle registration scents without repricing issued PINs.',metadata:{package_id:id,product_ids:ids},risk_level:'high',status:'completed'})

@@ -175,7 +175,7 @@ export default function AdminTopPerformersPage() {
                 </p>
                 <p className="text-[10px] text-gray-400 leading-relaxed">
                   {isReseller
-                    ? `Direct ${formatPeso(performer.direct_referral)} · Binary ${formatPeso(performer.binary_commission)} · Product ${formatPeso(performer.product_binary)}`
+                    ? `Product Matching Rewards ${formatPeso(performer.product_binary)}`
                     : `${performer.product_sales} product · ${performer.registration_sales} registrations`}
                 </p>
               </div>

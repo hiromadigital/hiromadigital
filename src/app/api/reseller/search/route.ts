@@ -13,8 +13,8 @@ type SearchResult = {
 const COMMISSION_LABELS: Record<string, string> = {
   direct_referral: 'Direct Referral',
   binary_pairing: 'Binary Pairing',
-  sponsor_point: 'Product Binary',
-  multilevel: 'Multilevel Commission',
+  sponsor_point: 'Product Matching Rewards',
+  multilevel: 'Team Sales Commission',
 }
 
 const money = (value: unknown) =>
@@ -35,8 +35,9 @@ export async function GET(req: NextRequest) {
     const hasNumericQuery = Number.isFinite(numericQuery) && query.replace(/[₱,\s.]/g, '').length > 0
     const orderStatuses = ['pending', 'processing', 'delivered', 'cancelled']
     const payoutStatuses = ['pending', 'approved', 'rejected', 'released']
+    const aliases: Record<string, string> = { sponsor_point: 'product binary', multilevel: 'unilevel multilevel commission' }
     const matchingCommissionTypes = Object.entries(COMMISSION_LABELS)
-      .filter(([type, label]) => `${type} ${label}`.toLowerCase().includes(normalized))
+      .filter(([type, label]) => `${type} ${label} ${aliases[type] || ''}`.toLowerCase().includes(normalized))
       .map(([type]) => type)
 
     const [wallet, orders, commissions, payouts, myNode] = await Promise.all([

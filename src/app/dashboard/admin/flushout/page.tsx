@@ -400,7 +400,7 @@ export default function AdminFlushoutPage() {
 
       {unilevelRetention !== null && (
         <section className="rounded-xl border border-slate-200 bg-white p-5">
-          <h2 className="font-semibold text-[#0D1B3E]">Unilevel — Retained Order Commissions</h2>
+          <h2 className="font-semibold text-[#0D1B3E]">Team Sales Commission — Retained Order Commissions</h2>
           <p className="mt-1 text-sm text-slate-600">Amounts retained during the selected Philippine dates, with the recorded reason for each share.</p>
           <p className="mt-2 text-sm">Retained by Hiroma <strong>{fmt(unilevelRetention.reduce((total, row) => total + Number(row.amount), 0))}</strong></p>
           {unilevelRetention.length > 0 && <details className="mt-3 text-sm">
@@ -410,7 +410,7 @@ export default function AdminFlushoutPage() {
                 <thead><tr><th className="py-2">Reason</th><th>Entries</th><th>Amount</th></tr></thead>
                 <tbody>{unilevelRetention.map(row => <tr key={row.reason} className="border-t">
                   <td className="py-2">{({
-                    no_sponsor: 'No sponsor at this level',
+                    no_sponsor: 'No referrer at this level',
                     inactive_account: 'Inactive account at qualification',
                     monthly_purchase_required: 'Monthly purchase requirement not met',
                     recipient_unavailable_at_credit: 'Account unavailable at credit time',
@@ -421,13 +421,13 @@ export default function AdminFlushoutPage() {
               </table>
             </div>
           </details>}
-          {unilevelRetention.length === 0 && <p className="mt-3 text-sm text-slate-500">No Unilevel retention recorded in this date range.</p>}
+          {unilevelRetention.length === 0 && <p className="mt-3 text-sm text-slate-500">No Team Sales Commission retention recorded in this date range.</p>}
         </section>
       )}
 
       {nonMemberRetained && (
         <section className="rounded-xl border border-slate-200 bg-white p-4">
-          <h2 className="font-semibold text-[#0D1B3E]">Product Binary — Inventory Reserve Released on Non-Member Sales</h2>
+          <h2 className="font-semibold text-[#0D1B3E]">Product Matching Rewards — Inventory Reserve Released on Non-Member Sales</h2>
           <p className="mt-1 text-sm text-slate-600">{BigInt(nonMemberRetained.units).toLocaleString('en-PH')} funded bottles sold to non-members in this date range.</p>
           <p className="mt-2 text-sm">Gross reserve released <strong>{fmt(Number(nonMemberRetained.retained))}</strong></p>
         </section>
@@ -435,7 +435,7 @@ export default function AdminFlushoutPage() {
 
       {retainedPools !== null && (
         <section className="rounded-xl border border-slate-200 bg-white p-4">
-          <h2 className="font-semibold text-[#0D1B3E]">Retained Product Binary Bonuses</h2>
+          <h2 className="font-semibold text-[#0D1B3E]">Retained Product Matching Rewards</h2>
           <p className="mt-1 text-xs text-slate-600">Finalized weeks by Sunday cutoff date. Retained amounts include unused pool funds and bonuses forfeited under the account policy. Net allocations include credits still pending.</p>
           <p className="mt-2 text-sm">Retained by Hiroma <strong>{fmt(retainedPools.reduce((total, pool) => total + Number(pool.retained), 0))}</strong></p>
           {retainedPools.length ? (
@@ -457,7 +457,7 @@ export default function AdminFlushoutPage() {
               </table>
               </div>
             </details>
-          ) : <p className="mt-3 text-sm text-slate-500">No finalized Product Binary weeks in this date range.</p>}
+          ) : <p className="mt-3 text-sm text-slate-500">No finalized Product Matching Rewards weeks in this date range.</p>}
         </section>
       )}
 

@@ -8,13 +8,13 @@ const steps = [
   },
   {
     number: '2',
-    title: 'Build your network',
-    desc: 'Share your referral username. Every person you refer joins your binary tree on your left or right leg.',
+    title: 'Understand your team',
+    desc: 'Team Structure shows left and right placement. Your referrer may differ from your placement parent.',
   },
   {
     number: '3',
     title: 'Earn commissions',
-    desc: 'Earn direct referral bonuses, binary pairing bonuses, multi-level commissions and sponsor points.',
+    desc: 'Qualifying product purchases can earn Product Matching Rewards and Team Sales Commission.',
   },
   {
     number: '4',
@@ -25,26 +25,14 @@ const steps = [
 
 const incomeStreams = [
   {
-    icon: '👥',
-    title: 'Direct referral bonus',
-    desc: 'Earn every time someone registers using your referral username and PIN. Amount is based on your package tier.',
-    color: 'border-l-[#C9A84C]',
-  },
-  {
-    icon: '⚖️',
-    title: 'Binary pairing bonus',
-    desc: 'Earn when your left and right legs match a pair. Bonus is based on your package tier with cascade benefits for higher-tier downlines.',
-    color: 'border-l-[#C9A84C]',
-  },
-  {
     icon: '🌐',
-    title: 'Multi-level bonus',
-    desc: 'Earn from your downline\'s activity across multiple levels — the deeper your network grows, the more you earn.',
+    title: 'Team Sales Commission',
+    desc: 'Qualifying product sales across eligible levels of your referral network can earn commissions.',
     color: 'border-l-[#C9A84C]',
   },
   {
     icon: '⭐',
-    title: 'Weekly Product Matching Bonus',
+    title: 'Product Matching Rewards',
     desc: 'Earn points when qualified purchases on both legs meet the matching requirement. Qualified pairs share the weekly bonus pool.',
     color: 'border-l-[#C9A84C]',
   },
@@ -52,22 +40,17 @@ const incomeStreams = [
 
 const rules = [
   {
-    label: 'Daily referral cap',
-    value: '10 referrals/day',
-    note: 'Overflow goes to Hiroma',
-  },
-  {
-    label: 'Product Binary pool',
+    label: 'Product Matching Rewards pool',
     value: '₱5 per qualified bottle',
     note: 'Weekly bonus depends on qualified pairs and available pool',
   },
   {
-    label: 'Name cap',
-    value: '7 accounts max',
-    note: 'Per name across network',
+    label: 'Membership',
+    value: 'One account per person',
+    note: 'Across all teams',
   },
   {
-    label: 'Binary structure',
+    label: 'Team Structure',
     value: 'Left & right legs',
     note: 'Referrer chooses placement',
   },
@@ -122,7 +105,7 @@ export default function Opportunity() {
           Income streams
         </p>
         <h2 className="text-2xl font-semibold text-white text-center mb-8">
-          4 ways to earn with Hiroma
+          Product-based earnings
         </h2>
 
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mb-14">
@@ -153,7 +136,7 @@ export default function Opportunity() {
           Fair & transparent structure
         </h2>
 
-        <div className="grid grid-cols-2 md:grid-cols-4 gap-4 mb-12">
+        <div className="grid grid-cols-2 md:grid-cols-3 gap-4 mb-12">
           {rules.map((rule) => (
             <div
               key={rule.label}

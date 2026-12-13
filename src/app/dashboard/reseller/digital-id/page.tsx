@@ -1,6 +1,7 @@
 'use client'
 
-import { useEffect, useRef, useState } from 'react'
+import { MembershipContext } from '../MembershipContext'
+import { useContext, useEffect, useRef, useState } from 'react'
 import QRCode from 'qrcode'
 import styles from './digital-id.module.css'
 
@@ -30,6 +31,7 @@ function registeredDate(date: string) {
 }
 
 export default function DigitalIdPage() {
+  const activation = useContext(MembershipContext)
   const [member, setMember] = useState<Member | null>(null)
   const [error, setError] = useState('')
   const [qrDataUrl, setQrDataUrl] = useState('')
@@ -130,8 +132,26 @@ export default function DigitalIdPage() {
   if (!member) return <div className="p-6 text-sm text-gray-400">Preparing your Digital ID...</div>
 
   const memberId = member.member_id || 'Pending activation'
-  const memberType = member.reseller_profile?.package?.name || 'Member'
+  const pending = activation && !activation.activated_at ? activation : null
+  const progress = pending ? pending.bottles + '/' + pending.goal : ''
+  const membership = pending ? 'Activation in progress' : activation ? 'Active Reseller' : null
+  const memberType = membership || member.reseller_profile?.package?.name || 'Member'
+  const ribbon = pending ? 'MEMBER · ' + progress : activation ? 'ACTIVE RESELLER' : 'DIGITAL MEMBER'
   const sponsor = member.binary_tree_node?.sponsor
+  const details = <>
+    <Detail label="Member ID" value={memberId} emphasis pending={!member.member_id} />
+    <Detail label="Full name" value={member.full_name} />
+    <Detail label="Username" value={'@' + member.username} />
+    <Detail label="Date registered" value={registeredDate(member.created_at)} />
+    <Detail label={membership ? 'Membership' : 'Member type'} value={memberType} />
+    {pending ? <div className={styles.lockedBenefit}>
+      <strong>🔒 Reseller benefits · {progress}</strong>
+      <div className={styles.stamps} aria-hidden="true">
+        {Array.from({length:pending.goal},(_,i)=><i key={i} data-earned={i<pending.bottles}/>)}
+      </div>
+    </div> : <Detail label="Referrer" value={sponsor?.full_name || 'No referrer recorded'}
+      secondary={sponsor?.member_id ? 'Member ID: ' + sponsor.member_id : undefined} />}
+  </>
 
   const handleDownloadId = async () => {
     if (!cardRef.current || isDownloading) return
@@ -169,7 +189,7 @@ export default function DigitalIdPage() {
         <div>
           <span className={styles.eyebrow}>HIROMA MEMBER ACCOUNT</span>
           <h1>Digital ID</h1>
-          <p>Your official, permanent Hiroma member identity.</p>
+          <p>{pending ? 'Show your QR at checkout. Reseller benefits unlock at ' + pending.goal + ' verified bottles.' : 'Your official, permanent Hiroma member identity.'}</p>
         </div>
         <button
           type="button"
@@ -185,7 +205,7 @@ export default function DigitalIdPage() {
 
       <section ref={cardStageRef} className={styles.cards} aria-label="Digital member identity card" style={{ height: `${(rotateCardForPortrait ? 860 : (860 * 638 / 1011)) * cardScale}px` }}>
         <div className={styles.scaledCardCanvas} style={{ transform: rotateCardForPortrait ? `translateX(${(860 * 638 / 1011) * cardScale}px) rotate(90deg) scale(${cardScale})` : `scale(${cardScale})` }}>
-          <article ref={cardRef} className={`${styles.idCard} ${styles.frontCard} ${styles.scaledCard}`}>
+          <article ref={cardRef} className={`${styles.idCard} ${styles.frontCard} ${pending ? styles.lockedCard : ''} ${styles.scaledCard}`}>
           <div className={styles.hologramSecurity} aria-hidden="true">
             <span className={styles.hologramSheen} />
             <span className={styles.hologramScanlines} />
@@ -208,24 +228,13 @@ export default function DigitalIdPage() {
             <div className={styles.photoFrame}>
               {member.profile_photo ? <img src={member.profile_photo} alt="" /> : <span>{initials(member.full_name)}</span>}
             </div>
-            <div className={styles.memberRibbon}>DIGITAL MEMBER</div>
+            <div className={styles.memberRibbon}>{ribbon}</div>
           </div>
 
-          <div className={styles.frontDetails}>
-            <Detail label="Member ID" value={memberId} emphasis pending={!member.member_id} />
-            <Detail label="Full name" value={member.full_name} />
-            <Detail label="Username" value={`@${member.username}`} />
-            <Detail label="Date registered" value={registeredDate(member.created_at)} />
-            <Detail label="Member type" value={memberType} />
-            <Detail
-              label="Sponsor / Upline"
-              value={sponsor?.full_name || 'No sponsor recorded'}
-              secondary={sponsor?.member_id ? `Member ID: ${sponsor.member_id}` : undefined}
-            />
-          </div>
+          <div className={styles.frontDetails}>{details}</div>
 
           <div className={styles.qrPanel}>
-            {qrDataUrl ? <img src={qrDataUrl} alt={`Scan to verify member ${member.member_id}`} /> : <span>QR available after ID activation</span>}
+            {qrDataUrl ? <img src={qrDataUrl} alt={`Scan to verify member ${member.member_id}`} /> : <span>{member.member_id ? 'Preparing QR…' : 'Member ID unavailable'}</span>}
             <strong>SCAN TO VERIFY</strong>
           </div>
 
@@ -272,7 +281,7 @@ export default function DigitalIdPage() {
                   <div className={`${styles.flipInner} ${styles.memberFlip}`}>
                     <article
                       hidden={showBack}
-                      className={`${styles.idCard} ${styles.frontCard} ${styles.flipFace} ${styles.flipFront}`}
+                      className={`${styles.idCard} ${styles.frontCard} ${pending ? styles.lockedCard : ''} ${styles.flipFace} ${styles.flipFront}`}
                       role="button"
                       tabIndex={0}
                       aria-label="Show the back of your digital ID"
@@ -298,17 +307,10 @@ export default function DigitalIdPage() {
                   </div>
                   <div className={styles.photoPanel}>
                     <div className={styles.photoFrame}>{member.profile_photo ? <img src={member.profile_photo} alt="" /> : <span>{initials(member.full_name)}</span>}</div>
-                    <div className={styles.memberRibbon}>DIGITAL MEMBER</div>
+                    <div className={styles.memberRibbon}>{ribbon}</div>
                   </div>
-                  <div className={styles.frontDetails}>
-                    <Detail label="Member ID" value={memberId} emphasis pending={!member.member_id} />
-                    <Detail label="Full name" value={member.full_name} />
-                    <Detail label="Username" value={`@${member.username}`} />
-                    <Detail label="Date registered" value={registeredDate(member.created_at)} />
-                    <Detail label="Member type" value={memberType} />
-                    <Detail label="Sponsor / Upline" value={sponsor?.full_name || 'No sponsor recorded'} secondary={sponsor?.member_id ? `Member ID: ${sponsor.member_id}` : undefined} />
-                  </div>
-                  <div className={styles.qrPanel}>{qrDataUrl ? <img src={qrDataUrl} alt={`Scan to verify member ${member.member_id}`} /> : <span>QR available after ID activation</span>}<strong>SCAN TO VERIFY</strong></div>
+                  <div className={styles.frontDetails}>{details}</div>
+                  <div className={styles.qrPanel}>{qrDataUrl ? <img src={qrDataUrl} alt={`Scan to verify member ${member.member_id}`} /> : <span>{member.member_id ? 'Preparing QR…' : 'Member ID unavailable'}</span>}<strong>SCAN TO VERIFY</strong></div>
                   <div className={styles.peopleMark} aria-hidden="true"><svg viewBox="0 0 64 52" role="presentation"><circle cx="32" cy="15" r="8" /><path d="M17 42c0-9 6-16 15-16s15 7 15 16v3H17z" /><circle cx="14" cy="19" r="6" /><path d="M2 41c0-8 5-13 12-13 3 0 6 1 8 3-3 3-5 7-5 14H2z" /><circle cx="50" cy="19" r="6" /><path d="M47 45c0-7-2-11-5-14 2-2 5-3 8-3 7 0 12 5 12 13v4H47z" /></svg></div>
                   <div className={styles.crestMark} aria-hidden="true">H</div>
                       <footer className={styles.frontFooter}>One Vision. One Community. <b>One Hiroma.</b></footer>
@@ -333,7 +335,7 @@ export default function DigitalIdPage() {
                       </div>
                       <div className={styles.memberBackContent}>
                         <div className={styles.backVerification}>
-                          {qrDataUrl ? <img src={qrDataUrl} alt={`Verify member ${memberId}`} /> : <div className={styles.backQrPending}>QR available after ID activation</div>}
+                          {qrDataUrl ? <img src={qrDataUrl} alt={`Verify member ${memberId}`} /> : <div className={styles.backQrPending}>{member.member_id ? 'Preparing QR…' : 'Member ID unavailable'}</div>}
                           <strong>SCAN TO VERIFY</strong>
                         </div>
                         <div className={styles.backMemberDetails}>
@@ -342,7 +344,7 @@ export default function DigitalIdPage() {
                             <div><dt>Member ID</dt><dd>{memberId}</dd></div>
                             <div><dt>Full name</dt><dd>{member.full_name}</dd></div>
                             <div><dt>Username</dt><dd>@{member.username}</dd></div>
-                            <div><dt>Account status</dt><dd className={styles.backStatus}>{member.status}</dd></div>
+                            <div><dt>{membership ? 'Membership' : 'Account status'}</dt><dd className={styles.backStatus}>{pending ? membership + ' · ' + progress : membership || member.status}</dd></div>
                           </dl>
                           <p>Scan the QR code to check this member’s current Hiroma record. This digital card identifies a Hiroma member; it is not a government-issued ID.</p>
                         </div>
@@ -365,6 +367,7 @@ export default function DigitalIdPage() {
               <div className={styles.largeQrContent}>
                 {qrDataUrl ? <img src={qrDataUrl} alt={`Large verification QR for ${member.full_name}`} /> : null}
                 <strong>{memberId}</strong>
+                {membership && <p>{membership}{pending && ' · ' + progress}</p>}
                 <p>Scan this code to verify the member’s Hiroma Digital ID.</p>
               </div>
             )}

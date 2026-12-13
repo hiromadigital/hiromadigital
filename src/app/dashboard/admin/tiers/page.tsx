@@ -144,8 +144,6 @@ export default function TierSettingsPage() {
         <p className="text-xs font-medium text-[#9a6f1e] mb-1">How tier settings work</p>
         <div className="grid grid-cols-2 md:grid-cols-3 gap-3 mt-2">
           {[
-            { label: 'Direct referral bonus',      desc: 'PHP earned when a reseller refers someone new using their link' },
-            { label: 'Binary pairing bonus',       desc: 'PHP earned when left & right legs form a matching pair' },
             { label: 'Point PHP value',            desc: 'How much 1 product pairing point is worth in PHP' },
           ].map((item) => (
             <div key={item.label} className="bg-white rounded-lg p-3 border border-[#C9A84C]/20">
@@ -157,8 +155,8 @@ export default function TierSettingsPage() {
       </div>
 
       <div className="mb-6 rounded-xl border border-[#C9A84C]/30 bg-[#fffaf0] p-5">
-        <h3 className="text-sm font-semibold text-[#0D1B3E]">Product Binary qualification resets quarterly</h3>
-        <p className="mt-1 text-xs leading-5 text-gray-500">Q1 starts January 1, Q2 April 1, Q3 July 1, and Q4 October 1 (Asia/Manila). Personal qualification PU and rank return to Base automatically; left/right Product Binary carryover remains separate.</p>
+        <h3 className="text-sm font-semibold text-[#0D1B3E]">Product Matching Rewards qualification resets quarterly</h3>
+        <p className="mt-1 text-xs leading-5 text-gray-500">Q1 starts January 1, Q2 April 1, Q3 July 1, and Q4 October 1 (Asia/Manila). Personal qualification PU and rank return to Base automatically; left/right Product Matching Rewards carryover remains separate.</p>
       </div>
 
       {/* Legacy annual reset controls retained invisibly for data compatibility. */}
@@ -278,43 +276,12 @@ export default function TierSettingsPage() {
               <div className="p-5">
                 <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
 
-                  {/* Direct referral bonus */}
-                  <div className="bg-[#F0F2F8] rounded-lg p-4">
-                    <p className="text-xs text-gray-400 mb-2">Direct referral bonus</p>
-                    {editing === pkg.id ? (
-                      <div className="flex items-center gap-1">
-                        <span className="text-xs text-gray-400">₱</span>
-                        <input type="number" value={form.direct_referral_bonus || ''}
-                          onChange={(e) => setForm({ ...form, direct_referral_bonus: Number(e.target.value) })}
-                          className="flex-1 bg-white border border-[#C9A84C] rounded px-2 py-1 text-sm font-semibold text-[#0D1B3E] outline-none w-full" />
-                      </div>
-                    ) : (
-                      <p className="text-xl font-semibold text-[#C9A84C]">₱{Number(pkg.direct_referral_bonus).toLocaleString()}</p>
-                    )}
-                    <p className="text-xs text-gray-400 mt-1">per referral</p>
-                  </div>
-
-                  {/* Binary pairing bonus */}
-                  <div className="bg-[#F0F2F8] rounded-lg p-4">
-                    <p className="text-xs text-gray-400 mb-2">Binary pairing bonus</p>
-                    {editing === pkg.id ? (
-                      <div className="flex items-center gap-1">
-                        <input type="number" value={form.pairing_bonus_value || ''}
-                          onChange={(e) => setForm({ ...form, pairing_bonus_value: Number(e.target.value) })}
-                          className="flex-1 bg-white border border-[#C9A84C] rounded px-2 py-1 text-sm font-semibold text-[#0D1B3E] outline-none w-full" />
-                        <span className="text-xs text-gray-400">pts</span>
-                      </div>
-                    ) : (
-                      <p className="text-xl font-semibold text-[#C9A84C]">{Number(pkg.pairing_bonus_value).toLocaleString()}</p>
-                    )}
-                    <p className="text-xs text-gray-400 mt-1">pts per pair</p>
-                  </div>
 
                   {/* Point PHP value */}
                   <div className="bg-[#F0F2F8] rounded-lg p-4">
                     <p className="text-xs text-gray-400 mb-2">Product point value</p>
                     <p className="text-xl font-semibold text-[#C9A84C]">10</p>
-                    <p className="text-xs text-gray-400 mt-1">legacy Product Binary points</p>
+                    <p className="text-xs text-gray-400 mt-1">legacy Product Matching Rewards points</p>
                   </div>
 
                   {/* Point reset days */}
@@ -331,9 +298,8 @@ export default function TierSettingsPage() {
                   <p className="text-xs text-gray-400 mb-2 uppercase tracking-wide">System rules (applies to all tiers)</p>
                   <div className="flex flex-wrap gap-2">
                     {[
-                      { label: 'Daily referral cap',  value: '10 / day → overflow to Hiroma' },
                       { label: 'Daily pairs cap',     value: '10 / day → overflow to Hiroma' },
-                      { label: 'Name cap',            value: 'Max 7 accounts per name' },
+                      { label: 'Name cap',            value: 'One account per person' },
                       { label: 'Qualification season', value: 'Quarterly · Q1/Q2/Q3/Q4' },
                     ].map((rule) => (
                       <div key={rule.label} className="bg-[#eef0f8] rounded-lg px-3 py-2">

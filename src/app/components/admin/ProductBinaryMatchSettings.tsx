@@ -50,7 +50,7 @@ export default function ProductBinaryMatchSettings() {
   }
 
   return <section className="mb-6 rounded-xl border border-gray-200 bg-white p-5 text-sm text-[#0D1B3E]">
-    <h2 className="font-bold">Product Binary matching rule</h2>
+    <h2 className="font-bold">Product matching rule</h2>
     {current !== undefined && <form onSubmit={save} className="mt-3 space-y-3">
       <p>Current rule: {current} PU left + {current} PU right = 1 pair.</p>
       <p className="text-gray-600">{matchingFixed ? 'Matching is fixed at 1 PU per leg. Existing PU balances and settled pair history are preserved.' : 'The approved retirement migration sets matching to 1 PU per leg.'} The maximum payout rate applies to the open week.</p>

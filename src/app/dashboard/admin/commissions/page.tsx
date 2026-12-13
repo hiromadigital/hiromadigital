@@ -14,13 +14,13 @@ interface Commission {
   source_user: { full_name: string; username: string } | null
 }
 
-// sponsor_point in DB = Product Binary in UI
+// sponsor_point in DB = Product Matching Rewards in UI
 const TYPE_LABELS: Record<string, string> = {
-  direct_referral: 'Direct Referral',
-  binary_pairing:  'Binary Pairing',
-  sponsor_point:   'Product Binary',
+  direct_referral: 'Registration bonus (legacy)',
+  binary_pairing:  'Package pairing (legacy)',
+  sponsor_point:   'Product Matching Rewards',
   rank_bonus:      'Rank Advancement Bonus',
-  multilevel:      'Unilevel',
+  multilevel:      'Team Sales Commission',
 }
 
 const TYPE_COLORS: Record<string, string> = {
@@ -124,7 +124,7 @@ export default function AdminCommissionsPage() {
       <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
         {[
           { label: 'Total Records',       value: (summary.total_records || 0).toLocaleString(), color: '#0D1B3E', icon: '📋', sub: 'All commission entries' },
-          { label: 'Total Amount Paid',   value: fmtS(summary.total_amount || 0),             color: '#C9A84C', icon: '💰', sub: 'Across all types' },
+          { label: 'Total Amount Paid',   value: fmtS(summary.total_amount || 0),             color: '#C9A84C', icon: '💰', sub: 'Includes historical credits' },
           { label: 'Total Points Earned', value: (summary.total_points || 0).toLocaleString(),  color: '#2563eb', icon: '⭐', sub: 'Binary + Product points' },
           { label: 'Overflow to Hiroma',  value: (summary.overflow_to_hiroma || 0).toLocaleString(), color: '#e05252', icon: '🔄', sub: 'Capped pair overflow', badge: summary.overflow_to_hiroma > 0 ? 'Overflow' : undefined },
         ].map(s => (
@@ -144,10 +144,8 @@ export default function AdminCommissionsPage() {
       {/* Type breakdown cards */}
       <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
         {[
-          { key: 'direct_referral', label: 'Direct Referral', icon: '🤝', color: '#C9A84C' },
-          { key: 'binary_pairing',  label: 'Binary Pairing',  icon: '🌳', color: '#2563eb' },
-          { key: 'sponsor_point',   label: 'Product Binary',  icon: '📦', color: '#1a7a4a' },
-          { key: 'multilevel',      label: 'Unilevel', icon: '🌐', color: '#2563eb' },
+          { key: 'sponsor_point',   label: 'Product Matching Rewards',  icon: '📦', color: '#1a7a4a' },
+          { key: 'multilevel',      label: 'Team Sales Commission', icon: '🌐', color: '#2563eb' },
           { key: 'rank_bonus', label: 'Rank Advancement Bonus', icon: '🏅', color: '#9a6f1e' },
         ].map(t => {
           const data = summary[t.key as keyof typeof summary] as { amount: number; count: number }
@@ -189,10 +187,8 @@ export default function AdminCommissionsPage() {
           <div className="flex flex-wrap gap-1">
             {[
               { key: 'all',            label: 'All'            },
-              { key: 'direct_referral', label: '🤝 Direct'     },
-              { key: 'binary_pairing',  label: '🌳 Binary'     },
-              { key: 'sponsor_point',   label: '📦 Product Binary' },
-              { key: 'multilevel',      label: '🌐 Unilevel' },
+              { key: 'sponsor_point',   label: '📦 Product Matching Rewards' },
+              { key: 'multilevel',      label: '🌐 Team Sales Commission' },
               { key: 'rank_bonus', label: '🏅 Rank Advancement Bonus' },
             ].map(f => (
               <button key={f.key} onClick={() => setTypeFilter(f.key)}

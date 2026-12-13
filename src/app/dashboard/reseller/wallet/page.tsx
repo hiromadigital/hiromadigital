@@ -62,10 +62,10 @@ const COMMISSION_ICONS: Record<string, string> = {
 }
 
 const COMMISSION_LABELS: Record<string, string> = {
-  direct_referral: 'Direct Referral',
-  binary_pairing:  'Binary Pairing',
-  multilevel:      'Unilevel',
-  sponsor_point:   'Product Binary',
+  direct_referral: 'Registration bonus (legacy)',
+  binary_pairing:  'Package pairing (legacy)',
+  multilevel:      'Team Sales Commission',
+  sponsor_point:   'Product Matching Rewards',
   rank_bonus:      'Rank Advancement Bonus',
 }
 
@@ -349,7 +349,7 @@ export default function ResellerWalletPage() {
       {/* Header */}
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h1 className="text-xl font-semibold text-[#0D1B3E]">Wallet & Earnings</h1>
+          <h1 className="text-xl font-semibold text-[#0D1B3E]">Earnings Wallet</h1>
           <p className="text-sm text-gray-400 mt-0.5">Your balance and commission history</p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
@@ -406,8 +406,8 @@ export default function ResellerWalletPage() {
             <p className="text-sm font-semibold text-[#0D1B3E]">Earnings Breakdown</p>
             {selectedDateLabel && <p className="text-xs font-medium text-[#9a6f1e]">{selectedDateLabel}</p>}
           </div>
-          <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
-            {Object.entries(commissionSummary).map(([type, data]) => (
+          <div className="grid grid-cols-2 md:grid-cols-3 gap-3">
+            {Object.entries(commissionSummary).filter(([type]) => !['direct_referral','binary_pairing'].includes(type)).map(([type, data]) => (
               <button key={type} type="button" onClick={() => selectCommissionFilter(type as CommissionFilter)}
                 aria-pressed={commissionFilter === type}
                 className={`commissionSummaryCard group relative overflow-hidden rounded-xl border p-4 text-left transition-all duration-300 hover:-translate-y-1 hover:shadow-xl focus:outline-none focus:ring-2 focus:ring-white/60 ${commissionFilter === type ? 'ring-2 ring-white/80' : ''}`}
