@@ -21,6 +21,8 @@ import LegalNameFields from "@/app/components/registration/LegalNameFields";
 interface VerifiedPin {
   id: string;
   pin_code: string;
+  scent_selection_required?: boolean;
+  scent_choices?: {id:string;name:string;available:number}[];
   package: { id: string; name: string; price: number; customer_payment?: number; outlet_product_value?: number; acquisition_cost?: number; registration_profit?: number } | null;
 }
 
@@ -58,6 +60,8 @@ function CityRegisterResellerPageInner() {
   const [pinInput, setPinInput] = useState("");
   const searchParams = useSearchParams();
   const [pinData, setPinData] = useState<VerifiedPin | null>(null);
+  const [selectedProductId,setSelectedProductId] = useState("");
+  const [scentNotice,setScentNotice] = useState("");
   const [pinError, setPinError] = useState("");
   const [pinStockError, setPinStockError] = useState<RegistrationStockError | null>(null);
   const [pinLoading, setPinLoading] = useState(false);
@@ -192,6 +196,7 @@ function CityRegisterResellerPageInner() {
         setForm(current=>({...current,...draft.form,password:'',confirmPassword:'',identity_document_number:''}) as typeof current);
         setLocation(current=>({...current,...draft.location}) as typeof current);
         setStep(draft.step as 1|2|3|4);
+        setSelectedProductId(draft.selectedProductId);
         setReferralInput(draft.referralInput);
         setReferralData(draft.referralData as unknown as VerifiedReferral);
         setSelectedSlot(draft.selectedSlot as unknown as SelectedSlot);
@@ -227,11 +232,11 @@ function CityRegisterResellerPageInner() {
       const previous=readRegistrationDraft(sessionStorage.getItem(draftKey.current));
       if(successData || (!pinData && !previous?.pinId && !form.full_name && !location.street && !referralInput)) {sessionStorage.removeItem(draftKey.current);return;}
       // During a failed PIN recheck, preserve its original reference for recovery.
-      const draft=sanitizeRegistrationDraft({step,form,location,pinId:pinData?.id||previous?.pinId||'',referralInput,referralData,selectedSlot,
+      const draft=sanitizeRegistrationDraft({step,form,location,selectedProductId,pinId:pinData?.id||previous?.pinId||'',referralInput,referralData,selectedSlot,
         pos:{id:posIntakeId,receipt:posIntakeReceipt,sponsorName:posSponsorFullName,upline:posRequestedUpline,uplineName:posUplineFullName,position:posRequestedPosition}});
       sessionStorage.setItem(draftKey.current,JSON.stringify(draft));
     }catch{setDraftNotice('This browser cannot save the draft. Keep this tab open; refreshing may lose your entries.');}
-  },[draftReady,step,form,location,pinData,referralInput,referralData,selectedSlot,posIntakeId,posIntakeReceipt,posSponsorFullName,posRequestedUpline,posUplineFullName,posRequestedPosition,successData]);
+  },[draftReady,step,form,location,selectedProductId,pinData,referralInput,referralData,selectedSlot,posIntakeId,posIntakeReceipt,posSponsorFullName,posRequestedUpline,posUplineFullName,posRequestedPosition,successData]);
 
   // Load regions
   useEffect(() => {
@@ -535,6 +540,7 @@ function CityRegisterResellerPageInner() {
       setPinStockError(data.code === 'REGISTRATION_STOCK_SHORTAGE' ? data : null);
     } else {
       setPinData(data.pin);
+      setSelectedProductId("");
       setStep(2);
     }
     } catch {
@@ -542,6 +548,19 @@ function CityRegisterResellerPageInner() {
     } finally {
       setPinLoading(false);
     }
+  };
+
+  const refreshScents = async () => {
+    if(!pinData)return;
+    setScentNotice("Refreshing available perfumes...");
+    try {
+      const response=await fetch('/api/city/pins/verify',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({pin_id:pinData.id})});
+      const result=await response.json();
+      if(!response.ok)throw new Error(result.error||'Unable to refresh perfumes.');
+      setPinData(result.pin);
+      if(!(result.pin.scent_choices||[]).some((p:{id:string})=>p.id===selectedProductId))setSelectedProductId("");
+      setScentNotice('Available perfumes refreshed. Review your choice before registering.');
+    }catch(error){setScentNotice(error instanceof Error?error.message:'Check your connection and try again.');}
   };
 
   // Step 3 — Verify referral + load slots
@@ -655,6 +674,7 @@ function CityRegisterResellerPageInner() {
   };
   // Step 4 — Register
   const handleRegister = async () => {
+    if(pinData?.scent_selection_required && !(pinData.scent_choices||[]).some(p=>p.id===selectedProductId)){setFormError('Choose one available registration perfume before registering.');return;}
     if(draftPinBlocked){setFormError('Check the saved PIN and original transaction before continuing.');return;}
 
     try {
@@ -789,6 +809,7 @@ function CityRegisterResellerPageInner() {
         identity_document_number: form.identity_document_number,
         identity_confirmation: identityConfirmation,
         pin_id: pinData?.id,
+        selected_product_id: pinData?.scent_selection_required ? selectedProductId : undefined,
         referrer_username: referralData?.username,
         actual_parent_node_id: selectedSlot.parent_node_id,
         actual_position: selectedSlot.position,
@@ -992,6 +1013,17 @@ function CityRegisterResellerPageInner() {
               </p>
             </div>
 
+            {pinData?.scent_selection_required && <section className="rounded-lg border border-[#C9A84C]/40 p-4">
+              <label htmlFor="registration-perfume" className="block text-sm font-semibold mb-2">Choose the customer&apos;s registration perfume *</label>
+              <p className="text-xs text-gray-500 mb-3">Ask the customer which scent they prefer. Exactly 1 bottle is included in the total registration payment.</p>
+              <select id="registration-perfume" value={selectedProductId} onChange={e=>setSelectedProductId(e.target.value)} className="w-full rounded-lg border p-3 text-sm">
+                <option value="">Select one perfume</option>
+                {(pinData.scent_choices||[]).map(p=><option key={p.id} value={p.id}>{p.name} ({p.available} available)</option>)}
+              </select>
+              {!pinData.scent_choices?.length && <p role="alert" className="text-sm text-red-600 mt-2">No eligible registration perfume is available at this outlet. Receive stock or ask Admin to review the allowed scents.</p>}
+              <button type="button" onClick={refreshScents} className="text-xs underline mt-3">Refresh available perfumes</button>
+              {scentNotice && <p role="status" className="text-xs mt-2">{scentNotice}</p>}
+            </section>}
             <div>
               <h3 className="text-sm font-semibold text-[#0D1B3E] mb-1">
                 Reseller Location
@@ -1201,9 +1233,11 @@ function CityRegisterResellerPageInner() {
                     !/^\d{4}$/.test(location.zip_code)
                   )
                     return;
+                  if(pinData?.scent_selection_required && !selectedProductId)return;
                   setStep(3);
                 }}
                 disabled={
+                  (pinData?.scent_selection_required && !selectedProductId) ||
                   !location.city_muni_name ||
                   !location.barangay_code ||
                   !location.street.trim() ||
@@ -1447,6 +1481,7 @@ function CityRegisterResellerPageInner() {
                 PIN: <strong>{pinData?.pin_code}</strong> ·{" "}
                 {pinData?.package?.name}
               </p>
+              {pinData?.scent_selection_required && <p className="text-xs mt-2">Selected perfume: <strong>{pinData.scent_choices?.find(p=>p.id===selectedProductId)?.name || 'Choose an available perfume'}</strong> (1 bottle) <button type="button" onClick={()=>setStep(2)} className="ml-2 underline">Change</button></p>}
               <p className="text-xs text-gray-500 mt-0.5">📍 {fullAddress}</p>
               <p className="text-xs text-gray-500 mt-0.5">
                 Referrer: <strong>@{referralData?.username}</strong> ·{" "}

@@ -1,3 +1,4 @@
+import {selectedScentFulfillment} from '@/app/lib/registrationScentSelection'
 import { operationIdentity, replayFinancialOperation, lockFinancialOperation, recordFinancialOperation, OperationRecoveryConflict } from "@/app/lib/financialOperationRecovery";
 import { NextRequest, NextResponse } from "next/server";
 import { getCurrentUser, hashPassword } from "@/app/lib/auth";
@@ -235,6 +236,7 @@ export async function POST(req: NextRequest) {
       actual_parent_node_id,
       actual_position,
       pos_intake_id,
+      selected_product_id,
     } = body;
     const operation = operationIdentity('registration', pin_id, user.id, user.actor_id || user.id, body);
     const recovered = await replayFinancialOperation(prisma, operation);
@@ -584,8 +586,9 @@ export async function POST(req: NextRequest) {
         );
       }
     }
-    const fulfillment = posIntake ? { snapshot: registrationSnapshot, products: null }
-      : await readRegistrationFulfillment(prisma, pin.id, registrationSnapshot);
+    const selectedFulfillment = await selectedScentFulfillment(prisma,pin.id,user.id,registrationSnapshot,selected_product_id);
+    const fulfillment = selectedFulfillment || (posIntake ? { snapshot: registrationSnapshot, products: null }
+      : await readRegistrationFulfillment(prisma, pin.id, registrationSnapshot));
     const substituted = !registrationPinSnapshotsMatch(registrationSnapshot, fulfillment.snapshot);
     const fulfillmentNames = new Map([
       ...pin.registration_product_snapshots.map(p => [p.product_id, p.product] as const),
@@ -699,7 +702,7 @@ export async function POST(req: NextRequest) {
       await lockFinancialOperation(tx, operation);
       const prior = await replayFinancialOperation<ReturnType<typeof buildRegistrationResult>>(tx, operation);
       if (prior) return prior;
-      if (substituted) {
+      if (substituted || selectedFulfillment) {
         try {
           await tx.$executeRaw`INSERT INTO registration_pin_fulfillments (pin_id, owner_id, actor_id, snapshot)
             VALUES (${pin.id}, ${user.id}, ${user.actor_id || user.id}, ${JSON.stringify(fulfillment.snapshot)}::jsonb)`;

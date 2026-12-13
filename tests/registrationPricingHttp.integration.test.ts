@@ -13,7 +13,8 @@ import { resolveRegistrationFulfillment } from '../src/app/lib/registrationFulfi
 const out = path.join(os.tmpdir(), 'hiroma-registration-pricing-e2e')
 const testOrigin = 'http://127.0.0.1:3005'
 fs.mkdirSync(out, { recursive: true })
-async function main(branch: boolean, substitute = false, bonuses?: { direct: boolean; binary: boolean }, retired = false) {
+async function main(branch: boolean, substitute = false, bonuses?: { direct: boolean; binary: boolean }, retired = false, scent = false) {
+  const expectedProfit=scent?(branch?83:1567):(branch?830:100)
   const fixture = await createUnilevelDatabase(
     process.env.HIROMA_REGISTRATION_E2E_DATABASE_URL!,
   )
@@ -135,12 +136,31 @@ async function main(branch: boolean, substitute = false, bonuses?: { direct: boo
       await fixture.owner.query('INSERT INTO inventory(id,owner_id,product_id,quantity,reserved_quantity,updated_at) VALUES($1,$2,$3,20,0,now())', [randomUUID(), scenario.seller, replacement])
       await fixture.owner.query('COMMIT')
     }
+    if(scent){
+      await fixture.owner.query('BEGIN; SET LOCAL session_replication_role=replica')
+      await fixture.owner.query('UPDATE pins SET registration_units_snapshot=1,registration_acquisition_cost_snapshot=$2 WHERE id=$1',[pin,branch?100:163])
+      await fixture.owner.query('UPDATE pin_registration_product_snapshots SET quantity=1 WHERE pin_id=$1',[pin])
+      if(branch){
+        await fixture.owner.query('UPDATE pins SET registration_reseller_value_snapshot=183,pin_allocation_snapshot=2815 WHERE id=$1',[pin])
+        await fixture.owner.query('UPDATE pin_registration_product_snapshots SET outlet_line_total_snapshot=183 WHERE pin_id=$1',[pin])
+        await fixture.owner.query('UPDATE pin_transfers SET unit_allocation=2815,reference_value=2815 WHERE id=(SELECT funding_pin_transfer_id FROM pins WHERE id=$1)',[pin])
+      }
+
+      await fixture.owner.query('UPDATE package_products SET quantity=1 WHERE package_id=$1',[pkg])
+      await fixture.owner.query("INSERT INTO products(id,name,type,price,cost_price,reseller_price,city_price,branch_price,pu_value,binary_eligible) SELECT $1,'Customer choice',type,price,cost_price,reseller_price,city_price,branch_price,pu_value,true FROM products WHERE id=$2",[replacement,scenario.product])
+      await fixture.owner.query('INSERT INTO inventory(id,owner_id,product_id,quantity,reserved_quantity,updated_at) VALUES($1,$2,$3,2,1,now())',[randomUUID(),scenario.seller,replacement])
+      await fixture.owner.query('UPDATE inventory SET quantity=0 WHERE owner_id=$1 AND product_id=$2',[scenario.seller,scenario.product])
+      await fixture.owner.query('COMMIT')
+    }
     if (retired) {
       await fixture.owner.query(fs.readFileSync('prisma/migrations/20261213020000_retire_recruitment_compensation/migration.sql','utf8'))
       await fixture.owner.query('SELECT configure_financial_runtime_role($1)', [new URL(fixture.runtimeUrl).username])
       bonuses={direct:false,binary:false}
     }
     const secret = 'registration-local-test-only-signing-secret-2026'
+    await fixture.owner.query(fs.readFileSync('prisma/migrations/20261213030000_registration_scent_selection/migration.sql','utf8'))
+    await fixture.owner.query('SELECT configure_financial_runtime_role($1)',[new URL(fixture.runtimeUrl).username])
+    if(scent)await fixture.owner.query('INSERT INTO registration_scent_options(package_id,product_id) VALUES($1,$2)',[pkg,replacement])
     const env = {
       ...process.env,
       DATABASE_URL: fixture.runtimeUrl,
@@ -209,7 +229,7 @@ async function main(branch: boolean, substitute = false, bonuses?: { direct: boo
       }
       return { status: r.status, data }
     }
-    if (branch && !substitute) {
+    if (branch && !substitute && !scent) {
       const transfer = randomUUID()
       const incomingProducts: string[] = []
       // Fresh Branch: the registration SKU is unavailable until this receipt.
@@ -239,7 +259,7 @@ async function main(branch: boolean, substitute = false, bonuses?: { direct: boo
     assert.equal(catalog.status, 200, JSON.stringify(catalog))
     assert.equal(
       catalog.data.packages.find((p: { id: string }) => p.id === pkg).price,
-      branch ? 1168 : 1268,
+      branch ? (scent ? 2815 : 1168) : 1268,
     )
     const applicant = {
       name: 'Local Test Member',
@@ -253,6 +273,7 @@ async function main(branch: boolean, substitute = false, bonuses?: { direct: boo
     const plan = await request('/api/city/resellers/check-name', applicant)
     assert.equal(plan.status, 200, JSON.stringify(plan))
     assert.ok(plan.data.proposed_username)
+    if(!scent){
     // Reserved stock must be explained as unavailable, with actionable details.
     await fixture.owner.query('BEGIN; SET LOCAL session_replication_role=replica')
     await fixture.owner.query('UPDATE inventory SET reserved_quantity=quantity WHERE owner_id=$1 AND product_id=$2', [scenario.seller, scenario.product])
@@ -268,6 +289,7 @@ async function main(branch: boolean, substitute = false, bonuses?: { direct: boo
     await fixture.owner.query('BEGIN; SET LOCAL session_replication_role=replica')
     await fixture.owner.query('UPDATE inventory SET reserved_quantity=0 WHERE owner_id=$1 AND product_id=$2', [scenario.seller, scenario.product])
     await fixture.owner.query('COMMIT')
+    }
     const verify = await request('/api/city/pins/verify', { pin_code: pin })
     assert.equal(verify.status, 200, JSON.stringify(verify))
     assert.equal(verify.data.pin.package.customer_payment, 2998)
@@ -287,7 +309,7 @@ async function main(branch: boolean, substitute = false, bonuses?: { direct: boo
     }
     assert.equal(
       verify.data.pin.package.registration_profit,
-      branch ? 830 : 100,
+      expectedProfit,
     )
     const body = {
       full_name: applicant.name,
@@ -316,6 +338,7 @@ async function main(branch: boolean, substitute = false, bonuses?: { direct: boo
       barangay_code: '086417001',
       barangay_name: 'Test Barangay',
       pin_id: pin,
+      ...(scent?{selected_product_id:replacement}:{}),
       referrer_username: 'qa.sponsor',
       actual_parent_node_id: scenario.members[0],
       actual_position: 'left',
@@ -329,6 +352,30 @@ async function main(branch: boolean, substitute = false, bonuses?: { direct: boo
       identity_document_number: '123',
     })
     assert.equal(invalid.status, 400, JSON.stringify(invalid))
+    if(scent){
+      const issuedRow=(await fixture.owner.query(`SELECT p.*,(SELECT jsonb_agg(s) FROM pin_registration_product_snapshots s WHERE s.pin_id=p.id) AS registration_product_snapshots FROM pins p WHERE p.id=$1`,[pin])).rows[0]
+      const row=(await fixture.owner.query('SELECT to_jsonb(pr) AS product FROM products pr WHERE id=$1',[replacement])).rows[0]
+      const candidate=resolveRegistrationFulfillment(readIssuedRegistrationPinSnapshot(issuedRow),[{product_id:replacement,quantity:1,product:row.product}])
+      const insert=(snapshot:unknown)=>fixture.runtime.query('INSERT INTO registration_pin_fulfillments(pin_id,owner_id,actor_id,snapshot) VALUES($1,$2,$2,$3::jsonb)',[pin,scenario.seller,JSON.stringify(snapshot)])
+      const wrong=structuredClone(candidate);wrong.products[0].product_id=scenario.product
+      await assert.rejects(insert(wrong),/Package changed/)
+      await assert.rejects(insert(candidate),/completed registration/)
+      assert.equal(verify.data.pin.scent_selection_required,true)
+      assert.deepEqual(verify.data.pin.scent_choices.map((p:{id:string})=>p.id),[replacement])
+      assert.equal(verify.data.pin.scent_choices[0].available,1)
+      for(const invalidChoice of [undefined,scenario.product,randomUUID(),[replacement]]){
+        const rejected=await request('/api/city/resellers',{...body,selected_product_id:invalidChoice})
+        assert.equal(rejected.status,409,JSON.stringify(rejected))
+      }
+      assert.equal((await fixture.runtime.query('SELECT count(*)::int n FROM users WHERE username=$1',[body.username])).rows[0].n,0)
+      await fixture.owner.query('BEGIN; SET LOCAL session_replication_role=replica')
+      await fixture.owner.query('UPDATE inventory SET reserved_quantity=quantity WHERE owner_id=$1 AND product_id=$2',[scenario.seller,replacement])
+      await fixture.owner.query('COMMIT')
+      assert.equal((await request('/api/city/resellers',body)).status,409)
+      await fixture.owner.query('BEGIN; SET LOCAL session_replication_role=replica')
+      await fixture.owner.query('UPDATE inventory SET reserved_quantity=1 WHERE owner_id=$1 AND product_id=$2',[scenario.seller,replacement])
+      await fixture.owner.query('COMMIT')
+    }
     const walletsBefore = (await fixture.runtime.query('SELECT user_id,balance,reserved_balance,total_earned,total_withdrawn FROM wallets ORDER BY user_id')).rows
     const registration = await request('/api/city/resellers', body)
     console.log(
@@ -350,10 +397,10 @@ async function main(branch: boolean, substitute = false, bonuses?: { direct: boo
     assert.equal(registration.status, 200, JSON.stringify(registration))
     assert.equal(registration.data.success, true)
     assert.equal(registration.data.package.total_price, 2998)
-    assert.equal(registration.data.package.pin_price, branch ? 1168 : 1268)
+    assert.equal(registration.data.package.pin_price, branch ? (scent ? 2815 : 1168) : 1268)
     assert.equal(
       registration.data.package.registration_profit,
-      branch ? 830 : 100,
+      expectedProfit,
     )
     // Re-enabling must not retroactively pay a registration completed OFF.
     if (!retired && bonuses && (!bonuses.direct || !bonuses.binary)) await scheduleBonusPolicy(true, true)
@@ -405,7 +452,14 @@ async function main(branch: boolean, substitute = false, bonuses?: { direct: boo
     ).rows[0]
     assert.equal(state.status, 'used')
     assert.equal(state.accounts, 1)
-    assert.equal(state.stock, branch && !substitute ? 1 : substitute ? 15 : 10)
+    assert.equal(state.stock, scent ? 0 : branch && !substitute ? 1 : substitute ? 15 : 10)
+    if(scent){
+      assert.equal((await fixture.owner.query('SELECT quantity FROM inventory WHERE owner_id=$1 AND product_id=$2',[scenario.seller,replacement])).rows[0].quantity,1)
+      const actual=(await fixture.runtime.query('SELECT snapshot FROM registration_pin_fulfillments WHERE pin_id=$1',[pin])).rows[0].snapshot
+      assert.equal(actual.products.length,1);assert.equal(actual.products[0].product_id,replacement);assert.equal(actual.products[0].quantity,1)
+      await assert.rejects(fixture.runtime.query('DELETE FROM registration_pin_fulfillments WHERE pin_id=$1',[pin]))
+      assert.equal((await request('/api/city/resellers',{...body,selected_product_id:scenario.product})).status,409)
+    }
     if (substitute) {
       assert.equal((await fixture.owner.query('SELECT quantity FROM inventory WHERE owner_id=$1 AND product_id=$2', [scenario.seller, replacement])).rows[0].quantity, 15)
       const fulfillment = await fixture.runtime.query('SELECT snapshot FROM registration_pin_fulfillments WHERE pin_id=$1', [pin])
@@ -429,20 +483,20 @@ async function main(branch: boolean, substitute = false, bonuses?: { direct: boo
       )
     ).rows[0]
     assert.equal(Number(ledger.customer_payment), 2998)
-    assert.equal(Number(ledger.reseller_value), branch ? 1830 : 1730)
-    assert.equal(Number(ledger.registration_profit), branch ? 830 : 100)
+    assert.equal(Number(ledger.reseller_value), branch ? (scent ? 183 : 1830) : 1730)
+    assert.equal(Number(ledger.registration_profit), expectedProfit)
     const dashboard = await request('/api/city/stats')
     assert.equal(dashboard.status, 200, JSON.stringify(dashboard))
     assert.equal(
       dashboard.data.stats.registrationProductProfit -
         dashboardBefore.data.stats.registrationProductProfit,
-      branch ? 830 : 100,
+      expectedProfit,
     )
     if (branch)
       assert.equal(
         dashboard.data.stats.branchRegistrationCompanyGrossMargin -
           dashboardBefore.data.stats.branchRegistrationCompanyGrossMargin,
-        1998,
+        scent ? 2898 : 1998,
       )
     const welcomeRoute = '/api/city/resellers/send-welcome-sms'
     const mismatchedSms = await request(welcomeRoute, { reseller_id: registration.data.reseller.id, temporary_password: 'wrong-fixture-password' })
@@ -518,6 +572,13 @@ async function main(branch: boolean, substitute = false, bonuses?: { direct: boo
         const createTier=await fetch(testOrigin+'/api/admin/packages',{method:'POST',headers:ownerHeaders,body:JSON.stringify({name:'Gold'})})
         assert.equal(createTier.status,410)
         await createTier.body?.cancel()
+        const scentsUrl=testOrigin+`/api/admin/packages/${pkg}/scents`
+        const adminScents=await fetch(scentsUrl,{headers:ownerHeaders})
+        assert.equal(adminScents.status,200);await adminScents.body?.cancel()
+        const updateScents=await fetch(scentsUrl,{method:'PUT',headers:ownerHeaders,body:JSON.stringify({product_ids:scent?[replacement]:[]})})
+        assert.equal(updateScents.status,200,await updateScents.text())
+        assert.equal((await request(`/api/admin/packages/${pkg}/scents`)).status,403)
+
       }
     }
     console.log('PASS: new member login successful')
@@ -547,6 +608,7 @@ test(
   'City and Branch HTTP registration preserves exact pricing, stock, ledger, retry and login',
   { skip: !process.env.HIROMA_REGISTRATION_E2E_DATABASE_URL, timeout: 300000 },
   async () => {
+    if(!process.env.HIROMA_SCENT_ONLY){
     await main(false)
     await main(true)
     await main(false, true)
@@ -559,5 +621,8 @@ test(
     await main(false, false, undefined, true)
     await main(true, false, undefined, true)
     await main(false, true, undefined, true)
+    }
+    await main(false,false,undefined,true,true)
+    await main(true,false,undefined,true,true)
   },
 )

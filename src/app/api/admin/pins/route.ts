@@ -1,3 +1,4 @@
+import {hasRegistrationScentOptions} from '@/app/lib/registrationScentSelection'
 import { withAdminActivity } from '@/app/lib/adminActivity'
 import { NextRequest, NextResponse } from 'next/server'
 import { PinStatus, Prisma } from '@prisma/client'
@@ -201,6 +202,7 @@ export async function POST(req: NextRequest) {
     if (!pkg) {
       return NextResponse.json({ error: 'Package not found.' }, { status: 404 })
     }
+    if(pin_type==='registration' && await hasRegistrationScentOptions(prisma,package_id) && (pkg.products.length!==1 || pkg.products[0].quantity!==1)) return NextResponse.json({error:'Customer-choice registration requires a one-bottle package. Existing issued PINs are preserved; review the new registration configuration before issuing more PINs.'},{status:409})
     if (!pkg.is_active) {
       return NextResponse.json({ error: 'Cannot generate PINs for an inactive package.' }, { status: 400 })
     }

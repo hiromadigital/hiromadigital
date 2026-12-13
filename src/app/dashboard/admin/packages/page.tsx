@@ -1,5 +1,6 @@
 'use client'
 
+import RegistrationScents from '@/app/components/admin/RegistrationScents'
 import { useState, useEffect } from 'react'
 import Pagination, { PaginationMeta } from '@/app/components/ui/Pagination'
 
@@ -430,6 +431,7 @@ export default function PackagesPage() {
               </fieldset>
               {/* Products in package */}
               <div>
+                {editPkg && <RegistrationScents packageId={editPkg.id} />}
                 <p className="mb-3 rounded-lg bg-blue-50 p-3 text-xs text-blue-900">Unused registration PINs can use updated contents only when total quantity, product value and outlet cost remain equal. Original payment snapshots and previously earned commissions stay unchanged; future registrations follow the retirement policy. Paid POS intakes and completed registrations keep their original contents.</p>
                 <div className="flex items-center justify-between mb-2">
                   <div className="flex items-center justify-between">

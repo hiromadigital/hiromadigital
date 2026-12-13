@@ -1,3 +1,4 @@
+import {hasRegistrationScentOptions} from '@/app/lib/registrationScentSelection'
 import { withAdminActivity } from '@/app/lib/adminActivity'
 import { NextRequest, NextResponse } from 'next/server'
 import { Prisma } from '@prisma/client'
@@ -156,6 +157,7 @@ export async function POST(req: NextRequest) {
     if (!pkg || !pkg.is_active) {
       return NextResponse.json({ error: 'Package not found or inactive.' }, { status: 400 })
     }
+    if(await hasRegistrationScentOptions(prisma,package_id) && (pkg.products.length!==1 || pkg.products[0].quantity!==1)) return NextResponse.json({error:'Customer-choice registration requires a one-bottle package. Ask Admin to review its configuration before requesting PINs.'},{status:409})
     const retirement = await getCompensationRetirement(prisma)
     if (retirement.active && package_id !== retirement.registration_package_id)
       return NextResponse.json({ error: 'Legacy package tiers are retired for new PIN requests.' }, { status: 410 })
