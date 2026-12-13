@@ -13,7 +13,7 @@ import { resolveRegistrationFulfillment } from '../src/app/lib/registrationFulfi
 const out = path.join(os.tmpdir(), 'hiroma-registration-pricing-e2e')
 const testOrigin = 'http://127.0.0.1:3005'
 fs.mkdirSync(out, { recursive: true })
-async function main(branch: boolean, substitute = false, bonuses?: { direct: boolean; binary: boolean }) {
+async function main(branch: boolean, substitute = false, bonuses?: { direct: boolean; binary: boolean }, retired = false) {
   const fixture = await createUnilevelDatabase(
     process.env.HIROMA_REGISTRATION_E2E_DATABASE_URL!,
   )
@@ -134,6 +134,11 @@ async function main(branch: boolean, substitute = false, bonuses?: { direct: boo
       await fixture.owner.query('INSERT INTO package_products(id,package_id,product_id,quantity) VALUES($1,$2,$3,5)', [randomUUID(), pkg, replacement])
       await fixture.owner.query('INSERT INTO inventory(id,owner_id,product_id,quantity,reserved_quantity,updated_at) VALUES($1,$2,$3,20,0,now())', [randomUUID(), scenario.seller, replacement])
       await fixture.owner.query('COMMIT')
+    }
+    if (retired) {
+      await fixture.owner.query(fs.readFileSync('prisma/migrations/20261213020000_retire_recruitment_compensation/migration.sql','utf8'))
+      await fixture.owner.query('SELECT configure_financial_runtime_role($1)', [new URL(fixture.runtimeUrl).username])
+      bonuses={direct:false,binary:false}
     }
     const secret = 'registration-local-test-only-signing-secret-2026'
     const env = {
@@ -351,7 +356,7 @@ async function main(branch: boolean, substitute = false, bonuses?: { direct: boo
       branch ? 830 : 100,
     )
     // Re-enabling must not retroactively pay a registration completed OFF.
-    if (bonuses && (!bonuses.direct || !bonuses.binary)) await scheduleBonusPolicy(true, true)
+    if (!retired && bonuses && (!bonuses.direct || !bonuses.binary)) await scheduleBonusPolicy(true, true)
     const repeat = await request('/api/city/resellers', body)
     assert.equal(repeat.status, 200)
     assert.equal(
@@ -379,6 +384,7 @@ async function main(branch: boolean, substitute = false, bonuses?: { direct: boo
         assert.deepEqual(existingWallets,walletsBefore,'OFF registration cannot change previously earned balances')
       }
       const retained = (await fixture.runtime.query('SELECT * FROM registration_bonus_retentions WHERE registration_financial_id=$1', [decision.id])).rows[0]
+      if(retired) assert.equal(retained.retirement_version,'product-only-registration-v1')
       assert.equal(Number(retained.direct_amount), bonuses.direct ? 0 : Number(decision.direct_referral_allocation))
       assert.equal(Number(retained.binary_amount), bonuses.binary ? 0 : Number(decision.binary_commission_allocation))
       assert.equal((await fixture.runtime.query(`SELECT count(*)::int n FROM commissions WHERE source_event_kind='registration'
@@ -474,7 +480,7 @@ async function main(branch: boolean, substitute = false, bonuses?: { direct: boo
     assert.equal(afterReset.status, 200)
     const flags = (await fixture.runtime.query('SELECT password_change_required,password_is_temporary,password_changed_at IS NOT NULL AS changed FROM users WHERE id=$1', [registration.data.reseller.id])).rows[0]
     assert.deepEqual(flags, { password_change_required: false, password_is_temporary: false, changed: true })
-    if (bonuses?.direct && bonuses.binary) {
+    if (retired || (bonuses?.direct && bonuses.binary)) {
       const endpoint = testOrigin + '/api/admin/settings/registration-bonuses'
       const denied = await fetch(endpoint, { headers })
       assert.equal(denied.status,403)
@@ -485,22 +491,34 @@ async function main(branch: boolean, substitute = false, bonuses?: { direct: boo
       // NextURL canonicalizes loopback hosts to localhost in this Next version.
       const ownerHeaders = { 'Content-Type':'application/json', Cookie:`hiroma_token=${ownerToken}`, Origin:'http://localhost:3005' }
       const getPolicy = await fetch(endpoint,{headers:ownerHeaders})
-      assert.equal(getPolicy.status,200)
+      assert.equal(getPolicy.status,retired?200:503)
       const policy = await getPolicy.json()
       const scheduled = {direct_referral_enabled:false,package_binary_enabled:false,apply_to_unused_pins:true,
-        expected_latest_id:policy.latest_id,effective_at:new Date(Date.now()+300_000).toISOString(),reason:'Approved HTTP owner policy test',securityPin:'123456'}
+        expected_latest_id:null,effective_at:new Date(Date.now()+300_000).toISOString(),reason:'Approved HTTP owner policy test',securityPin:'123456'}
       const invalidOrigin = await fetch(endpoint,{method:'PATCH',headers:{...ownerHeaders,Origin:'https://attacker.example'},body:JSON.stringify(scheduled)})
-      assert.equal(invalidOrigin.status,403)
+      assert.equal(invalidOrigin.status,410)
       await invalidOrigin.body?.cancel()
       const saved = await fetch(endpoint,{method:'PATCH',headers:ownerHeaders,body:JSON.stringify(scheduled)})
       const savedPolicy = await saved.json()
-      assert.equal(saved.status,200,JSON.stringify(savedPolicy))
+      assert.equal(saved.status,410,JSON.stringify(savedPolicy))
       const staleSave = await fetch(endpoint,{method:'PATCH',headers:ownerHeaders,body:JSON.stringify(scheduled)})
-      assert.equal(staleSave.status,409)
+      assert.equal(staleSave.status,410)
       await staleSave.body?.cancel()
       const refreshed = await (await fetch(endpoint,{headers:ownerHeaders})).json()
-      assert.equal(refreshed.current.direct_referral_enabled,true,'A future OFF policy must not turn off current bonuses early')
-      assert.equal(refreshed.versions[0].id,savedPolicy.id)
+      if(retired){
+        assert.equal(refreshed.direct_referral_enabled,false)
+        assert.equal(refreshed.package_binary_enabled,false)
+        assert.equal(refreshed.pu_per_leg,1)
+        const available=await request('/api/city/packages')
+        assert.equal(available.data.packages.length,1)
+        assert.equal(available.data.packages[0].id,pkg)
+        assert.equal((await request('/api/city/pins/verify-upgrade',{pin_code:'fixture',reseller_id:registration.data.reseller.id,target_package_id:pkg})).status,410)
+        const upgrade=await request('/api/city/resellers/upgrade',{reseller_id:registration.data.reseller.id,new_pin_id:randomUUID(),target_package_id:pkg},'PATCH')
+        assert.equal(upgrade.status,410)
+        const createTier=await fetch(testOrigin+'/api/admin/packages',{method:'POST',headers:ownerHeaders,body:JSON.stringify({name:'Gold'})})
+        assert.equal(createTier.status,410)
+        await createTier.body?.cancel()
+      }
     }
     console.log('PASS: new member login successful')
     console.log(
@@ -538,5 +556,8 @@ test(
     await main(false, false, { direct: false, binary: true })
     await main(false, false, { direct: true, binary: false })
     await main(false, false, { direct: true, binary: true })
+    await main(false, false, undefined, true)
+    await main(true, false, undefined, true)
+    await main(false, true, undefined, true)
   },
 )

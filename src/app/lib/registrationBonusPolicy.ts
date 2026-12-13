@@ -2,7 +2,7 @@ import type { Prisma } from '@prisma/client'
 
 export const REGISTRATION_BONUS_LOCK = 'registration-bonus-policy'
 export const REGISTRATION_BONUS_MIGRATION = '20261213010000_registration_bonus_policy'
-export type RegistrationBonusDecision = { direct_referral_enabled: boolean; package_binary_enabled: boolean; bonus_policy_id: string | null }
+export type RegistrationBonusDecision = { direct_referral_enabled: boolean; package_binary_enabled: boolean; bonus_policy_id: string | null; compensation_retirement_version: string | null }
 
 export function validateRegistrationBonusPolicy(body: unknown, now = Date.now()) {
   if (!body || typeof body !== 'object' || Array.isArray(body)) throw new Error('Enter a registration bonus policy.')
@@ -32,9 +32,10 @@ export async function registrationBonusPolicyReady(db: Pick<Prisma.TransactionCl
 export async function readRegistrationBonusDecision(tx: Prisma.TransactionClient, financialId: string): Promise<RegistrationBonusDecision> {
   // Compatibility while the additive migration is staged. No OFF setting is
   // available until the database can author and enforce its source snapshot.
-  if (!await registrationBonusPolicyReady(tx)) return { direct_referral_enabled: true, package_binary_enabled: true, bonus_policy_id: null }
+  if (!await registrationBonusPolicyReady(tx)) return { direct_referral_enabled: true, package_binary_enabled: true, bonus_policy_id: null, compensation_retirement_version: null }
   const [row] = await tx.$queryRaw<RegistrationBonusDecision[]>`
-    SELECT direct_referral_enabled,package_binary_enabled,bonus_policy_id::text
+    SELECT direct_referral_enabled,package_binary_enabled,bonus_policy_id::text,
+      to_jsonb(registration_financials)->>'compensation_retirement_version' AS compensation_retirement_version
     FROM public.registration_financials WHERE id=${financialId}::uuid
   `
   if (!row) throw new Error('The registration bonus decision could not be confirmed.')

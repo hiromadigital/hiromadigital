@@ -44,7 +44,7 @@ export async function createUnilevelDatabase(connection: string, applyMigration 
   let sequence = 0
   let scenario = 0
 
-  async function memberFixture(depth = 5, branch = false, binaryParent = false) {
+  async function memberFixture(depth = 5, branch = false, binaryParent = false, binaryFork = false) {
     scenario++
     const id = () => randomUUID()
     const adminId = id(), seller = id(), product = id(), packageId = id()
@@ -69,7 +69,9 @@ export async function createUnilevelDatabase(connection: string, applyMigration 
         await owner.query("INSERT INTO pins(id,pin_code,package_id,city_dist_id,generated_by,status,used_by) VALUES($1,$1,$2,$3,$4,'used',$5)", [pin, packageId, seller, adminId, key])
         await owner.query('INSERT INTO reseller_profiles(id,user_id,package_id,city_dist_id,pin_id) VALUES($1,$1,$2,$3,$4)', [key, packageId, seller, pin])
         await owner.query('INSERT INTO binary_tree_nodes(id,user_id,sponsor_id,parent_id,position) VALUES($1,$1,$2,$3,$4)',
-          [key, members[index + 1] ?? null, binaryParent && index === 0 ? members[1] : null, binaryParent && index === 0 ? 'left' : null])
+          [key, binaryFork && index<2 ? members[2] : members[index + 1] ?? null,
+            binaryFork && index<2 ? members[2] : binaryParent && index === 0 ? members[1] : null,
+            binaryFork && index<2 ? index===0?'left':'right' : binaryParent && index === 0 ? 'left' : null])
         await owner.query('INSERT INTO wallets(id,user_id,updated_at) VALUES($1,$1,now())', [key])
       }
       for (const [key, value] of Object.entries({ unilevel_levels: String(depth), product_binary_weekly_cutover: '2020-01-06', product_binary_pair_amount: '5' })) {

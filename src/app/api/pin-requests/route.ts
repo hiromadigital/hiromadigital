@@ -3,6 +3,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import { Prisma } from '@prisma/client'
 import { getCurrentUser } from '@/app/lib/auth'
 import prisma from '@/app/lib/prisma'
+import { getCompensationRetirement } from '@/app/lib/compensationRetirement'
 import { createRequiredAuditLog, getClientInfo } from '@/app/lib/auditLog'
 import { claimPendingPinRequestAndCreatePins } from '@/app/lib/pinRequestApproval'
 import {
@@ -155,6 +156,9 @@ export async function POST(req: NextRequest) {
     if (!pkg || !pkg.is_active) {
       return NextResponse.json({ error: 'Package not found or inactive.' }, { status: 400 })
     }
+    const retirement = await getCompensationRetirement(prisma)
+    if (retirement.active && package_id !== retirement.registration_package_id)
+      return NextResponse.json({ error: 'Legacy package tiers are retired for new PIN requests.' }, { status: 410 })
     const distributor = await prisma.distributorProfile.findUnique({
       where: { user_id: user.id },
       select: { dist_level: true, is_active: true },

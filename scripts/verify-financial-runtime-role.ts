@@ -24,6 +24,7 @@ const protectedTables = [
   "branch_product_sale_funding",
   "registration_bonus_policies",
   "registration_bonus_retentions",
+  "compensation_retirements",
   "financial_operation_receipts",
   "request_receipts",
   "pin_registration_product_snapshots",
@@ -101,6 +102,8 @@ const protectedTables = [
 ] as const;
 
 const protectedFinancialFunctions = [
+  "public.guard_recruitment_retirement()",
+  "public.guard_retired_product_matching()",
   "public.validate_registration_bonus_policy()",
   "public.verify_registration_bonus_policy_audit()",
   "public.capture_registration_bonus_policy()",
@@ -333,17 +336,20 @@ async function main() {
     }
 
     const bonusAccess = await client.query<{ safe: boolean }>(`
-      SELECT has_table_privilege(current_user,'public.registration_bonus_policies','SELECT,INSERT')
-        AND NOT has_any_column_privilege(current_user,'public.registration_bonus_policies','UPDATE')
+      SELECT has_table_privilege(current_user,'public.registration_bonus_policies','SELECT')
+        AND NOT has_any_column_privilege(current_user,'public.registration_bonus_policies','INSERT,UPDATE')
         AND NOT has_table_privilege(current_user,'public.registration_bonus_policies','DELETE,TRUNCATE')
         AND has_table_privilege(current_user,'public.registration_bonus_retentions','SELECT')
         AND NOT has_any_column_privilege(current_user,'public.registration_bonus_retentions','INSERT,UPDATE')
         AND NOT has_table_privilege(current_user,'public.registration_bonus_retentions','DELETE,TRUNCATE')
+        AND has_table_privilege(current_user,'public.compensation_retirements','SELECT')
+        AND NOT has_any_column_privilege(current_user,'public.compensation_retirements','INSERT,UPDATE')
+        AND NOT has_table_privilege(current_user,'public.compensation_retirements','DELETE,TRUNCATE')
         AND NOT EXISTS(SELECT 1 FROM pg_roles r CROSS JOIN unnest(ARRAY[
-          'public.registration_bonus_policies','public.registration_bonus_retentions']) AS t(name)
+          'public.registration_bonus_policies','public.registration_bonus_retentions','public.compensation_retirements']) AS t(name)
           WHERE r.rolname IN ('anon','authenticated') AND has_table_privilege(r.oid,t.name,'SELECT,INSERT,UPDATE,DELETE,TRUNCATE')) AS safe
     `);
-    if (!bonusAccess.rows[0]?.safe) throw new Error('Registration bonus policies require append-only owner writes, internal retention writes and no anonymous table access.');
+    if (!bonusAccess.rows[0]?.safe) throw new Error('Retirement policy/history must be read-only, retention writes internal, and anonymous table access denied.');
 
     const weeklyAccess = await client.query<{ name: string; safe: boolean }>(`
       SELECT name, has_table_privilege(current_user, name, 'SELECT')

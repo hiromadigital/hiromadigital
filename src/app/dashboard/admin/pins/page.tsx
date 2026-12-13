@@ -456,9 +456,8 @@ export default function PinsPage() {
                 <select value={form.pin_type} onChange={e => setForm({ ...form, pin_type: e.target.value, package_id: '', city_dist_id: '', upgrade_from_package_id: '' })}
                   className="w-full text-sm border border-[#0D1B3E]/15 rounded-xl px-3 py-2.5 outline-none focus:border-[#C9A84C] bg-[#f8f9fc]">
                   <option value="registration">New reseller registration PIN</option>
-                  <option value="upgrade">Package upgrade PIN</option>
                 </select>
-                <p className="mt-1 text-[10px] text-gray-400">Upgrade PINs use the exact price and products configured in Admin Packages.</p>
+                <p className="mt-1 text-[10px] text-gray-400">New registration PINs only. Package upgrades are retired; issued historical PINs remain recorded.</p>
               </div>
               {form.pin_type === 'upgrade' && (
                 <div>

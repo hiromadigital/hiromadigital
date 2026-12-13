@@ -54,7 +54,7 @@ export default function ProductsPage() {
     city_price:       '',
     branch_price:     '',
     reseller_price:   '',
-    pu_value:         '0',
+    pu_value:         '1',
     binary_eligible:  true,
     image_url:        '',
   })
@@ -93,7 +93,7 @@ export default function ProductsPage() {
 
   const openCreate = () => {
     setEditProduct(null)
-    setForm({ name: '', barcode: '', description: '', type: 'physical', srp: '', cost_price: '', regional_price: '', provincial_price: '', city_price: '', branch_price: '', reseller_price: '', image_url: '', pu_value: '0', binary_eligible: true })
+    setForm({ name: '', barcode: '', description: '', type: 'physical', srp: '', cost_price: '', regional_price: '', provincial_price: '', city_price: '', branch_price: '', reseller_price: '', image_url: '', pu_value: '1', binary_eligible: true })
     setFormError('')
     setFormSuccess('')
     setShowForm(true)
@@ -137,7 +137,7 @@ export default function ProductsPage() {
     const res = await fetch(url, {
       method,
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ ...(editProduct && { id: editProduct.id }), ...form }),
+      body: JSON.stringify({ ...(editProduct && { id: editProduct.id }), ...form, pu_value: form.binary_eligible ? '1' : form.pu_value }),
     })
     const data = await res.json()
 
@@ -453,12 +453,13 @@ export default function ProductsPage() {
                     <input
                       type="number"
                       min="0"
-                      value={form.pu_value}
+                      value={form.binary_eligible ? '1' : form.pu_value}
+                      readOnly={form.binary_eligible}
                       onChange={(e) => setForm({ ...form, pu_value: e.target.value })}
                       placeholder="0"
                       className="w-full bg-[#F0F2F8] border border-[#0D1B3E]/15 rounded-lg px-3 py-2 text-sm outline-none focus:border-[#C9A84C]"
                     />
-                    <p className="text-[10px] text-gray-400 mt-1">Points reseller earns per unit purchased</p>
+                    <p className="text-[10px] text-gray-400 mt-1">Each qualifying bottle carries 1 PU. One PU left plus one PU right forms one Product Binary pair.</p>
                   </div>
                   <div>
                     <label className="block text-xs text-gray-400 mb-1">Binary Eligible</label>

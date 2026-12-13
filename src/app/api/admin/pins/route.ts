@@ -4,6 +4,7 @@ import { PinStatus, Prisma } from '@prisma/client'
 import { createRequiredAuditLog, formatMemberId, getClientInfo } from '@/app/lib/auditLog'
 import { getCurrentUser } from '@/app/lib/auth'
 import prisma from '@/app/lib/prisma'
+import { getCompensationRetirement, UPGRADE_RETIRED_MESSAGE } from '@/app/lib/compensationRetirement'
 import {
   assertUpgradePinIssuanceEconomics,
   calculateUpgradeProductEconomics,
@@ -164,6 +165,9 @@ export async function POST(req: NextRequest) {
     if (!package_id || !city_dist_id || quantity == null) {
       return NextResponse.json({ error: 'All fields are required.' }, { status: 400 })
     }
+    const retirement = await getCompensationRetirement(prisma)
+    if (retirement.active && (pin_type === 'upgrade' || package_id !== retirement.registration_package_id))
+      return NextResponse.json({ error: UPGRADE_RETIRED_MESSAGE }, { status: 410 })
     if (pin_type !== 'registration' && pin_type !== 'upgrade') return NextResponse.json({ error: 'Invalid PIN type.' }, { status: 400 })
     if (pin_type === 'upgrade' && !upgrade_from_package_id) return NextResponse.json({ error: "Select the reseller's current package for an upgrade PIN." }, { status: 400 })
 

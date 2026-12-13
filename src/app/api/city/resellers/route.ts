@@ -4,6 +4,7 @@ import { getCurrentUser, hashPassword } from "@/app/lib/auth";
 import { createRequiredAuditLog, formatMemberId } from "@/app/lib/auditLog";
 import prisma from "@/app/lib/prisma";
 import { readRegistrationBonusDecision } from '@/app/lib/registrationBonusPolicy'
+import { getCompensationRetirement } from '@/app/lib/compensationRetirement'
 import { registrationStockError } from '@/app/lib/registrationStockError'
 import { readRegistrationFulfillment } from '@/app/lib/registrationFulfillmentCatalog'
 import {
@@ -156,9 +157,10 @@ export async function GET(req: NextRequest) {
         })
       : [];
 
+    const retirement = await getCompensationRetirement(prisma)
     const enrichedResellers = resellers.map((reseller) => ({
       ...reseller,
-      has_higher_package: packageOptions.some(
+      has_higher_package: !retirement.active && packageOptions.some(
         (pkg) => Number(pkg.pairing_bonus_value) > Number(reseller.reseller_profile?.package?.pairing_bonus_value || 0),
       ),
       upgrade_history: upgrades
@@ -1056,6 +1058,7 @@ export async function POST(req: NextRequest) {
           owner_id: user.id,
           performed_by_staff: Boolean(user.is_staff),
           registration_bonus_policy_id: bonusPolicy.bonus_policy_id,
+          compensation_retirement_version: bonusPolicy.compensation_retirement_version,
           direct_referral_enabled: bonusPolicy.direct_referral_enabled,
           package_binary_enabled: bonusPolicy.package_binary_enabled,
         },
