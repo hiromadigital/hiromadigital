@@ -6,7 +6,7 @@ Future reseller registrations earn no Direct Referral or Package Binary commissi
 
 Admin compensation settings become read-only retirement status. Silver/Gold remain readable history; new tier creation, non-Starter issuance and package upgrades are blocked. Existing unused upgrade PINs require a separately approved operational resolution; they are not automatically cancelled or refunded.
 
-Starter retains editable explicit registration customer pricing, City product allocation and included products. Historical name, legacy funding reference, recruitment bonus values and upgrade contracts are preserved. Existing PINs are not repriced. Equivalent unused-PIN bundle substitution retains its existing financial equivalence checks.
+Starter editing does not require the retirement migration: before cutover, only the uniquely identified existing Starter is editable. Pending cutover does not disable existing registration bonuses. Starter retains editable explicit registration customer pricing, City product allocation and included products. Historical name, legacy funding reference, recruitment bonus values and upgrade contracts are preserved. Existing PINs are not repriced. Equivalent unused-PIN bundle substitution retains its existing financial equivalence checks.
 
 ## Product Binary
 

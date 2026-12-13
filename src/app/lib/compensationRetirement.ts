@@ -14,3 +14,11 @@ export async function getCompensationRetirement(db: Pick<Prisma.TransactionClien
 }
 
 export const UPGRADE_RETIRED_MESSAGE = 'Package upgrades are retired. Your existing account, products and earned balances are preserved.'
+
+// Catalog editing is independent of activating the compensation cutover.
+// Before migration, allow only the uniquely identified existing Starter.
+export async function getEditableRegistrationPackageId(db: Pick<Prisma.TransactionClient, '$queryRaw'>, retirement: CompensationRetirement) {
+  if (retirement.registration_package_id) return retirement.registration_package_id
+  const rows = await db.$queryRaw<{ id: string }[]>`SELECT id::text FROM public.packages WHERE lower(btrim(name))='starter'`
+  return rows.length === 1 ? rows[0].id : null
+}

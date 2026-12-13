@@ -5,7 +5,7 @@ import { createRequiredAuditLog } from '@/app/lib/auditLog'
 import { NextRequest, NextResponse } from 'next/server'
 import { getCurrentUser } from '@/app/lib/auth'
 import prisma from '@/app/lib/prisma'
-import { getCompensationRetirement } from '@/app/lib/compensationRetirement'
+import { getCompensationRetirement, getEditableRegistrationPackageId } from '@/app/lib/compensationRetirement'
 import { PRODUCT_BINARY_BASE_POINTS, PRODUCT_BINARY_DEFAULT_THRESHOLDS, PRODUCT_BINARY_RANK_POINTS } from '@/app/lib/productBinaryQuarter'
 import { assertRegistrationPinFunding, PackageFundingConfigurationError } from '@/app/lib/packageUpgradeConfiguration'
 import { getProductBinaryDailyCap } from '@/app/lib/productBinaryPlan'
@@ -110,7 +110,7 @@ export async function GET(req: NextRequest) {
 
     return NextResponse.json({
       packages: packagesWithCap,
-      retirement,
+      retirement: {...retirement, registration_package_id: await getEditableRegistrationPackageId(prisma, retirement)},
       meta: { total, page, pageSize, totalPages: Math.max(1, Math.ceil(total / pageSize)) },
     })
   } catch (error) {

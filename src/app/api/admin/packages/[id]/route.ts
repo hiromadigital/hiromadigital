@@ -1,4 +1,4 @@
-import { getCompensationRetirement } from '@/app/lib/compensationRetirement'
+import { getCompensationRetirement, getEditableRegistrationPackageId } from '@/app/lib/compensationRetirement'
 import { retiredPackageInput, updateRetainedPackage } from '@/app/lib/retiredPackageEditing'
 import { registrationPackageConfig, validateRegistrationPackage } from '@/app/lib/registrationPackageConfiguration'
 import { withAdminActivity } from '@/app/lib/adminActivity'
@@ -29,8 +29,8 @@ export async function PUT(
 
     const { id } = await params
     const retirement = await getCompensationRetirement(prisma)
-    if (!retirement.active) return NextResponse.json({ error: 'Apply the approved product-compensation retirement migration before editing this package.' }, { status: 503 })
-    if (id !== retirement.registration_package_id) return NextResponse.json({ error: 'Legacy package tiers are read-only.' }, { status: 410 })
+    const editableId = await getEditableRegistrationPackageId(prisma, retirement)
+    if (id !== editableId) return NextResponse.json({ error: 'Legacy package tiers are read-only.' }, { status: 410 })
     const input = retiredPackageInput(await req.json())
     const pkg = await prisma.$transaction(async tx => {
       const result = await updateRetainedPackage(tx,id,input)
@@ -66,8 +66,8 @@ export async function PATCH(
     const { id } = await params
     const { is_active } = await req.json()
     const retirement = await getCompensationRetirement(prisma)
-    if (!retirement.active) return NextResponse.json({ error: 'The approved retirement migration is required.' }, { status: 503 })
-    if (id !== retirement.registration_package_id) return NextResponse.json({ error: 'Legacy package tiers are retired and cannot be activated.' }, { status: 410 })
+    const editableId = await getEditableRegistrationPackageId(prisma, retirement)
+    if (id !== editableId) return NextResponse.json({ error: 'Legacy package tiers are retired and cannot be activated.' }, { status: 410 })
     if (typeof is_active !== 'boolean') return NextResponse.json({ error: 'Choose a valid package status.' }, { status: 400 })
 
     await prisma.package.update({

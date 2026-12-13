@@ -222,7 +222,7 @@ export default function PackagesPage() {
   }
 
   const handleSubmit = async () => {
-    if (!editPkg || !retirement.active || editPkg.id !== retirement.registration_package_id) { setFormError('The approved retirement migration and retained registration package are required.'); return }
+    if (!editPkg || editPkg.id !== retirement.registration_package_id) { setFormError('Choose the editable registration package.'); return }
     if (!form.name || !Number.isFinite(effectivePinPrice) || effectivePinPrice <= 0) { setFormError('Please fill in all required registration pricing fields.'); return }
 
     setFormLoading(true)
@@ -286,7 +286,7 @@ export default function PackagesPage() {
         <label className="text-xs"><input type="checkbox" checked={showLegacy} onChange={e=>setShowLegacy(e.target.checked)} /> Show legacy tiers</label>
       </div>
 
-      {!retirement.active && <p role="status" className="mb-4 rounded-lg bg-amber-50 p-3 text-sm">The approved product-compensation retirement migration is required before editing. Existing package history is preserved.</p>}
+      {!retirement.active && <p role="status" className="mb-4 rounded-lg bg-amber-50 p-3 text-sm">Starter pricing and included products are editable. Recruitment compensation retirement is pending migration; existing live compensation rules remain in effect until cutover.</p>}
       {/* Package Cards */}
       {loading ? (
         <div className="flex items-center justify-center py-20">
@@ -355,10 +355,10 @@ export default function PackagesPage() {
 
                 {/* Actions */}
                 <div className="flex gap-2 pt-2 border-t border-[#0D1B3E]/5">
-                  {retirement.active && pkg.id===retirement.registration_package_id && <button onClick={() => openEdit(pkg)} className="flex-1 text-xs text-[#C9A84C] font-medium hover:underline">
+                  {pkg.id===retirement.registration_package_id && <button onClick={() => openEdit(pkg)} className="flex-1 text-xs text-[#C9A84C] font-medium hover:underline">
                     Edit
                   </button>}
-                  {retirement.active && pkg.id===retirement.registration_package_id && <button onClick={() => handleToggle(pkg.id, pkg.is_active)}
+                  {pkg.id===retirement.registration_package_id && <button onClick={() => handleToggle(pkg.id, pkg.is_active)}
                     className={`flex-1 text-xs font-medium hover:underline ${pkg.is_active ? 'text-red-400' : 'text-[#1a7a4a]'}`}>
                     {pkg.is_active ? 'Deactivate' : 'Activate'}
                   </button>}
