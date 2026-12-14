@@ -2,14 +2,8 @@ import type {Prisma} from '@prisma/client'
 import prisma from './prisma'
 import {memberActivation} from './memberActivation'
 
-// Staging stays off even if this build accidentally runs against the connected database.
-export function joinOrigin() {
-  if (process.env.NODE_ENV !== 'development' || !process.env.V3_JOIN_ORIGIN) return null
-  const url = new URL(process.env.DATABASE_URL!)
-  if (!['localhost','127.0.0.1'].includes(url.hostname) || url.pathname !== '/hiroma_v3_stage') return null
-  const origin = process.env.V3_JOIN_ORIGIN
-  return /^http:\/\/(localhost|127\.0\.0\.1):\d+$/.test(origin) ? origin : null
-}
+import {joinOrigin} from './v3Stage'
+export {joinOrigin}
 
 export async function findSponsor(username:string, db:Pick<Prisma.TransactionClient,'$queryRaw'>=prisma) {
   if (!joinOrigin() || !/^[a-z0-9_.-]{2,60}$/.test(username)) return null

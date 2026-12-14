@@ -154,6 +154,7 @@ export async function GET() {
     const response = NextResponse.json({
       user: {
         ...user,
+        v3_preview: Boolean(joinOrigin()),
         activation,
         guide_enabled: user.role === 'reseller' && !currentUser.is_staff && guideEligible(user.reseller_profile, activation),
         pos_receipt_identity: posReceiptIdentity,

@@ -1,3 +1,5 @@
+import {joinOrigin} from '@/app/lib/v3Stage'
+import {retiredApi, retiredPage} from '@/app/lib/v3Retirement'
 import { NextRequest, NextResponse } from 'next/server'
 import { portalNotFoundHtml } from '@/app/lib/portalNotFound'
 import { jwtVerify, type JWTPayload as JoseJWTPayload } from 'jose'
@@ -196,6 +198,15 @@ export async function proxy(req: NextRequest) {
   }
 
   // ── Allow API routes to handle their own auth ──
+  if (joinOrigin()) {
+    if (retiredApi(pathname, req.method)) {
+      return NextResponse.json({error:'This workflow is retired in the V3 preview.'},{status:410})
+    }
+    if (payload && retiredPage(pathname)) {
+      return NextResponse.redirect(new URL('/dashboard/'+pathname.split('/')[2],req.url))
+    }
+  }
+
   if (typeof payload?.id === 'string' && payload.id.startsWith('v3_')) {
     if (pathname === '/dashboard/reseller/digital-id') return NextResponse.redirect(new URL('/dashboard/reseller#id',req.url))
     if (pathname.startsWith('/dashboard/') && pathname !== '/dashboard/reseller')
