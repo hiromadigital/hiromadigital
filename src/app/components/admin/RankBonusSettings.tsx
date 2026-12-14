@@ -104,7 +104,7 @@ export default function RankBonusSettings() {
           <legend className="px-1">Milestone {index + 1}</legend>
           <label>Name<input className={input} required maxLength={60} value={bonus.name} onChange={event => edit(index, { name: event.target.value })} /></label>
           <label>Repeat-order bottles<input className={input} type="number" required min={1} max={1000000} value={bonus.bottles || ''} onChange={event => edit(index, { bottles: Number(event.target.value) })} /></label>
-          <label>Paid direct referrals<input className={input} type="number" required min={0} max={1000000} value={bonus.referrals} onChange={event => edit(index, { referrals: Number(event.target.value) })} /></label>
+          <label>Paid sponsored registrations<input className={input} type="number" required min={0} max={1000000} value={bonus.referrals} onChange={event => edit(index, { referrals: Number(event.target.value) })} /></label>
           <label>Additional bonus (₱)<input className={input} type="number" required min={0.01} max={1000000} step={0.01} value={bonus.amount || ''} onChange={event => edit(index, { amount: Number(event.target.value) })} /></label>
           <button type="button" className="justify-self-start text-red-700" onClick={() => setBonuses(rows => rows.filter((_, i) => i !== index))}>Remove milestone</button>
         </fieldset>)}

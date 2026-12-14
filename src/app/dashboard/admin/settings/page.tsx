@@ -6,8 +6,7 @@ import PasskeySettings from '@/app/components/security/PasskeySettings'
 import DistributorSecurityPinSettings from '@/app/components/security/DistributorSecurityPinSettings'
 import ProfilePhotoUploader from '@/app/components/profile/ProfilePhotoUploader'
 import ProductBinaryMatchSettings from '@/app/components/admin/ProductBinaryMatchSettings'
-import PackageBinaryCapSettings from '@/app/components/admin/PackageBinaryCapSettings'
-import PackageBinaryRewardSettings from '@/app/components/admin/PackageBinaryRewardSettings'
+import RegistrationBonusSettings from '@/app/components/admin/RegistrationBonusSettings'
 import { readSettingsResponse } from '@/app/lib/settingsResponse'
 
 // ============================================================
@@ -418,42 +417,15 @@ export default function SettingsPage() {
           <PasskeySettings />
         </SettingsSection>
 
-        <SettingsSection title="Package Binary cap" desc="Manage daily limits and unmatched points.">
-          <PackageBinaryCapSettings />
+        <SettingsSection title="Product-based compensation" desc="Registration bonus retirement and product-sales rules.">
+          <RegistrationBonusSettings />
         </SettingsSection>
-        <SettingsSection title="Product Binary matching" desc="Set the product units required on each leg.">
+        <SettingsSection title="product matching" desc="Set the product units required on each leg.">
           <ProductBinaryMatchSettings />
         </SettingsSection>
-        <SettingsSection title="Package Binary rewards" desc="Manage reward settings for packages.">
-          <PackageBinaryRewardSettings />
-        </SettingsSection>
 
-        <SettingsSection
-          title="Package Binary point expiry"
-          desc="Control how long unmatched left and right Package Binary points remain valid"
-        >
-          <div className="space-y-4">
-            <div className="grid gap-3 sm:grid-cols-3">
-              <div className="rounded-lg bg-[#F0F2F8] p-3"><p className="text-xs text-gray-400">Active unmatched points</p><p className="mt-1 font-bold text-[#0D1B3E]">{pointExpirySummary.active_points.toLocaleString()}</p></div>
-              <div className="rounded-lg bg-amber-50 p-3"><p className="text-xs text-amber-700">Expiring within 90 days</p><p className="mt-1 font-bold text-amber-800">{pointExpirySummary.expiring_next_90_days.toLocaleString()}</p></div>
-              <div className="rounded-lg bg-slate-50 p-3"><p className="text-xs text-gray-400">Lifetime expired points</p><p className="mt-1 font-bold text-[#0D1B3E]">{pointExpirySummary.expired_points.toLocaleString()}</p></div>
-            </div>
-            <div className="grid gap-3 sm:grid-cols-2">
-              <div>
-                <label className="mb-1 block text-xs text-gray-500">Expiry term in years</label>
-                <input type="number" min="1" max="20" step="1" value={pointExpiryYears} onChange={(event) => setPointExpiryYears(event.target.value)} className="w-full rounded-lg border border-[#0D1B3E]/15 bg-[#F0F2F8] px-3 py-2 text-sm text-[#0D1B3E] outline-none focus:border-[#C9A84C]" />
-              </div>
-              <div>
-                <label className="mb-1 block text-xs text-gray-500">Admin Security PIN</label>
-                <PasswordInput type="password" inputMode="numeric" maxLength={6} value={pointExpiryPin} onChange={(event) => setPointExpiryPin(event.target.value.replace(/\D/g, '').slice(0, 6))} placeholder="6-digit PIN" className="w-full rounded-lg border border-[#0D1B3E]/15 bg-[#F0F2F8] px-3 py-2 text-sm text-[#0D1B3E] outline-none focus:border-[#C9A84C]" />
-              </div>
-            </div>
-            <p className="text-xs leading-5 text-gray-500">The default is three years. A policy change recalculates the expiry date of all unexpired point lots from each lot’s original generation date. Previously expired points remain expired and auditable.</p>
-            {pointExpirySummary.due_pending_points > 0 && <p className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-800">{pointExpirySummary.due_pending_points.toLocaleString()} points have reached their expiry date and are queued for the daily expiry job. They cannot be used in a new pairing.</p>}
-            {pointExpiryError && <p className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-600">{pointExpiryError}</p>}
-            {pointExpiryMessage && <p className="rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs text-emerald-700">{pointExpiryMessage}</p>}
-            <button type="button" onClick={() => void handlePointExpirySave()} disabled={!pointExpiryReady || pointExpirySaving || pointExpiryPin.length !== 6} className="rounded-lg bg-[#0D1B3E] px-5 py-2.5 text-sm font-semibold text-white disabled:opacity-50">{pointExpirySaving ? 'Saving policy…' : 'Save point expiry policy'}</button>
-          </div>
+        <SettingsSection title="Legacy Package Binary balances" desc="Read-only historical balance information.">
+          <p className="text-sm">Existing unmatched points: {pointExpirySummary.active_points.toLocaleString()}. Historical expiry term: {pointExpiryYears} years. Retirement adds no new Package Binary volume and does not rewrite existing expiry or earned balances.</p>
         </SettingsSection>
 
         {/* Danger Zone */}

@@ -1,3 +1,7 @@
+import {StarterUnavailable,starterPricing} from '@/app/lib/starterPricing'
+import { randomUUID as newOrderId } from 'node:crypto'
+import { chargeCityLoad, LoadConflict } from '@/app/lib/cityLoad'
+import {memberActivation,activationCheckout} from '@/app/lib/memberActivation'
 import { Prisma } from '@prisma/client'
 import { NextRequest, NextResponse } from 'next/server'
 import { getCurrentUser } from '@/app/lib/auth'
@@ -463,6 +467,12 @@ export async function POST(req: NextRequest) {
             },
           },
         })
+        const activation=member ? await memberActivation(tx,member.id) : null
+        const pending=activation && !activation.activated_at
+        const loadSale=pending && owner?.distributor_profile?.dist_level==='city'
+        const hold=activationCheckout(activation,!!loadSale || owner?.distributor_profile?.dist_level==='branch',items)
+        if(loadSale && (requiresApproval || capturedOffline)) throw new LoadConflict('Activation purchases require online cash checkout. No load was deducted.')
+        if(hold) throw new Error('POS_ACTIVATION_HOLD')
         const receiptParts = RECEIPT.exec(receiptNumber)
         if (!receiptParts || receiptParts[1] !== locationCode(owner?.distributor_profile?.coverage_area || owner?.full_name) || receiptParts[2] !== terminal.receipt_code || receiptParts[3] !== receiptDateCode(localCreatedAt) || Number(receiptParts[4]) !== receiptSequence) throw new Error('POS_RECEIPT_INVALID')
         const products = await tx.product.findMany({
@@ -479,14 +489,14 @@ export async function POST(req: NextRequest) {
             city_price: true,
             branch_price: true,
             cost_price: true,
-            pu_value: true,
+            pu_value: true, binary_eligible:true,
           },
         })
         if (products.length !== items.length) throw new Error('POS_PRODUCT_INVALID')
         const productMap = new Map(products.map((product) => [product.id, product]))
         const orderItems = items.map((item) => {
           const product = productMap.get(item.product_id)!
-          const unitPrice = Number(customerType === 'member' ? product.reseller_price : product.price)
+          const unitPrice = Number(customerType === 'member' && !pending ? product.reseller_price : product.price)
           const unitCost = Number(owner?.distributor_profile?.dist_level === 'branch' ? product.branch_price : product.city_price || product.cost_price)
           if (!Number.isFinite(unitPrice) || unitPrice < 0 || !Number.isFinite(unitCost) || unitCost < 0) throw new Error('POS_PRICE_INVALID')
           return {
@@ -499,10 +509,21 @@ export async function POST(req: NextRequest) {
           }
         })
         const total = Math.round(orderItems.reduce((sum, item) => sum + item.subtotal, 0) * 100) / 100
+        if(body.expected_total!==undefined && Math.round(body.expected_total*100)!==Math.round(total*100))
+          throw new LoadConflict('Pricing changed. Verify the member and review the cart again.')
         const effectiveReceived = paymentSelection === 'cash' ? amountReceived : total
         if (total <= 0 || effectiveReceived < total) throw new Error('POS_PAYMENT_SHORT')
         const change = Math.round((effectiveReceived - total) * 100) / 100
 
+        const orderId=newOrderId()
+        if(loadSale && member){
+          const current=await starterPricing(tx)
+          if(body.expected_load_rate!==current.price-current.reseller_price)
+            throw new LoadConflict('The load rate changed. Verify the member again before taking payment.')
+          if(products.some(p=>Number(p.price)!==current.price || Number(p.city_price)!==current.city_price || Number(p.reseller_price)!==current.reseller_price || p.pu_value!==1 || !p.binary_eligible))
+            throw new LoadConflict('Choose eligible activation bottles with current City pricing.')
+          await chargeCityLoad(tx,user.id,actorId,member.id,orderId,scanProof,orderItems.reduce((sum,i)=>sum+i.quantity,0))
+        }
         await consumeAvailableStock(tx, user.id, orderItems)
         const stockAfter = new Map<string, number>()
         for (const item of orderItems) {
@@ -520,9 +541,10 @@ export async function POST(req: NextRequest) {
 
         const order = await tx.order.create({
           data: {
+            id: orderId,
             buyer_id: member?.id || user.id,
             seller_id: user.id,
-            order_type: 'offline',
+            order_type: 'offline', fulfillment_method: 'walk_in',
             status: requiresApproval ? 'processing' : 'delivered',
             total_amount: total,
             delivered_at: requiresApproval ? null : new Date(),
@@ -647,6 +669,7 @@ export async function POST(req: NextRequest) {
           where: { id: terminalId },
           data: { last_inventory_at: new Date(), last_synced_at: new Date() },
         })
+        if(loadSale) await tx.$executeRaw`SET CONSTRAINTS orders_qualify_product_binary IMMEDIATE`
         return { orderId: order.id, pendingReview: requiresApproval }
       },
       {
@@ -702,6 +725,8 @@ export async function POST(req: NextRequest) {
     }
     return NextResponse.json({ receipt, replayed: false, rewards_pending: rewardsPending, payment_pending: result.pendingReview }, { status: 201 })
   } catch (error) {
+    if(error instanceof StarterUnavailable) return Response.json({error:error.message},{status:409})
+    if(error instanceof LoadConflict) return NextResponse.json({error:error.message},{status:409})
     console.error('[POS FINALIZE]', error)
     const code = error instanceof Error ? error.message : ''
     if (code === 'POS_REPLAY' || (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2002')) {
@@ -733,6 +758,7 @@ export async function POST(req: NextRequest) {
       POS_SHIFT_INVALID: ['Your cashier shift is no longer open. Refresh the POS before accepting another sale.', 409],
       POS_RECEIPT_INVALID: ['The permanent receipt number does not belong to this POS terminal.', 409],
       POS_RECEIPT_UNRESERVED: ['This receipt sequence was not reserved for this POS terminal. Reconnect and refresh before accepting another sale.', 409],
+      POS_ACTIVATION_HOLD: ['Check the remaining activation bottles before checkout.',409],
       POS_MEMBER_INVALID: ['The selected member is inactive or no longer valid. Verify the member again.', 409],
       POS_PAYMENT_INVALID: ['The selected payment method is no longer available.', 409],
       POS_PAYMENT_REFERENCE_REQUIRED: ['Enter the payment reference before completing this non-cash sale.', 400],
@@ -744,7 +770,7 @@ export async function POST(req: NextRequest) {
     const response = responses[code]
     return NextResponse.json(
       {
-        error: response?.[0] || 'The sale could not be completed safely. No stock was changed.',
+        error: response?.[0] || 'Unable to confirm checkout. Check receipts and wallet history before starting another sale.',
       },
       { status: response?.[1] || 500 },
     )

@@ -16,9 +16,9 @@ const CEB_GENERAL_SUGGESTIONS = [
   'Unsa inyong available perfumes?',
   'Pila akong active support tickets?',
   'Unsaon pag-secure sa akong account?',
-  'Unsaon pag-earn sa direct referral?',
+  'Asa makita ang akong commission history?',
   'Giunsa pag-work ang binary commission?',
-  'Unsa ang Product Binary?',
+  'Unsa ang Product Matching Rewards?',
 ]
 
 const CEB_RELATED_SUGGESTIONS: Record<string, string[]> = {
@@ -28,22 +28,21 @@ const CEB_RELATED_SUGGESTIONS: Record<string, string[]> = {
   products: ['Pila ang reseller price?', 'Unsa inyong available perfumes?', 'Unsa ang SRP ug reseller price?', 'Asa ko maka-order og products?'],
   rank: ['Unsa akong current rank?', 'Pila akong total points?', 'Unsaon pag-rank up?', 'Unsa ang requirements sa next rank?'],
   points: ['Pila akong total points?', 'Unsa akong current rank?', 'Asa makita ang Rank Advancement?', 'Giunsa pag-compute ang points?'],
-  'network-stats': ['Pila akong left ug right network?', 'Pila tanan akong downlines?', 'Asa makita ang Team Structure?', 'Unsa kalainan sa sponsor ug placement?'],
-  network: ['Pila akong left ug right network?', 'Asa makita ang akong affiliates?', 'Unsa kalainan sa sponsor ug placement?', 'Giunsa pag-work ang binary network?'],
+  'network-stats': ['Pila akong left ug right network?', 'Pila tanan akong team members?', 'Asa makita ang Team Structure?', 'Unsa kalainan sa referrer ug placement?'],
+  network: ['Pila akong left ug right network?', 'Asa makita ang akong affiliates?', 'Unsa kalainan sa referrer ug placement?', 'Giunsa pag-work ang binary network?'],
   security: ['Unsaon pag-register niini nga device?', 'Unsa kalainan sa passkey ug Security PIN?', 'Unsaon pag-change sa Security PIN?', 'Unsaon pag-recover sa account?'],
   support: ['Pila akong active support tickets?', 'Asa makita ang ticket status?', 'Unsaon paghimo og support ticket?', 'Unsaon pag-reply sa support ticket?'],
   package: ['Unsa akong current package?', 'Unsa ang benefits sa akong package?', 'Unsaon pag-upgrade sa package?', 'Unsa ang package daily caps?'],
-  commission: ['Pila akong total earned?', 'Unsa ang direct referral?', 'Giunsa pag-work ang binary commission?', 'Unsa ang Product Binary?'],
-  'direct-referral': ['Unsa ang direct referral?', 'Kanus-a mahimong flashout ang referral?', 'Pila akong total earned?', 'Unsa ang package referral value?'],
+  commission: ['Pila akong total earned?', 'Unsa ang Team Sales Commission?', 'Giunsa pag-work ang binary commission?', 'Unsa ang Product Matching Rewards?'],
   binary: ['Giunsa pag-work ang binary commission?', 'Unsa ang left ug right carryover?', 'Kanus-a mahimong flashout ang binary?', 'Pila akong left ug right network?'],
-  'product-binary': ['Unsa ang Product Binary?', 'Pila ang Product Binary pair value?', 'Unsa ang PU?', 'Giunsa pag-apekto sa rank ang pair value?'],
+  'product-binary': ['Unsa ang Product Matching Rewards?', 'Pila ang Product Matching Rewards pair value?', 'Unsa ang PU?', 'Unsaon pagkalkula sa weekly reward?'],
 }
 
 const EN_GENERAL_SUGGESTIONS = [
   'What is my wallet balance?', 'What are my rank and points?', 'Where are my orders?',
   'Do I have a pending payout?', 'How many members are on my left and right legs?',
   'What is my current package?', 'What perfumes are available?', 'How many active support tickets do I have?',
-  'How do I secure my account?', 'How does direct referral work?', 'How does binary commission work?', 'What is Product Binary?',
+  'How do I secure my account?', 'How does Team Sales Commission work?', 'How does binary commission work?', 'How do Product Matching Rewards work?',
 ]
 
 const EN_RELATED_SUGGESTIONS: Record<string, string[]> = {
@@ -53,17 +52,17 @@ const EN_RELATED_SUGGESTIONS: Record<string, string[]> = {
   products: ['What is the reseller price?', 'What perfumes are available?', 'What is the difference between SRP and reseller price?', 'Where can I order products?'],
   rank: ['What is my current rank?', 'How many points do I have?', 'How do I rank up?', 'What is required for the next rank?'],
   points: ['How many points do I have?', 'What is my current rank?', 'Where is Rank Advancement?', 'How are points calculated?'],
-  'network-stats': ['How many members are on my left and right legs?', 'How many downlines do I have?', 'Where is my Team Structure?', 'What is the difference between sponsor and placement?'],
+  'network-stats': ['How many members are on my left and right legs?', 'How many team members do I have?', 'Where is my Team Structure?', 'What is the difference between referrer and placement?'],
   security: ['How do I register this device?', 'What is the difference between a passkey and Security PIN?', 'How do I change my Security PIN?', 'How do I recover my account?'],
   support: ['How many active support tickets do I have?', 'Where can I see ticket status?', 'How do I create a support ticket?', 'How do I reply to a ticket?'],
-  commission: ['What is my total earned?', 'How does direct referral work?', 'How does binary commission work?', 'What is Product Binary?'],
+  commission: ['What is my total earned?', 'How does Team Sales Commission work?', 'How does binary commission work?', 'How do Product Matching Rewards work?'],
 }
 
 const TL_GENERAL_SUGGESTIONS = [
   'Magkano ang wallet balance ko?', 'Ano ang rank at points ko?', 'Nasaan ang orders ko?',
   'May pending payout ba ako?', 'Ilan ang members sa left at right legs ko?', 'Ano ang current package ko?',
   'Anong perfumes ang available?', 'Ilan ang active support tickets ko?',
-  'Paano ko ise-secure ang account ko?', 'Paano gumagana ang direct referral?', 'Paano gumagana ang binary commission?', 'Ano ang Product Binary?',
+  'Paano ko ise-secure ang account ko?', 'Paano gumagana ang Team Sales Commission?', 'Paano gumagana ang binary commission?', 'Ano ang Product Matching Rewards?',
 ]
 
 const TL_RELATED_SUGGESTIONS: Record<string, string[]> = {

@@ -1,0 +1,46 @@
+import {getCurrentUser} from '@/app/lib/auth'
+import prisma from '@/app/lib/prisma'
+import {previewOrigin} from '@/app/lib/v3Stage'
+
+export async function GET(req:Request){
+  const origin=previewOrigin()
+  const user=origin && await getCurrentUser()
+  if(!user || !user.id.startsWith('v3_') || user.role!=='reseller' || user.is_staff)
+    return new Response(null,{status:403})
+  const page=Number(new URL(req.url).searchParams.get('page')??1)
+  if(!Number.isSafeInteger(page)||page<1||page>1000000) return new Response(null,{status:400})
+  // One snapshot for summary and details. Never post simulated amounts to wallets.
+  const [report]=await prisma.$queryRaw<object[]>`
+    WITH history AS (
+      SELECT u.username, o.outlet, o.quantity, o.unit_price, o.request_id,
+        greatest(c.paid_at,c.completed_at) AS purchased,
+        c.reversed_at IS NOT NULL AS reversed,
+        e.amount+coalesce(rev.amount,0) AS affiliate,
+        e.override_amount+coalesce(rev.override_amount,0) AS sponsorship,
+        e.pool_amount+coalesce(rev.pool_amount,0) AS contribution
+      FROM v3_affiliate_events e JOIN users u ON u.id=e.buyer_id
+      JOIN v3_preview_orders o ON o.member_id=e.buyer_id AND o.request_id=e.request_id
+      JOIN v3_preview_receipts c ON c.member_id=o.member_id AND c.request_id=o.request_id
+      LEFT JOIN v3_affiliate_events rev ON rev.buyer_id=e.buyer_id AND rev.request_id=e.request_id AND rev.event_kind='reversal'
+      WHERE e.sponsor_id=${user.id} AND e.event_kind='sale'
+    ), pool AS (
+      SELECT * FROM v3_monthly_performance WHERE sponsor_id=${user.id}
+      AND period=date_trunc('month',now() AT TIME ZONE 'Asia/Manila')::date
+    )
+    SELECT m.verified_bottles>=5 AS unlocked,
+      (SELECT count(*)::int FROM history) AS count,
+      (SELECT coalesce(sum(affiliate),0)::text FROM history) AS affiliate,
+      (SELECT coalesce(sum(sponsorship),0)::text FROM history) AS sponsorship,
+      (SELECT coalesce(sum(centavos),0)::text FROM v3_pool_awards WHERE member_id=m.user_id) AS awarded,
+      (SELECT json_build_object('directs',active_directs,'bottles',bottles,'shares',shares,
+        'estimate',estimated_centavos,'funded',funded) FROM pool) AS pool,
+      (SELECT json_agg(a) FROM (SELECT to_char(period,'YYYY-MM') AS period,shares,centavos
+        FROM v3_pool_awards WHERE member_id=m.user_id ORDER BY period DESC LIMIT 12) a) AS awards,
+      coalesce((SELECT json_agg(t) FROM (
+         SELECT username,outlet,quantity,unit_price,purchased,reversed,affiliate+sponsorship AS reward,contribution FROM history
+         ORDER BY purchased DESC,username,request_id LIMIT 10 OFFSET ${(page-1)*10}
+      ) t),'[]'::json) AS rows
+    FROM v3_memberships m WHERE m.user_id=${user.id}`
+  if(!report)return new Response(null,{status:403})
+  return Response.json(report,{headers:{'Cache-Control':'private, no-store'}})
+}

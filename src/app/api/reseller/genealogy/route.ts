@@ -1,3 +1,4 @@
+import {pendingActivation} from '@/app/lib/pendingActivation'
 import { NextRequest, NextResponse } from 'next/server'
 import { Prisma, TreePosition } from '@prisma/client'
 import { getCurrentUser } from '@/app/lib/auth'
@@ -24,6 +25,7 @@ function parseJoinedDateSearch(value: string) {
 export async function GET(req: NextRequest) {
   try {
     const user = await getCurrentUser()
+    if (user?.role==='reseller' && await pendingActivation(user.id)) return Response.json({error:'Complete your membership activation first.'},{status:403})
     if (!user || user.role !== 'reseller') {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
     }

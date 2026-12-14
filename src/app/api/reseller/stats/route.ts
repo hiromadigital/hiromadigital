@@ -1,3 +1,4 @@
+import {pendingActivation} from '@/app/lib/pendingActivation'
 import { availableWalletBalance, lifetimeResellerEarningsQuery } from '@/app/lib/resellerEarnings'
 import { NextResponse } from 'next/server'
 import { getCurrentUser } from '@/app/lib/auth'
@@ -12,6 +13,7 @@ import { getDailyInspiration, getManilaDate } from '@/app/lib/dailyInspiration'
 export async function GET() {
   try {
     const user = await getCurrentUser()
+    if (user?.role==='reseller' && await pendingActivation(user.id)) return Response.json({error:'Complete your membership activation first.'},{status:403})
     if (!user || user.role !== 'reseller') {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
     }

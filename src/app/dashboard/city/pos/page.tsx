@@ -65,6 +65,9 @@ type Bootstrap = {
 };
 
 type Member = {
+  pending?: boolean;
+  rate?: number | null;
+  load?: number | null;
   id: string;
   member_id: string | null;
   username: string;
@@ -498,6 +501,7 @@ export default function PointOfSalePage() {
   const [customerType, setCustomerType] = useState<CustomerType>("non_member");
   const [selectedMember, setSelectedMember] = useState<Member | null>(null);
   const [memberScanProof, setMemberScanProof] = useState("");
+  const [verifying,setVerifying]=useState(false)
   const [showMemberScanner, setShowMemberScanner] = useState(false);
   const [showRewardClaims, setShowRewardClaims] = useState(false);
   const [customerName, setCustomerName] = useState("");
@@ -711,7 +715,7 @@ export default function PointOfSalePage() {
         .map((product) => {
           const quantity = cart[product.product_id];
           const unitPrice =
-            customerType === "member"
+            customerType === "member" && !selectedMember?.pending
               ? product.reseller_price
               : product.srp_price;
           return {
@@ -721,17 +725,19 @@ export default function PointOfSalePage() {
             subtotal: quantity * unitPrice,
           };
         }) || [],
-    [cart, customerType, data?.catalog],
+    [cart, customerType, data?.catalog,selectedMember?.pending],
   );
   const total = useMemo(
     () => cartRows.reduce((sum, row) => sum + row.subtotal, 0),
     [cartRows],
   );
+  const wallet = customerType==='member' && selectedMember?.pending ? selectedMember.load ?? null : null
+  const charge = (selectedMember?.rate ?? 0)*cartRows.reduce((sum,r)=>sum+r.quantity,0)
   const received = Number(amountReceived) || 0;
   const isCash = paymentMethod === "cash";
   const customerReady =
     customerType === "non_member" || Boolean(selectedMember && memberScanProof);
-  const paymentReady = isCash
+  const paymentReady = wallet!==null && (!online || !isCash || wallet<charge) ? false : isCash
     ? received >= total && total > 0
     : total > 0 && paymentReference.trim().length > 0;
 
@@ -913,11 +919,13 @@ export default function PointOfSalePage() {
       shift_id: data.open_shift.id,
       customer_type: customerType,
       member_id: selectedMember?.id || null,
+      expected_load_rate: selectedMember?.rate ?? null,
       scan_proof: customerType === "member" ? memberScanProof : null,
       customer_name: customerName,
       payment_method: paymentMethod,
       payment_reference: isCash ? null : paymentReference,
       captured_offline: !online,
+      expected_total: total,
       amount_received: isCash ? received : total,
       items: cartRows.map((row) => ({
         product_id: row.product_id,
@@ -1223,6 +1231,9 @@ export default function PointOfSalePage() {
                           <span className="text-xs font-bold uppercase text-green-700">
                             Digital ID verified
                           </span>
+                          {wallet!==null && <p className={wallet<charge?'text-sm text-red-700':'text-sm text-slate-700'}>
+                            Online cash only · Load ₱{wallet} · Required ₱{charge} · {wallet<charge?'Add ₱'+(charge-wallet)+' before taking payment.':'Remaining ₱'+(wallet-charge)}
+                          </p>}
                           <b className="mt-1 block text-sm text-[#071638]">
                             {selectedMember.full_name}
                           </b>
@@ -1261,6 +1272,28 @@ export default function PointOfSalePage() {
                         >
                           ▣ Scan Digital ID QR
                         </button>
+                        {online && <details className="mt-3 text-sm">
+                          <summary className="cursor-pointer font-medium">Verify by username and Member ID</summary>
+                          <div className="mt-2 grid gap-2">
+                            <input className="rounded-lg border bg-white p-2" aria-label="Username" placeholder="@username" autoComplete="off"/>
+                            <input className="rounded-lg border bg-white p-2" aria-label="Member ID" placeholder="HRM-YYYY-000000" autoComplete="off"/>
+                            <button type="button" className="rounded-lg bg-[#0d1b3e] p-2 text-white" disabled={verifying} onClick={async e=>{
+                              const fields=e.currentTarget.parentElement!.querySelectorAll('input')
+                              const username=fields[0].value.trim().replace(/^@/,'')
+                              const id=fields[1].value.trim()
+                              if(!username||!id){setError('Enter the username and Member ID.');return}
+                              setVerifying(true)
+                              try{
+                                const qs=new URLSearchParams({member_id:id,username})
+                                const response=await fetch('/api/city/orders/reseller-orders?'+qs,{cache:'no-store'})
+                                const data=await response.json()
+                                if(!response.ok||!data.scan_proof){setError(data.error||'Check the Member ID and username.');return}
+                                setSelectedMember(data.reseller);setMemberScanProof(data.scan_proof);setError('')
+                              }catch{setError('Unable to verify the member. Please reconnect.')}
+                              finally{setVerifying(false)}
+                            }}>Verify member</button>
+                          </div>
+                        </details>}
                         {!online ? (
                           <p className="mt-2 text-xs font-semibold text-amber-700">
                             Reconnect to verify a member. Offline sales are
@@ -1328,7 +1361,7 @@ export default function PointOfSalePage() {
                 <div className="mt-3 space-y-2">
                   {filteredProducts.map((product) => {
                     const price =
-                      customerType === "member"
+                      customerType === "member" && !selectedMember?.pending
                         ? product.reseller_price
                         : product.srp_price;
                     const quantity = cart[product.product_id] || 0;

@@ -1,5 +1,7 @@
+import { pendingSponsorMessage } from '@/app/lib/sponsorMessage'
 import { NextRequest, NextResponse } from 'next/server'
 import { getCurrentUser } from '@/app/lib/auth'
+import { memberActivation } from '@/app/lib/memberActivation'
 import prisma from '@/app/lib/prisma'
 
 export async function GET(req: NextRequest) {
@@ -34,6 +36,11 @@ export async function GET(req: NextRequest) {
         { error: 'Referrer not found.' },
         { status: 404 }
       )
+    }
+
+    const activation = await memberActivation(prisma, referrerUser.id)
+    if (activation && !activation.activated_at) {
+      return NextResponse.json({ error: pendingSponsorMessage }, { status: 409 })
     }
 
     const nodes = await prisma.binaryTreeNode.findMany({

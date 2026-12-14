@@ -39,7 +39,7 @@ export default function SponsorExplorer({endpoint,initialRoot=''}:{endpoint:stri
       <nav aria-label="Sponsor navigation" className="mt-3 flex flex-wrap items-center gap-2 text-xs">
         {trail.map((item,index)=><button key={`${item.id}-${index}`} type="button" disabled={index===trail.length-1} onClick={()=>{setTrail(trail.slice(0,index+1));setPage(1);setSearch('')}} className="rounded-lg border px-3 py-2 disabled:bg-slate-100">{index===0?'Starting member':item.label}{index<trail.length-1?' →':''}</button>)}
       </nav>
-      <label className="mt-4 block text-xs font-semibold">Search this member’s direct referrals
+      <label className="mt-4 block text-xs font-semibold">Search this member’s sponsored members
         <input value={search} onChange={e=>{setSearch(e.target.value);setPage(1)}} maxLength={100} placeholder="Name, username or member ID" className="mt-1 block w-full rounded-lg border px-3 py-2.5 text-sm sm:max-w-md" />
       </label>
     </div>
@@ -49,8 +49,8 @@ export default function SponsorExplorer({endpoint,initialRoot=''}:{endpoint:stri
         <p className="mb-2 text-center text-xs font-semibold uppercase text-slate-500">Selected member · Level {trail.length-1} from starting member</p>
         <Member member={data.root} />
         <div aria-hidden="true" className="mx-auto h-8 w-px bg-slate-300" />
-        <div className="mb-4 border-t border-slate-300 pt-3 text-center text-sm font-semibold">Direct referrals ({data.root.direct_referrals})</div>
-        {!data.children.length?<p className="py-8 text-center text-sm text-slate-500">{search?'No matching direct referrals.':'No direct referrals recorded for this member.'}</p>
+        <div className="mb-4 border-t border-slate-300 pt-3 text-center text-sm font-semibold">Referred members ({data.root.direct_referrals})</div>
+        {!data.children.length?<p className="py-8 text-center text-sm text-slate-500">{search?'No matching sponsored members.':'No sponsored members recorded for this member.'}</p>
           :<div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">{data.children.map(member=><Member key={member.user_id} member={member} onOpen={()=>open(member)} />)}</div>}
         <div className="mt-5 flex items-center justify-center gap-4 text-sm">
           <button type="button" disabled={page<=1} onClick={()=>setPage(p=>p-1)} className="rounded-lg border bg-white px-4 py-2 disabled:opacity-40">Previous</button>
@@ -58,7 +58,7 @@ export default function SponsorExplorer({endpoint,initialRoot=''}:{endpoint:stri
           <button type="button" disabled={!data.hasMore} onClick={()=>setPage(p=>p+1)} className="rounded-lg border bg-white px-4 py-2 disabled:opacity-40">Next</button>
         </div>
       </div>:null}
-    <p className="border-t p-4 text-xs text-slate-500">Read-only view. Opening a member does not change sponsorship, placement, points or commissions. Each page shows up to 12 direct referrals.</p>
+    <p className="border-t p-4 text-xs text-slate-500">Read-only view. Opening a member does not change sponsorship, placement, points or commissions. Each page shows up to 12 sponsored members.</p>
   </section>
 }
 function Member({member,onOpen}:{member:SponsorMember;onOpen?:()=>void}) {
@@ -69,7 +69,7 @@ function Member({member,onOpen}:{member:SponsorMember;onOpen?:()=>void}) {
       <div><dt className="text-slate-400">Status</dt><dd className="capitalize">{member.status}</dd></div>
       <div><dt className="text-slate-400">Joined</dt><dd>{new Date(member.created_at).toLocaleDateString('en-PH',{timeZone:'Asia/Manila'})}</dd></div>
       <div><dt className="text-slate-400">Package / rank</dt><dd>{member.package_name || 'No package'}{member.rank?` · ${member.rank}`:''}</dd></div>
-      <div><dt className="text-slate-400">Direct referrals</dt><dd>{member.direct_referrals}</dd></div>
+      <div><dt className="text-slate-400">Referred members</dt><dd>{member.direct_referrals}</dd></div>
       <div><dt className="text-slate-400">Sponsor</dt><dd className="break-all">{member.sponsor_username?`@${member.sponsor_username}`:'Not recorded'}</dd></div>
       <div><dt className="text-slate-400">Placement parent</dt><dd className="break-all">{member.placement_parent_username?`@${member.placement_parent_username}`:'Not recorded'}</dd></div>
     </dl>

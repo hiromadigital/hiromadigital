@@ -44,7 +44,7 @@ export async function createUnilevelDatabase(connection: string, applyMigration 
   let sequence = 0
   let scenario = 0
 
-  async function memberFixture(depth = 5, branch = false, binaryParent = false) {
+  async function memberFixture(depth = 5, branch = false, binaryParent = false, binaryFork = false, forkUpline = false) {
     scenario++
     const id = () => randomUUID()
     const adminId = id(), seller = id(), product = id(), packageId = id()
@@ -69,7 +69,9 @@ export async function createUnilevelDatabase(connection: string, applyMigration 
         await owner.query("INSERT INTO pins(id,pin_code,package_id,city_dist_id,generated_by,status,used_by) VALUES($1,$1,$2,$3,$4,'used',$5)", [pin, packageId, seller, adminId, key])
         await owner.query('INSERT INTO reseller_profiles(id,user_id,package_id,city_dist_id,pin_id) VALUES($1,$1,$2,$3,$4)', [key, packageId, seller, pin])
         await owner.query('INSERT INTO binary_tree_nodes(id,user_id,sponsor_id,parent_id,position) VALUES($1,$1,$2,$3,$4)',
-          [key, members[index + 1] ?? null, binaryParent && index === 0 ? members[1] : null, binaryParent && index === 0 ? 'left' : null])
+          [key, binaryFork && index<2 ? members[2] : members[index + 1] ?? null,
+            forkUpline && index===2 ? members[3] : binaryFork && index<2 ? members[2] : binaryParent && index === 0 ? members[1] : null,
+            forkUpline && index===2 ? 'left' : binaryFork && index<2 ? index===0?'left':'right' : binaryParent && index === 0 ? 'left' : null])
         await owner.query('INSERT INTO wallets(id,user_id,updated_at) VALUES($1,$1,now())', [key])
       }
       for (const [key, value] of Object.entries({ unilevel_levels: String(depth), product_binary_weekly_cutover: '2020-01-06', product_binary_pair_amount: '5' })) {
@@ -78,7 +80,7 @@ export async function createUnilevelDatabase(connection: string, applyMigration 
       await owner.query('SET LOCAL session_replication_role=origin; COMMIT')
     } catch (error) { await owner.query('ROLLBACK'); throw error }
 
-    async function order(buyer: string, quantity: number, paid = true, source = seller) {
+    async function order(buyer: string, quantity: number, paid = true, source = seller, price = 183) {
       let key = id()
       // The restored generator uses only six MD5 characters. These tests target
       // settlement, so avoid an unrelated random order-number collision while
@@ -92,8 +94,8 @@ export async function createUnilevelDatabase(connection: string, applyMigration 
       }
       await runtime.query('BEGIN')
       try {
-        await runtime.query("INSERT INTO orders(id,buyer_id,seller_id,order_type,total_amount,pickup_scheduled_at,pickup_schedule_timezone) VALUES($1,$2,$3,'online',$4,now()+interval '1 day','Asia/Manila')", [key, buyer, source, quantity * 183])
-        await runtime.query('INSERT INTO order_items(id,order_id,product_id,quantity,unit_price,subtotal) VALUES($1,$2,$3,$4,183,$5)', [id(), key, product, quantity, quantity * 183])
+        await runtime.query("INSERT INTO orders(id,buyer_id,seller_id,order_type,total_amount,pickup_scheduled_at,pickup_schedule_timezone) VALUES($1,$2,$3,'online',$4,now()+interval '1 day','Asia/Manila')", [key, buyer, source, quantity * price])
+        await runtime.query('INSERT INTO order_items(id,order_id,product_id,quantity,unit_price,subtotal) VALUES($1,$2,$3,$4,$5,$6)', [id(), key, product, quantity, price, quantity * price])
         await runtime.query("UPDATE orders SET status='delivered',payment_status=$2::text,paid_at=CASE WHEN $2='paid' THEN now() END,delivered_at=now() WHERE id=$1", [key, paid ? 'paid' : 'unpaid'])
         await runtime.query('COMMIT')
       } catch (error) { await runtime.query('ROLLBACK'); throw error }

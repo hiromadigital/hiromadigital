@@ -57,10 +57,10 @@ const fmtShort = (n: number) => {
 const titleCase = (value: string) => value.replace(/\b\w/g, (letter) => letter.toUpperCase())
 
 const COMM_LABELS: Record<string, string> = {
-  direct_referral: 'Direct Referral',
-  binary_pairing:  'Binary Pairing',
-  sponsor_point:   'Product Binary',
-  multilevel:      'Unilevel',
+  direct_referral: 'Registration bonus (legacy)',
+  binary_pairing:  'Package pairing (legacy)',
+  sponsor_point:   'Product Matching Rewards',
+  multilevel:      'Team Sales Commission',
 }
 const COMM_COLORS: Record<string, string> = {
   direct_referral: '#3b82f6',
@@ -236,14 +236,6 @@ export default function ResellerDashboardPage() {
   const leftLifetimePoints = stats.tree?.left_lifetime_points ?? 0
   const rightLifetimePoints = stats.tree?.right_lifetime_points ?? 0
   const rightCount    = stats.tree?.right_count      || 0
-  const refToday      = stats.referrals?.today       || 0
-  const refCap        = stats.referrals?.cap         || 10
-  const refCapEnabled = stats.referrals?.cap_enabled !== false
-  const refRemaining  = stats.referrals?.remaining   || 0
-  const totalEarned   = (stats.commission_summary?.direct_referral?.amount || 0)
-    + (stats.commission_summary?.binary_pairing?.amount  || 0)
-    + (stats.commission_summary?.sponsor_point?.amount   || 0)
-    + (stats.commission_summary?.multilevel?.amount      || 0)
 
 
   // Rank
@@ -267,15 +259,12 @@ export default function ResellerDashboardPage() {
 
   // Donut data
   const donutData = [
-    { label: 'Direct Referral', value: stats.commission_summary?.direct_referral?.amount || 0, color: COMM_COLORS.direct_referral },
-    { label: 'Binary Pairing',  value: stats.commission_summary?.binary_pairing?.amount  || 0, color: COMM_COLORS.binary_pairing  },
-    { label: 'Product Binary',   value: stats.commission_summary?.sponsor_point?.amount   || 0, color: COMM_COLORS.sponsor_point   },
-    { label: 'Unilevel', value: stats.commission_summary?.multilevel?.amount || 0, color: COMM_COLORS.multilevel },
+    { label: 'Product Matching Rewards',   value: stats.commission_summary?.sponsor_point?.amount   || 0, color: COMM_COLORS.sponsor_point   },
+    { label: 'Team Sales Commission', value: stats.commission_summary?.multilevel?.amount || 0, color: COMM_COLORS.multilevel },
   ].filter(d => d.value > 0)
 
+  const totalEarned = donutData.reduce((sum, item) => sum + item.value, 0)
   const firstName        = stats.user.full_name.split(' ')[0]
-  const directBonus      = stats.package?.direct_referral_bonus || 0
-  const potentialEarnings = refRemaining * directBonus
 
   return (
     <>
@@ -339,13 +328,9 @@ export default function ResellerDashboardPage() {
           </div>
           <div className={styles.premiumHeroCards}>
             <article className={styles.potentialCard}>
-              <span>🎁 Today&apos;s Potential Earnings</span>
-              <strong>{fmt(potentialEarnings)}</strong>
-              <small><b>{refRemaining} referrals</b> to earn {fmt(directBonus)} more!</small>
-              <div className={styles.miniChart} aria-hidden="true">
-                <i /><i /><i /><i /><i /><i /><i />
-              </div>
-              <div className={styles.earningProgress}><i style={{ width: `${Math.min(100, (refToday / Math.max(1, refCap)) * 100)}%` }} /></div>
+              <span>🎁 Product Earnings</span>
+              <strong>{fmt(totalEarned)}</strong>
+              <small>Product Matching Rewards and Team Sales Commission</small>
             </article>
             <article className={styles.balanceCard}>
               <span>▣ Available Wallet Balance</span>
@@ -368,29 +353,20 @@ export default function ResellerDashboardPage() {
           <div className={styles.premiumLeft}>
             <section className={`${styles.premiumPanel} ${styles.walletVisual}`}>
               <div>
-                <h2>Wallet Overview</h2>
+                <h2>Earnings Wallet</h2>
                 <span>Total Balance</span>
                 <strong>{fmt(walletBal)}</strong>
                 <small>▲ +{fmt(stats.wallet?.total_earned || 0)} lifetime</small>
-                <Link href="/dashboard/reseller/wallet">▣ View Wallet</Link>
+                <Link href="/dashboard/reseller/wallet">▣ View Earnings Wallet</Link>
               </div>
               <div className={styles.walletOrb}>💳</div>
             </section>
 
             <ProductRewardsCard />
 
-            <section className={`${styles.premiumPanel} ${styles.referralCompact}`}>
-              <h2>Daily Referral Cap</h2>
-              <CircularProgress value={refCapEnabled ? refToday : 0} max={refCap} label={refCapEnabled ? 'Per Day' : 'No Cap'} />
-              <div>
-                <strong>{refCapEnabled ? refRemaining : '∞'}</strong>
-                <span>{refCapEnabled ? 'referrals remaining' : 'unlimited referrals'}</span>
-                <small>{refToday} credited today</small>
-              </div>
-            </section>
 
             <section className={`${styles.premiumPanel} ${styles.premiumEarnings}`}>
-              <h2>Earnings Breakdown</h2>
+              <h2>Product Earnings Breakdown</h2>
               <div className={styles.earningsContent}>
                 <DonutChart data={donutData} />
                 <div>
@@ -439,9 +415,7 @@ export default function ResellerDashboardPage() {
               <header><h2><i /> Live Activity</h2><Link href="/dashboard/reseller/notifications">View All →</Link></header>
               {[
                 ['👤', `${stats.user.full_name} viewed the dashboard`, 'Just now'],
-                ['🔥', `${firstName} earned ${fmt(stats.commission_summary?.direct_referral?.amount || 0)}`, 'Recent'],
                 ['🟣', `Your affiliate network reached ${leftCount + rightCount}`, 'Today'],
-                ['🔗', `${stats.commission_summary?.binary_pairing?.count || 0} binary pairs matched`, 'Today'],
                 ['💵', `Wallet balance updated to ${fmt(walletBal)}`, 'Current'],
               ].map(([icon, text, time]) => <article key={text}><i>{icon}</i><span>{text}</span><small>{time}</small></article>)}
             </section>
@@ -453,8 +427,8 @@ export default function ResellerDashboardPage() {
               <div className={styles.aiCube} aria-hidden="true"><span>AI</span></div>
               <div className={styles.aiCopy}>
                 <h2>Hiroma AI Insights <b>NEW</b></h2>
-                <strong>Your network is growing.</strong>
-                <p>Invite {Math.max(1, refRemaining)} more people to maximize your binary earnings.</p>
+                <strong>Track your team’s purchases.</strong>
+                <p>View eligible product volume on both sides of your team.</p>
                 <Link href="/dashboard/reseller/tree" aria-label="View AI network insight">⌁</Link>
               </div>
               <div className={styles.aiBrain} aria-hidden="true">
@@ -485,7 +459,6 @@ export default function ResellerDashboardPage() {
           <div>
             {[
               ['✓', 'First Sale', 'Completed', true],
-              ['●', 'First Referral', 'Completed', true],
               ['★', 'Bronze Qualified', currentRankObj ? 'Completed' : 'In progress', Boolean(currentRankObj)],
               ['★', 'Silver Qualified', 'Locked', false],
               ['★', 'Gold Qualified', 'Locked', false],
@@ -516,10 +489,9 @@ export default function ResellerDashboardPage() {
 
         <section className={`${styles.testingHeroMetric} ${styles.testingPotentialMetric}`}>
           <div className={styles.testingMetricIcon} aria-hidden="true">🎁</div>
-          <span>Today&apos;s Potential<br />Earnings</span>
-          <strong>{fmt(potentialEarnings)}</strong>
-          <small><b>{refRemaining} referrals</b> to earn {fmt(directBonus)} more!</small>
-          <div className={styles.testingMetricProgress}><i style={{ width: `${Math.min(100, (refToday / Math.max(1, refCap)) * 100)}%` }} /></div>
+          <span>Product Earnings</span>
+          <strong>{fmt(totalEarned)}</strong>
+          <small>Product Matching Rewards and Team Sales Commission</small>
         </section>
 
         <section className={`${styles.testingHeroMetric} ${styles.testingWalletMetric}`}>
@@ -560,16 +532,9 @@ export default function ResellerDashboardPage() {
           <div className={`${styles.potentialMetric} bg-white/8 backdrop-blur rounded-2xl px-5 py-4 border border-white/10`}>
             <div className="flex items-center gap-2 mb-1">
               <span className="text-xl">🎁</span>
-              <p className="text-white/50 text-xs">Today&apos;s Potential Earnings</p>
+              <p className="text-white/50 text-xs">Product Earnings</p>
             </div>
-            <p className="text-2xl font-bold text-white">{fmt(potentialEarnings)}</p>
-            {refRemaining > 0 ? (
-              <p className="text-white/40 text-[11px] mt-1">
-                <span className="text-[#C9A84C] font-semibold">{refRemaining} referral{refRemaining !== 1 ? 's' : ''}</span> to earn <span className="text-[#C9A84C] font-semibold">{fmt(directBonus)}</span> more!
-              </p>
-            ) : (
-              <p className="text-white/40 text-[11px] mt-1">Cap reached. Resets tomorrow 🎉</p>
-            )}
+            <p className="text-2xl font-bold text-white">{fmt(totalEarned)}</p>
           </div>
 
           {/* Wallet */}
@@ -614,8 +579,8 @@ export default function ResellerDashboardPage() {
         {[
           { label: 'Total Earned',     value: fmt(walletEarned),            sub: 'Lifetime earnings', color: '#168052', foreground: '#FFFFFF', icon: '💰', href: '/dashboard/reseller/wallet' },
           { label: 'Available Balance', value: fmt(walletBal),              sub: 'Unreserved wallet funds', color: '#A17820', foreground: '#FFFFFF', icon: '💳', href: '/dashboard/reseller/wallet' },
-          { label: 'Product Binary Earned', value: fmt(stats.lifetime_earnings?.product_binary || 0), sub: 'Lifetime credited earnings', color: '#2563EB', foreground: '#FFFFFF', icon: '📦', href: '/dashboard/reseller/commissions?type=sponsor_point' },
-          { label: 'Unilevel Earned', value: fmt(stats.lifetime_earnings?.unilevel || 0), sub: 'Lifetime credited earnings', color: '#7C3AED', foreground: '#FFFFFF', icon: '🏆', href: '/dashboard/reseller/commissions?type=multilevel' },
+          { label: 'Product Matching Rewards Earned', value: fmt(stats.lifetime_earnings?.product_binary || 0), sub: 'Lifetime credited earnings', color: '#2563EB', foreground: '#FFFFFF', icon: '📦', href: '/dashboard/reseller/commissions?type=sponsor_point' },
+          { label: 'Team Sales Commission Earned', value: fmt(stats.lifetime_earnings?.unilevel || 0), sub: 'Lifetime credited earnings', color: '#7C3AED', foreground: '#FFFFFF', icon: '🏆', href: '/dashboard/reseller/commissions?type=multilevel' },
         ].map((s) => (
           <Link key={s.label} href={s.href}
             className={`group relative min-h-32 overflow-hidden rounded-xl border p-4 transition-all duration-300 hover:-translate-y-1 hover:shadow-xl ${styles.statCard}`}
@@ -750,7 +715,7 @@ export default function ResellerDashboardPage() {
           <div className="mt-4 rounded-xl border border-[#dbe7ff] bg-[#f6f9ff] p-3">
             <div className="flex items-center justify-between gap-2">
               <div>
-                <p className="text-xs font-bold text-[#0D1B3E]">Product Binary PU Balance</p>
+                <p className="text-xs font-bold text-[#0D1B3E]">Product Matching Rewards PU Balance</p>
                 <p className="mt-0.5 text-[10px] text-gray-500">Verified team carryover · read-only</p>
               </div>
               <span className="rounded-full bg-[#0D1B3E] px-2.5 py-1 text-[10px] font-bold text-white">Matched PU from both legs</span>
@@ -783,39 +748,21 @@ export default function ResellerDashboardPage() {
             </Link>
             <Link href="/dashboard/reseller/tree?mode=product"
               className="flex w-full items-center justify-center gap-2 rounded-xl bg-[#010521] py-3 text-xs font-semibold text-white transition-colors hover:bg-[#0a1233]">
-              <span>🔗</span> View Product Binary
+              <span>🔗</span> View Product Matching Rewards
             </Link>
           </div>
         </div>
 
-        {/* Daily Referral Cap + Quick Actions */}
+        {/* Product Matching Rewards + Quick Actions */}
         <div className={`space-y-4 ${styles.sideStack}`}>
           <ProductBinaryPoolPreview totalEarned={stats.commission_summary?.sponsor_point?.amount ?? 0} />
-          {/* Referral cap */}
-          <div className={`bg-white rounded-2xl border border-[#0D1B3E]/8 p-5 ${styles.panel} ${styles.referralPanel}`}>
-            <div className="mb-3 flex items-center justify-between gap-2">
-              <p className="text-sm font-semibold text-[#0D1B3E]">Daily Referral Goal</p>
-              <Link href="/dashboard/reseller/digital-id" className="text-[11px] font-semibold text-[#9a6f1e] hover:underline">Invite →</Link>
-            </div>
-            <div className="flex items-center gap-4">
-              <CircularProgress value={refCapEnabled ? refToday : 0} max={refCap} label={refCapEnabled ? 'Per Day' : 'No Cap'} />
-              <div className="flex-1">
-                <p className="text-2xl font-bold text-[#0D1B3E]">{refCapEnabled ? refRemaining : '∞'}</p>
-                <p className="text-xs text-gray-400">{refCapEnabled ? 'referrals remaining' : 'unlimited referrals'}</p>
-                <p className="text-[10px] text-gray-300 mt-1">
-                  {refCapEnabled && refRemaining === 0 ? 'Cap reached. Resets tomorrow.' : `${refToday} credited today`}
-                </p>
-                <p className="mt-2 text-xs font-semibold text-[#168052]">Up to {fmt(potentialEarnings)} potential earnings</p>
-              </div>
-            </div>
-          </div>
 
           {/* Quick Actions */}
           <div className={`bg-white rounded-2xl border border-[#0D1B3E]/8 p-4 ${styles.panel} ${styles.quickPanel}`}>
             <p className="text-sm font-semibold text-[#0D1B3E] mb-3">Quick Actions</p>
             <div className="grid grid-cols-3 gap-2">
               {[
-                { label: 'Wallet',    href: '/dashboard/reseller/wallet',    icon: '💸', color: '#C9A84C' },
+                { label: 'Earnings Wallet',    href: '/dashboard/reseller/wallet',    icon: '💸', color: '#C9A84C' },
                 { label: 'Place Order', href: '/dashboard/reseller/orders#place-order', icon: '🛒', color: '#2563eb' },
                 { label: 'Tree',      href: '/dashboard/reseller/tree',      icon: '🌳', color: '#1a7a4a' },
                 { label: 'Points',    href: '/dashboard/reseller/points',    icon: '⭐', color: '#9a6f1e' },
@@ -839,16 +786,16 @@ export default function ResellerDashboardPage() {
       {/* ── Bottom Row ── */}
       <div className={`grid grid-cols-1 md:grid-cols-2 gap-4 ${styles.bottomGrid}`}>
 
-        {/* Earnings Breakdown */}
+        {/* Product Earnings Breakdown */}
         <div className={`bg-white rounded-2xl border border-[#0D1B3E]/8 p-5 ${styles.panel} ${styles.earningsPanel}`}>
           <div className="flex items-center justify-between mb-4">
-            <p className="text-sm font-semibold text-[#0D1B3E]">Earnings Breakdown</p>
+            <p className="text-sm font-semibold text-[#0D1B3E]">Product Earnings Breakdown</p>
             <Link href="/dashboard/reseller/commissions" className="text-[10px] text-[#C9A84C] hover:underline">View All →</Link>
           </div>
           <div className="flex items-center gap-6">
             <DonutChart data={donutData} />
             <div className="flex-1 space-y-2">
-              {Object.entries(stats.commission_summary || {}).filter(([, data]) => data.amount > 0).map(([type, data]) => {
+              {Object.entries(stats.commission_summary || {}).filter(([type, data]) => ['sponsor_point','multilevel'].includes(type) && data.amount > 0).map(([type, data]) => {
                 const pct = totalEarned > 0 ? Math.round((data.amount / totalEarned) * 100) : 0
                 return (
                   <div key={type}>
@@ -916,9 +863,9 @@ export default function ResellerDashboardPage() {
 const DASHBOARD_SEARCH_ITEMS = [
   { id: 'nav-dashboard', title: 'Dashboard overview', description: 'Account summary and performance', href: '/dashboard/reseller', keywords: 'home overview account performance', category: 'Page' },
   { id: 'nav-tree', title: 'Team Structure', description: 'View your left and right affiliate network', href: '/dashboard/reseller/tree', keywords: 'genealogy left right network team downline', category: 'Page' },
-  { id: 'nav-affiliates', title: 'Affiliates', description: 'View your registered affiliates', href: '/dashboard/reseller/genealogy', keywords: 'referrals members genealogy downline', category: 'Page' },
+  { id: 'nav-affiliates', title: 'Affiliates', description: 'View your registered affiliates', href: '/dashboard/reseller/genealogy', keywords: 'referrals members genealogy downline sponsor referrer team members', category: 'Page' },
   { id: 'nav-rank', title: 'Rank Advancement', description: 'Review your quarterly PU goal and rank progress', href: '/dashboard/reseller/rank-advancement', keywords: 'rank points pu bronze silver gold progress quarter goal', category: 'Page' },
-  { id: 'nav-wallet', title: 'Wallet & Earnings', description: 'Balances and commission history', href: '/dashboard/reseller/wallet', keywords: 'wallet balance income earnings commission direct referral binary product binary', category: 'Page' },
+  { id: 'nav-wallet', title: 'Earnings Wallet', description: 'Balances and commission history', href: '/dashboard/reseller/wallet', keywords: 'wallet balance income earnings commission unilevel product binary product matching rewards team sales commission', category: 'Page' },
   { id: 'nav-payouts', title: 'Payouts', description: 'Track withdrawal and payout status', href: '/dashboard/reseller/payouts', keywords: 'withdraw withdrawal released pending approved rejected cash', category: 'Page' },
   { id: 'nav-payment', title: 'Payment Method', description: 'Manage your approved payout account', href: '/dashboard/reseller/payment-methods', keywords: 'gcash bank account payment payout method', category: 'Page' },
   { id: 'nav-orders', title: 'Shop / Place Order', description: 'Order products or review your order history', href: '/dashboard/reseller/orders#place-order', keywords: 'shop place order buy products history pickup delivery pending processing delivered', category: 'Page' },

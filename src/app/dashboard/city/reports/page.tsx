@@ -13,6 +13,7 @@ interface ReportData {
   financial_integrity: { ledger_rows: number; legacy_reconstructed_rows: number; unclassified_used_pins: number; ledger_formula_mismatches: number }
   liquidation: {
     gross_revenue: number
+    consumed_load?: number
     total_cost: number
     net_profit: number
     collected_cash_total: number
@@ -194,7 +195,8 @@ useEffect(() => { loadReport() }, [loadReport])
       [],
       ['Summary', 'Amount'],
       ['Total revenue', report.liquidation.gross_revenue],
-      ['Total product cost', report.liquidation.total_cost],
+      ['Total cost', report.liquidation.total_cost],
+      ['Prepaid load included in cost', report.liquidation.consumed_load??0],
       ['Total net profit', report.liquidation.net_profit],
       ['Payments collected', report.collections.total],
       [],
@@ -292,7 +294,7 @@ useEffect(() => { loadReport() }, [loadReport])
             <MetricCard label="Gross Revenue" value={peso(report.liquidation.gross_revenue)}
               detail="Product revenue only; prepaid PIN allocation excluded" tone="revenue" />
             <MetricCard label="Total Cost" value={peso(report.liquidation.total_cost)}
-              detail={report.notes.cost_basis} tone="cost" />
+              detail={report.liquidation.consumed_load ? "Includes "+peso(report.liquidation.consumed_load)+" prepaid load" : report.notes.cost_basis} tone="cost" />
             <MetricCard label="Net Profit" value={peso(report.liquidation.net_profit)}
               detail="Gross revenue minus total cost" tone="profit" />
             <MetricCard label="Payments Collected" value={peso(report.collections.total)}

@@ -3,6 +3,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import { getCurrentUser } from '@/app/lib/auth'
 import { createRequiredAuditLog, getClientInfo } from '@/app/lib/auditLog'
 import prisma from '@/app/lib/prisma'
+import { getCompensationRetirement } from '@/app/lib/compensationRetirement'
 import { getProductBinaryPairAmount, isProductBinaryPairAmount, PRODUCT_BINARY_AMOUNT_KEY, getProductBinaryPuPerLeg, isProductBinaryPuPerLeg, PRODUCT_BINARY_MATCH_KEY } from '@/app/lib/productBinaryMatchPolicy'
 import { getSensitiveResellerPinFailure, isSensitiveResellerPinAccepted, verifyResellerSecurityPin } from '@/app/lib/resellerSecurityPin'
 
@@ -13,7 +14,7 @@ async function getOwner() {
 
 export async function GET() {
   if (!await getOwner()) return NextResponse.json({ error: 'Admin owner access is required.' }, { status: 403 })
-  return NextResponse.json({ puPerLeg: await getProductBinaryPuPerLeg(prisma), pairAmount: await getProductBinaryPairAmount(prisma) }, {
+  return NextResponse.json({ puPerLeg: await getProductBinaryPuPerLeg(prisma), pairAmount: await getProductBinaryPairAmount(prisma), matchingFixed: (await getCompensationRetirement(prisma)).active }, {
     headers: { 'Cache-Control': 'no-store' },
   })
 }
@@ -27,6 +28,8 @@ export async function PATCH(req: NextRequest) {
 
   const body = await req.json().catch(() => null)
   const puPerLeg: unknown = body?.puPerLeg
+  if ((await getCompensationRetirement(prisma)).active && puPerLeg !== 1)
+    return NextResponse.json({ error: 'Product Binary matching is fixed at 1 PU left and 1 PU right.' }, { status: 400 })
   if (!isProductBinaryPuPerLeg(puPerLeg)) {
     return NextResponse.json({ error: 'Enter a valid positive whole number of PU per leg.' }, { status: 400 })
   }

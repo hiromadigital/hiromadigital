@@ -337,6 +337,7 @@ function CreateOrderModal({
         barangay: deliveryLocation.barangay_name,
       })}`).then((r) => r.json()),
     ]).then(([prodData, pmData]) => {
+      if(prodData.error) setError(prodData.error)
       setProducts(prodData.products || [])
       setPaymentMethods(pmData.methods || [])
       setAcceptsCash(Boolean(pmData.accepts_cash_on_pickup))

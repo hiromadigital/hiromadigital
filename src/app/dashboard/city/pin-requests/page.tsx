@@ -363,7 +363,7 @@ export default function CityPinRequestsPage() {
             <div key={r.id} className="grid grid-cols-5 px-4 py-3 border-b border-[#0D1B3E]/5 hover:bg-[#F0F2F8]/50 items-center">
               <div>
                 <p className="text-xs font-medium text-[#0D1B3E]">{r.package?.name || '—'}</p>
-                <p className="text-[10px] text-gray-400">₱{Number(r.package?.price || 0).toLocaleString()} / PIN</p>
+                <p className="text-[10px] text-gray-400">₱{(Number(r.total_amount) / r.quantity).toLocaleString()} / PIN</p>
               </div>
               <div>
                 <p className="text-xs font-semibold text-[#0D1B3E]">{r.quantity} PINs</p>

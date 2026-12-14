@@ -411,6 +411,9 @@ function MemberQrScanner({
 function CreateResellerOrderModal({ onClose, onSuccess }: { onClose: () => void; onSuccess: () => void }) {
   const [customerType, setCustomerType] = useState<'member' | 'non_member' | null>(null)
   const [resellers, setResellers]           = useState<Reseller[]>([])
+  const [rate,setRate]=useState(0)
+  const [load,setLoad]=useState<number|null>(null)
+  const [activationPending,setActivationPending]=useState(false)
   const [selectedResellerId, setResellerId] = useState('')
   const [selectedResellerName, setSelectedResellerName] = useState('')
   const [resellerSearch, setResellerSearch] = useState('')
@@ -443,10 +446,10 @@ function CreateResellerOrderModal({ onClose, onSuccess }: { onClose: () => void;
     if (!customerType || (customerType === 'member' && !selectedResellerId)) return
     // eslint-disable-next-line react-hooks/set-state-in-effect
     setLoadingProducts(true)
-    const priceMode = customerType === 'member' ? 'reseller' : 'srp'
+    const priceMode = customerType === 'member' && !activationPending ? 'reseller' : 'srp'
     fetch(`/api/city/products?for_reseller=true&price_mode=${priceMode}`).then((r) => r.json()).then((d) => setProducts(d.products || [])).finally(() => setLoadingProducts(false))
     setCart([])
-  }, [customerType, selectedResellerId])
+  }, [customerType, selectedResellerId,activationPending])
 
   const filtered = products.filter((p) => p.name.toLowerCase().includes(search.toLowerCase()))
 
@@ -474,6 +477,9 @@ function CreateResellerOrderModal({ onClose, onSuccess }: { onClose: () => void;
   }
 
   const total = cart.reduce((s, c) => s + c.product.price * c.quantity, 0)
+  const wallet = customerType==='member' && selectedResellerId && activationPending ? load : null
+  const charge = rate*cart.reduce((s,c)=>s+c.quantity,0)
+  const short = wallet!==null && charge>wallet
   const cashAmount = Number(cashReceived)
   const hasSufficientPayment =
     cashReceived.trim() !== '' &&
@@ -492,14 +498,16 @@ function CreateResellerOrderModal({ onClose, onSuccess }: { onClose: () => void;
       return
     }
     setSubmitting(true); setError('')
+    try {
     const res = await fetch('/api/city/orders/reseller-orders', {
       method: 'POST', headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
         reseller_id: customerType === 'member' ? selectedResellerId : null,
+        expected_load_rate: rate,
         scan_proof: customerType === 'member' ? scanProof : null,
         customer_name: customerType === 'non_member' ? customerName : '',
         notes,
-        cash_received: cashAmount,
+        cash_received: cashAmount, expected_total: total,
         items: cart.map((c) => ({ product_id: c.product.id, quantity: c.quantity })),
       }),
     })
@@ -513,6 +521,10 @@ function CreateResellerOrderModal({ onClose, onSuccess }: { onClose: () => void;
         setCart((current) => current.flatMap((item) => availability.has(item.product.id) ? availability.get(item.product.id)! > 0 ? [{ ...item, product: { ...item.product, available_quantity: availability.get(item.product.id)! }, quantity: Math.min(item.quantity, availability.get(item.product.id)!) }] : [] : [item]))
       }
       setError(data.error || 'Unable to create the order. Please review the details and try again.')
+    }
+    } catch {
+      setSubmitting(false)
+      setError('Result unknown. Check the order and wallet history before starting another sale.')
     }
   }
 
@@ -528,6 +540,9 @@ function CreateResellerOrderModal({ onClose, onSuccess }: { onClose: () => void;
         return false
       }
       const reseller = data.reseller as Reseller
+      setRate(data.reseller.rate ?? 0)
+      setLoad(data.reseller.load ?? null)
+      setActivationPending(!!data.reseller.pending)
       setResellerId(reseller.id)
       setScanProof(data.scan_proof)
       setSelectedResellerName(reseller.full_name)
@@ -641,7 +656,7 @@ function CreateResellerOrderModal({ onClose, onSuccess }: { onClose: () => void;
                   className="min-h-12 w-full rounded-lg border border-[#0D1B3E]/15 bg-[#F0F2F8] px-4 py-3 text-base text-[#0D1B3E] outline-none placeholder:text-gray-500 focus:border-[#C9A84C]" />
               )}
               <p className="text-xs font-semibold leading-5 text-[#8a641b]">
-                Customer: {customerType === 'member' ? selectedResellerId ? `Verified member · ${selectedResellerName}` : 'Member identification required' : 'Non-member'} · Pricing: {customerType === 'member' ? 'Reseller Price' : 'SRP'}
+                Customer: {customerType === 'member' ? selectedResellerId ? `Verified member · ${selectedResellerName}` : 'Member identification required' : 'Non-member'} · Pricing: {customerType === 'member' && !activationPending ? 'Reseller Price' : 'SRP'}
               </p>
               {(customerType === 'non_member' || selectedResellerId) && <input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search products..."
                 className="min-h-12 w-full rounded-lg border border-[#0D1B3E]/15 bg-[#F0F2F8] px-4 py-3 text-base text-[#0D1B3E] outline-none placeholder:text-gray-500 focus:border-[#C9A84C]" />
@@ -724,7 +739,10 @@ function CreateResellerOrderModal({ onClose, onSuccess }: { onClose: () => void;
               <textarea value={notes} onChange={(e) => setNotes(e.target.value)} placeholder="Notes (optional)" rows={2}
                 className="w-full resize-none rounded-lg border border-[#0D1B3E]/15 bg-[#F0F2F8] px-3 py-3 text-base text-[#0D1B3E] outline-none placeholder:text-gray-500 focus:border-[#C9A84C]" />
               {error && <p className="rounded-lg bg-red-50 px-3 py-2 text-sm font-medium leading-5 text-[#a03030]">{error}</p>}
-              <button onClick={handleSubmit} disabled={submitting || cart.length === 0 || !hasSufficientPayment || (customerType === 'member' && !selectedResellerId)}
+              {wallet!==null && <p className={short?'text-sm text-red-700':'text-sm text-slate-600'}>
+                Load ₱{wallet} · Required ₱{charge} · {short?'Insufficient load. Add ₱'+(charge-wallet)+' before taking payment.':'Remaining ₱'+(wallet-charge)}
+              </p>}
+              <button onClick={handleSubmit} disabled={short || submitting || cart.length === 0 || !hasSufficientPayment || (customerType === 'member' && !selectedResellerId)}
                 className="min-h-12 w-full rounded-lg bg-[#C9A84C] py-3 text-base font-bold text-white transition-colors hover:bg-[#b8963e] disabled:opacity-50">
                 {submitting ? 'Creating...' : 'Create & Deliver'}
               </button>

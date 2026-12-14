@@ -1,7 +1,8 @@
 'use client'
 
 import { isDistributorOperational } from '@/app/lib/distributorStatus'
-import { useState, useEffect, useCallback } from 'react'
+import {Transactions,BatchDetails,requestCodes,type Batch} from './Transactions'
+import { useRef, useState, useEffect, useCallback } from 'react'
 import Pagination, { PaginationMeta } from '@/app/components/ui/Pagination'
 
 interface Pin {
@@ -18,14 +19,7 @@ interface Pin {
   funding_pin_transfer: { reference_number: string; status: string; sale_value: number } | null
 }
 
-interface UpgradePath {
-  from_package_id: string
-  customer_price: number
-  pin_price: number
-  from_package: { id: string; name: string }
-  products: Array<{ product_id: string; quantity: number; product: { name: string } }>
-}
-interface Package { branch_registration_pin_reference?: number; city_registration_pin_price?: number; id: string; name: string; price: number; is_active: boolean; upgrade_paths_to: UpgradePath[] }
+interface Package { id:string; name:string; city_registration_pin_price:number; single_bottle_starter:boolean }
 interface CityDist {
   id: string
   full_name: string
@@ -51,21 +45,26 @@ export default function PinsPage() {
   const [loading, setLoading]         = useState(true)
   const [search, setSearch]           = useState('')
   const [searchInput, setSearchInput] = useState('')
-  const [statusFilter, setStatusFilter] = useState<'all' | 'in_transit' | 'unused' | 'used' | 'expired' | 'cancelled'>('unused')
+  const [statusFilter, setStatusFilter] = useState<'all' | 'in_transit' | 'unused' | 'used' | 'expired' | 'cancelled'>('all')
   const [page, setPage]               = useState(1)
   const [meta, setMeta]               = useState<PaginationMeta>({ total: 0, page: 1, pageSize: 15, totalPages: 1 })
   const [summary, setSummary]         = useState({ total: 0, in_transit: 0, unused: 0, used: 0, expired: 0, cancelled: 0 })
   const [showForm, setShowForm]       = useState(false)
   const [form, setForm]               = useState({
-    package_id: '', city_dist_id: '', quantity: '1', pin_type: 'registration', upgrade_from_package_id: '',
+    city_dist_id: '', quantity: '1',
     payment_method: 'cash', payment_reference: '', payment_sender_name: '', payment_datetime: '', notes: '',
   })
   const [formLoading, setFormLoading] = useState(false)
   const [formError, setFormError]     = useState('')
   const [formSuccess, setFormSuccess] = useState('')
-  const [generatedPins, setGeneratedPins] = useState<string[]>([])
-  const [showSuccessModal, setShowSuccessModal] = useState(false)
-  const [issuanceResult, setIssuanceResult] = useState({ transaction_type: '', reference_number: '', message: '' })
+  const [transactions,setTransactions]=useState(true)
+  const [rows,setRows]=useState<Batch[]>([])
+  const [detail,setDetail]=useState<Batch|null>(null)
+  const [notice,setNotice]=useState('')
+  const [listError,setListError]=useState('')
+  const [refresh,setRefresh]=useState(0)
+  const requestId=useRef(0)
+  const sending=useRef(false)
   const [selectedIds, setSelectedIds] = useState<string[]>([])
   const [cancelling, setCancelling]   = useState(false)
   const [showConfirm, setShowConfirm] = useState(false)
@@ -75,38 +74,38 @@ export default function PinsPage() {
   const [cancelReference, setCancelReference] = useState('')
   const [distSearch, setDistSearch]   = useState('')
   const [showDistDrop, setShowDistDrop] = useState(false)
-  const selectedUpgradePath = form.pin_type === 'upgrade'
-    ? packages.find((pkg) => pkg.id === form.package_id)?.upgrade_paths_to?.find((path) => path.from_package_id === form.upgrade_from_package_id)
-    : undefined
-  const eligiblePinRecipients = form.pin_type === 'upgrade'
-    ? cityDists.filter((distributor) => distributor.distributor_profile?.dist_level === 'city' || distributor.distributor_profile?.dist_level === 'branch')
-    : cityDists
+  const starter = packages[0]
+  const cityPrice = starter ? Math.round(starter.city_registration_pin_price * 100) / 100 : 0
+  const [checking,setChecking] = useState(false)
+  const eligiblePinRecipients = cityDists
+  const count = Number(form.quantity)
+  const validCount = Number.isSafeInteger(count) && count >= 1 && count <= 50
   const selectedRecipient = cityDists.find((distributor) => distributor.id === form.city_dist_id)
   const isBranchTransfer = selectedRecipient?.distributor_profile?.dist_level === 'branch'
 
   // Date filter
-  const todayStr = new Date().toISOString().slice(0, 10)
+  const todayStr = new Date(Date.now()+8*3600000).toISOString().slice(0, 10)
   const [dateMode, setDateMode]     = useState<'today' | 'yesterday' | 'week' | 'month' | 'custom'>('today')
   const [dateFrom, setDateFrom]     = useState(todayStr)
   const [dateTo, setDateTo]         = useState(todayStr)
 
   // Compute date range from mode
   const getDateRange = () => {
-    const today = new Date()
+    const today = new Date(todayStr)
     const fmt   = (d: Date) => d.toISOString().slice(0, 10)
     switch (dateMode) {
       case 'today':
         return { from: fmt(today), to: fmt(today) }
       case 'yesterday': {
-        const y = new Date(today); y.setDate(y.getDate() - 1)
+        const y = new Date(today); y.setUTCDate(y.getUTCDate() - 1)
         return { from: fmt(y), to: fmt(y) }
       }
       case 'week': {
-        const w = new Date(today); w.setDate(w.getDate() - 7)
+        const w = new Date(today); w.setUTCDate(w.getUTCDate() - ((w.getUTCDay()+6)%7))
         return { from: fmt(w), to: fmt(today) }
       }
       case 'month': {
-        const m = new Date(today); m.setDate(1)
+        const m = new Date(today); m.setUTCDate(1)
         return { from: fmt(m), to: fmt(today) }
       }
       case 'custom':
@@ -117,15 +116,22 @@ export default function PinsPage() {
   }
 
   useEffect(() => {
+    if (!showForm) return
+    let cancelled = false
+    setChecking(true)
+    setPackages([])
+    setCityDists([])
     Promise.all([
-      fetch('/api/admin/packages?pageSize=100&active=true').then(r => r.json()),
-      fetch('/api/admin/distributors?pageSize=200&parent_level=city,branch').then(r => r.json()),
+      fetch('/api/admin/packages?pageSize=100&active=true',{cache:'no-store'}).then(r => {if(!r.ok) throw Error(); return r.json()}),
+      fetch('/api/admin/distributors?pageSize=200&parent_level=city,branch',{cache:'no-store'}).then(r => {if(!r.ok) throw Error(); return r.json()}),
     ]).then(([pd, dd]) => {
-      setPackages(pd.packages || [])
-      const list = (dd.distributors || []).filter((d: CityDist) => d.distributor_profile?.dist_level === 'city' || d.distributor_profile?.dist_level === 'branch')
-      setCityDists(list)
-    })
-  }, [])
+      if (cancelled) return
+      setPackages((pd.packages || []).filter((p:Package)=>pd.retirement?.active && p.id===pd.retirement.registration_package_id && p.single_bottle_starter && p.city_registration_pin_price>0))
+      setCityDists((dd.distributors || []).filter((d: CityDist) => ['city','branch'].includes(d.distributor_profile?.dist_level || '')))
+    }).catch(()=>{if(!cancelled)setFormError('Could not load Starter or outlets. Close and reopen to retry.')})
+      .finally(()=>{if(!cancelled)setChecking(false)})
+    return ()=>{cancelled=true}
+  }, [showForm])
 
   useEffect(() => {
     const t = setTimeout(() => setSearch(searchInput), 400)
@@ -135,30 +141,31 @@ export default function PinsPage() {
   useEffect(() => { setPage(1) }, [search, statusFilter, dateMode, dateFrom, dateTo])
 
   const fetchPins = useCallback(() => {
+    const id=++requestId.current
     setLoading(true)
-    const { from, to } = getDateRange()
-    const params = new URLSearchParams({
-      page: String(page), pageSize: '15',
-      ...(statusFilter !== 'all' && { status: statusFilter }),
-      ...(search && { search }),
-      from, to,
-    })
-    fetch(`/api/admin/pins?${params}`)
-      .then(r => r.json())
-      .then(d => {
-        setPins(d.pins || [])
-        setMeta(d.meta || { total: 0, page: 1, pageSize: 15, totalPages: 1 })
-        setSummary(d.summary || { total: 0, in_transit: 0, unused: 0, used: 0, expired: 0, cancelled: 0 })
-      })
-      .finally(() => setLoading(false))
-  }, [page, statusFilter, search, dateMode, dateFrom, dateTo])
+    setListError('')
+    setSelectedIds([])
+    setPins([])
+    setRows([])
+    const {from,to}=getDateRange()
+    const params = new URLSearchParams({page:String(page),pageSize:'15',status:statusFilter,search,from,to,masked:'true'})
+    const path=transactions?'/api/admin/pins/transactions':'/api/admin/pins'
+    return fetch(path+'?'+params,{cache:'no-store'}).then(async r=>{
+      if (!r.ok) throw Error()
+      const data=await r.json()
+      if (requestId.current!==id) return
+      setPins(data.pins||[])
+      setRows(data.batches||[])
+      setMeta(data.meta)
+      setSummary(data.summary)
+    }).catch(()=>{if(requestId.current===id)setListError('Could not load PIN history. Check the dates and retry.')})
+      .finally(()=>{if(requestId.current===id)setLoading(false)})
+  }, [page,statusFilter,search,dateMode,dateFrom,dateTo,transactions,refresh,todayStr])
 
   useEffect(() => { fetchPins() }, [fetchPins])
 
   const handleGenerate = async () => {
-    if (!form.package_id || !form.city_dist_id || !form.quantity || (form.pin_type === 'upgrade' && !form.upgrade_from_package_id)) {
-      setFormError('All fields are required.'); return
-    }
+    if (sending.current || formLoading || !starter || !selectedRecipient || !validCount) return
     if (!isBranchTransfer && (
       form.payment_reference.trim().length < 3
       || form.payment_sender_name.trim().length < 2
@@ -166,16 +173,18 @@ export default function PinsPage() {
     )) {
       setFormError('Paid City PIN sales require official reference, payer name, and payment time.'); return
     }
+    sending.current=true
     setFormLoading(true); setFormError(''); setFormSuccess('')
+    try {
     const res  = await fetch('/api/admin/pins', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
-        package_id: form.package_id,
+        package_id: starter.id,
         city_dist_id: form.city_dist_id,
-        quantity: parseInt(form.quantity),
-        pin_type: form.pin_type,
-        upgrade_from_package_id: form.pin_type === 'upgrade' ? form.upgrade_from_package_id : undefined,
+        quantity: count,
+        pin_type: 'registration',
+        expected_unit_price: isBranchTransfer ? 0 : cityPrice,
         workflow: isBranchTransfer ? 'internal_transfer' : 'paid_sale',
         payment_method: isBranchTransfer ? null : form.payment_method,
         payment_reference: isBranchTransfer ? null : form.payment_reference.trim(),
@@ -186,21 +195,18 @@ export default function PinsPage() {
     })
     const data = await res.json()
     if (!res.ok) { setFormError(data.error || 'Failed'); setFormLoading(false); return }
-    const pins = data.pins || data.pin_codes || []
-    setGeneratedPins(pins)
-    setIssuanceResult({
-      transaction_type: data.transaction_type || '',
-      reference_number: data.reference_number || '',
-      message: data.message || '',
-    })
-    setFormLoading(false)
+    setNotice(data.message || 'PINs issued.')
+    setSearchInput(''); setSearch(''); setDateMode('today'); setTransactions(true); setPage(1)
+    setRefresh(n=>n+1)
     setShowForm(false)
     setForm({
-      package_id: '', city_dist_id: '', quantity: '1', pin_type: 'registration', upgrade_from_package_id: '',
+      city_dist_id: '', quantity: '1',
       payment_method: 'cash', payment_reference: '', payment_sender_name: '', payment_datetime: '', notes: '',
     })
-    setShowSuccessModal(true)
-    fetchPins() // fetch after modal is shown
+
+    } catch {
+      setFormError('Unable to confirm issuance. Check PIN Manager before retrying.')
+    } finally { sending.current=false; setFormLoading(false) }
   }
 
   const handleBulkCancel = async () => {
@@ -245,11 +251,14 @@ export default function PinsPage() {
     }
   }
 
-  const exportCSV = () => {
+  const exportCSV = async () => {
+    try {
+    const codes=await requestCodes(pins.map(p=>p.id),'export')
     const headers = ['PIN Code', 'Package', 'Distributor', 'Used By', 'Status', 'Created At']
-    const rows    = pins.map(p => [p.pin_code, p.package?.name || '', p.city_distributor?.full_name || '', p.used_by_user?.full_name || '', p.status, new Date(p.created_at).toLocaleString('en-PH')])
-    const csv     = [headers, ...rows].map(r => r.join(',')).join('\n')
-    const a       = document.createElement('a'); a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv' })); a.download = `pins-${todayStr}.csv`; a.click()
+    const rows    = pins.map(p => [codes.find(c=>c.id===p.id)!.pin_code, p.package?.name || '', p.city_distributor?.full_name || '', p.used_by_user?.full_name || '', p.status, new Date(p.created_at).toLocaleString('en-PH')])
+    const csv     = [headers, ...rows].map(r => r.map(v=>'"'+v.replace(/^[=+@-]/,"'$&").replaceAll('"','""')+'"').join(',')).join('\n')
+    const a       = document.createElement('a'); a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv' })); a.download = `pins-${todayStr}.csv`; a.click(); URL.revokeObjectURL(a.href)
+    } catch { setNotice("Export failed. Check admin access and try again.") }
   }
 
   const { from: displayFrom } = getDateRange()
@@ -263,7 +272,7 @@ export default function PinsPage() {
           <h1 className="text-xl font-bold text-[#0D1B3E]">PIN Manager</h1>
           <p className="text-xs text-gray-400 mt-0.5">Record paid City sales and zero-revenue Branch custody transfers.</p>
         </div>
-        <button onClick={() => { setShowForm(true); setFormError(''); setFormSuccess(''); setGeneratedPins([]); setShowDistDrop(false); setDistSearch('') }}
+        <button onClick={() => { setForm(prev=>({...prev,city_dist_id:'',quantity:'1',payment_reference:'',payment_sender_name:'',payment_datetime:'',notes:''})); setPackages([]); setChecking(true); setShowForm(true); setFormError(''); setFormSuccess('');  setShowDistDrop(false); setDistSearch('') }}
           className="flex items-center gap-2 bg-[#C9A84C] text-white text-sm font-semibold px-4 py-2.5 rounded-xl hover:bg-[#b8963e] transition-colors">
           + Generate PINs
         </button>
@@ -326,14 +335,22 @@ export default function PinsPage() {
               <circle cx="11" cy="11" r="8"/><path d="m21 21-4.35-4.35"/>
             </svg>
             <input value={searchInput} onChange={e => setSearchInput(e.target.value)}
-              placeholder="Search PIN, package, status, user, or date..."
+              placeholder={transactions?'Search reference, recipient or generator…':'Search PIN, package, status or user…'}
               className="flex-1 bg-transparent text-xs text-[#0D1B3E] outline-none placeholder:text-gray-300" />
           </div>
         </div>
       </div>
 
+      {notice && <div role="status" className="rounded-lg bg-blue-50 p-3 text-sm flex justify-between">{notice}<button onClick={()=>setNotice('')}>Dismiss</button></div>}
+      <div className="flex gap-2">
+        {[true,false].map(v=><button key={String(v)} aria-pressed={transactions===v} className="rounded-lg px-4 py-2 text-sm font-semibold bg-white aria-pressed:bg-[#010521] aria-pressed:text-white"
+          onClick={()=>{setTransactions(v);setPage(1);setStatusFilter('all');setSearch('');setSearchInput('');setSelectedIds([])}}>{v?'Transactions':'All PINs'}</button>)}
+      </div>
+      {listError && <p role="alert">{listError} <button onClick={()=>void fetchPins()}>Retry</button></p>}
       {/* Table */}
       <div className="bg-white rounded-2xl border border-[#0D1B3E]/8 overflow-hidden">
+        {transactions ? (loading ? <p className="p-6 text-sm">Loading transactions…</p> : !listError && <Transactions rows={rows} open={setDetail}/>) : <>
+        <div className="overflow-x-auto"><div className="min-w-[1040px]">
         {/* Status tabs + Export */}
         <div className="flex items-center justify-between px-5 py-3 border-b border-[#0D1B3E]/8">
           <div className="flex gap-1">
@@ -358,10 +375,10 @@ export default function PinsPage() {
                 Cancel {selectedIds.length} PIN{selectedIds.length > 1 ? 's' : ''}
               </button>
             )}
-            <button onClick={exportCSV}
+            <button disabled={!pins.length} onClick={exportCSV}
               className="flex items-center gap-1.5 text-xs border border-[#0D1B3E]/15 text-[#0D1B3E] px-3 py-1.5 rounded-lg hover:bg-[#f8f9fc] transition-colors">
               <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
-              Export
+              Export page
             </button>
           </div>
         </div>
@@ -403,6 +420,12 @@ export default function PinsPage() {
               )}
               {pin.status !== 'unused' && <div className="w-4" />}
               <p className="text-xs font-mono font-semibold text-[#0D1B3E]">{pin.pin_code}</p>
+              <button className="text-xs text-blue-700" onClick={async()=>{
+                if(!pin.pin_code.startsWith('•')){setPins(old=>old.map(p=>p.id===pin.id?{...p,pin_code:'•••• · '+p.id.slice(0,6)}:p));return}
+                try {const [code]=await requestCodes([pin.id],'view')
+                  setPins(old=>old.map(p=>p.id===pin.id?{...p,pin_code:code.pin_code}:p))}
+                catch {setNotice('Could not reveal PIN. Check admin access.')}
+              }}>{pin.pin_code.startsWith('•')?'View':'Hide'}</button>
             </div>
             <span className="text-[10px] px-2 py-0.5 rounded-full font-semibold w-fit" style={{ background: '#C9A84C18', color: '#C9A84C' }}>
               {pin.package?.name || '—'}
@@ -428,12 +451,13 @@ export default function PinsPage() {
               {pin.status}
             </span>
             <div>
-              <p className="text-xs text-gray-500">{new Date(pin.created_at).toLocaleDateString('en-PH', { month: 'short', day: 'numeric', year: 'numeric' })}</p>
-              <p className="text-[10px] text-gray-400">{new Date(pin.created_at).toLocaleTimeString('en-PH', { hour: '2-digit', minute: '2-digit' })}</p>
+              <p className="text-xs text-gray-500">{new Date(pin.created_at).toLocaleDateString('en-PH', { timeZone:'Asia/Manila',month: 'short', day: 'numeric', year: 'numeric' })}</p>
+              <p className="text-[10px] text-gray-400">{new Date(pin.created_at).toLocaleTimeString('en-PH', { timeZone:'Asia/Manila',hour: '2-digit', minute: '2-digit' })}</p>
             </div>
           </div>
         ))}
 
+        </div></div></>}
         <div className="px-5 py-3 border-t border-[#0D1B3E]/5 flex items-center justify-between">
           <p className="text-xs text-gray-400">Showing {Math.min((page-1)*15+1, meta.total)} to {Math.min(page*15, meta.total)} of {meta.total} entries</p>
           <Pagination meta={meta} onPageChange={setPage} />
@@ -443,57 +467,21 @@ export default function PinsPage() {
       {/* Generate PIN Modal */}
       {showForm && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40">
-          <div className="bg-white rounded-2xl shadow-2xl border border-[#0D1B3E]/8 w-[480px] mx-4">
+          <div role="dialog" aria-modal="true" aria-label="Generate PINs" className="bg-white rounded-2xl shadow-2xl border border-[#0D1B3E]/8 w-full max-w-[480px] mx-4">
             <div className="flex items-center justify-between px-6 py-4 border-b border-[#0D1B3E]/8 bg-[#f8f9fc] rounded-t-2xl">
               <p className="text-sm font-bold text-[#0D1B3E]">Generate PINs</p>
-              <button onClick={() => setShowForm(false)} className="text-gray-400 hover:text-[#0D1B3E]">
+              <button aria-label="Close" disabled={formLoading} onClick={() => setShowForm(false)} className="text-gray-400 hover:text-[#0D1B3E]">
                 <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round"><path d="M18 6L6 18M6 6l12 12"/></svg>
               </button>
             </div>
-            <div className="p-6 space-y-4">
-              <div>
-                <label className="text-xs font-semibold text-[#0D1B3E] mb-1.5 block">PIN purpose</label>
-                <select value={form.pin_type} onChange={e => setForm({ ...form, pin_type: e.target.value, package_id: '', city_dist_id: '', upgrade_from_package_id: '' })}
-                  className="w-full text-sm border border-[#0D1B3E]/15 rounded-xl px-3 py-2.5 outline-none focus:border-[#C9A84C] bg-[#f8f9fc]">
-                  <option value="registration">New reseller registration PIN</option>
-                  <option value="upgrade">Package upgrade PIN</option>
-                </select>
-                <p className="mt-1 text-[10px] text-gray-400">Upgrade PINs use the exact price and products configured in Admin Packages.</p>
-              </div>
-              {form.pin_type === 'upgrade' && (
-                <div>
-                  <label className="text-xs font-semibold text-[#0D1B3E] mb-1.5 block">Reseller’s current package</label>
-                  <select value={form.upgrade_from_package_id} onChange={e => setForm({ ...form, upgrade_from_package_id: e.target.value, package_id: '' })}
-                    className="w-full text-sm border border-[#0D1B3E]/15 rounded-xl px-3 py-2.5 outline-none focus:border-[#C9A84C] bg-[#f8f9fc]">
-                    <option value="">Select current package...</option>
-                    {packages.filter((source) => packages.some((target) => target.upgrade_paths_to?.some((path) => path.from_package_id === source.id))).map(p => <option key={p.id} value={p.id}>{p.name}</option>)}
-                  </select>
-                </div>
-              )}
-              {/* Package */}
-              <div>
-                <label className="text-xs font-semibold text-[#0D1B3E] mb-1.5 block">Package</label>
-                <select value={form.package_id} onChange={e => setForm({ ...form, package_id: e.target.value })}
-                  className="w-full text-sm border border-[#0D1B3E]/15 rounded-xl px-3 py-2.5 outline-none focus:border-[#C9A84C] bg-[#f8f9fc]">
-                  <option value="">Select package...</option>
-                  {packages.filter((pkg) => form.pin_type !== 'upgrade' || !form.upgrade_from_package_id || pkg.upgrade_paths_to?.some((path) => path.from_package_id === form.upgrade_from_package_id)).map(p => {
-                    const configuredPath = p.upgrade_paths_to?.find((path) => path.from_package_id === form.upgrade_from_package_id)
-                    return <option key={p.id} value={p.id}>{p.name} — {isBranchTransfer ? 'Funding reference: ' : 'Purchase price: '}{fmt(form.pin_type === 'upgrade' && configuredPath ? configuredPath.pin_price : (!isBranchTransfer ? p.city_registration_pin_price ?? p.price : p.branch_registration_pin_reference ?? p.price))}{isBranchTransfer ? ' · Transfer payment ₱0' : ''}</option>
-                  })}
-                </select>
-              </div>
-              {form.pin_type === 'upgrade' && form.upgrade_from_package_id && form.package_id && (
-                selectedUpgradePath ? (
-                  <div className="rounded-xl border border-[#C9A84C]/40 bg-[#fffaf0] p-3 text-xs">
-                    <div className="flex justify-between"><span className="text-gray-500">Customer upgrade price</span><strong className="text-[#0D1B3E]">{fmt(selectedUpgradePath.customer_price)}</strong></div>
-                    <div className="mt-1 flex justify-between"><span className="text-gray-500">Upgrade PIN price</span><strong className="text-[#1a7a4a]">{fmt(selectedUpgradePath.pin_price)}</strong></div>
-                    <p className="mt-2 text-[10px] font-semibold uppercase tracking-wide text-gray-400">Products to release</p>
-                    {selectedUpgradePath.products.map((item) => <div key={item.product_id} className="mt-1 flex justify-between"><span>{item.product.name}</span><span>×{item.quantity}</span></div>)}
-                  </div>
-                ) : (
-                  <p className="rounded-lg bg-red-50 px-3 py-2 text-xs text-red-600">This upgrade path is not configured in Packages.</p>
-                )
-              )}
+            <div className="p-5 space-y-4 max-h-[78dvh] overflow-y-auto">
+              {starter ? <div className="flex items-center justify-between text-sm text-[#0D1B3E]">
+                <div><strong>{starter.name}</strong><p className="text-xs text-gray-500">1 bottle per registration</p></div>
+                <strong>{isBranchTransfer ? '₱0 transfer' : fmt(starter.city_registration_pin_price)+' / City PIN'}</strong>
+              </div> : <p role="status" className="rounded-lg bg-amber-50 p-3 text-xs text-amber-900">
+                {checking ? 'Checking Starter…' : 'Issuance paused. Activate and save the one-bottle Starter in Packages first.'}
+              </p>}
+              {starter && <fieldset disabled={formLoading} className="space-y-4 min-w-0">
               {/* City Dist */}
               <div className="relative">
                 <label className="text-xs font-semibold text-[#0D1B3E] mb-1.5 block">Assign to City Distributor or Branch</label>
@@ -502,17 +490,17 @@ export default function PinsPage() {
                   onChange={e => {
                     setDistSearch(e.target.value)
                     setShowDistDrop(true)
-                    if (!e.target.value) setForm({ ...form, city_dist_id: '' })
+                    setForm({ ...form, city_dist_id: '', payment_reference:'', payment_sender_name:'', payment_datetime:'' })
                   }}
                   onFocus={() => { setShowDistDrop(true); setDistSearch('') }}
                   onBlur={() => setTimeout(() => { setShowDistDrop(false); setDistSearch('') }, 200)}
-                  placeholder="Search distributor..."
+                  placeholder="Search by name or username"
                   autoComplete="off"
                   className="w-full text-sm border border-[#0D1B3E]/15 rounded-xl px-3 py-2.5 outline-none focus:border-[#C9A84C] bg-[#f8f9fc]" />
                 {showDistDrop && (
                   <div className="absolute top-full left-0 right-0 z-[9999] bg-white border border-[#0D1B3E]/10 rounded-xl shadow-xl mt-1 max-h-48 overflow-y-auto">
                     {eligiblePinRecipients.filter(d => !distSearch || d.full_name.toLowerCase().includes(distSearch.toLowerCase()) || d.username.toLowerCase().includes(distSearch.toLowerCase())).map(d => (
-                      <button key={d.id} disabled={!isDistributorOperational(d.status,d.distributor_profile?.is_active)} onClick={() => { setForm({ ...form, city_dist_id: d.id }); setDistSearch(''); setShowDistDrop(false) }}
+                      <button key={d.id} disabled={!isDistributorOperational(d.status,d.distributor_profile?.is_active)} onClick={() => { setForm({ ...form, city_dist_id: d.id, payment_reference:'', payment_sender_name:'', payment_datetime:'' }); setDistSearch(''); setShowDistDrop(false) }}
                         className={`w-full text-left px-4 py-2.5 hover:bg-[#f8f9fc] text-sm transition-colors disabled:cursor-not-allowed disabled:opacity-50 ${form.city_dist_id === d.id ? 'bg-[#f0f2f8]' : ''}`}>
                         <p className="font-medium text-[#0D1B3E]">{d.full_name}</p>
                         <p className="text-[10px] text-gray-400">@{d.username}{d.distributor_profile?.dist_level ? ` · ${d.distributor_profile.dist_level}` : ''}{!isDistributorOperational(d.status,d.distributor_profile?.is_active) ? ' · Inactive account or profile' : ''}</p>
@@ -521,16 +509,22 @@ export default function PinsPage() {
                   </div>
                 )}
               </div>
-              {selectedRecipient && (
+              {/* Quantity */}
+              <div>
+                <label className="text-xs font-semibold text-[#0D1B3E] mb-1.5 block">Quantity</label>
+                <input type="number" min="1" max="50" value={form.quantity} onChange={e => setForm({ ...form, quantity: e.target.value })}
+                  className="w-full text-sm border border-[#0D1B3E]/15 rounded-xl px-3 py-2.5 outline-none focus:border-[#C9A84C] bg-[#f8f9fc]" />
+              </div>
+              {!validCount && <p role="alert" className="text-xs text-red-600">Enter 1 to 50 whole PINs.</p>}
+              {starter && selectedRecipient && validCount && (
                 isBranchTransfer ? (
                   <div className="rounded-xl border border-[#4338ca]/20 bg-[#eef2ff] px-3 py-2">
                     <p className="text-xs font-semibold text-[#4338ca]">Internal Branch transfer · Sale ₱0</p>
-                    <p className="mt-1 text-[10px] text-[#4338ca]/75">The funding reference is for registration accounting, not a Branch payment. The reseller registration payment remains separate.</p>
-                    <p className="mt-1 text-[10px] text-[#4338ca]/75">PINs will be in transit and cannot be used until this Branch receives the complete batch.</p>
+                    <p className="mt-1 text-[10px] text-[#4338ca]/75">Available after the Branch confirms receipt.</p>
                   </div>
                 ) : (
                   <div className="space-y-2 rounded-xl border border-[#1a7a4a]/20 bg-[#e8f7ef]/60 p-3">
-                    <p className="text-xs font-semibold text-[#1a7a4a]">Paid City Distributor sale</p>
+                    <p className="text-xs font-semibold text-[#1a7a4a]">City sale · {count} × {fmt(starter.city_registration_pin_price)} = {fmt(count * starter.city_registration_pin_price)}</p>
                     <select value={form.payment_method} onChange={e => setForm({ ...form, payment_method: e.target.value })}
                       className="w-full text-xs border border-[#0D1B3E]/15 rounded-lg px-3 py-2 outline-none focus:border-[#C9A84C] bg-white">
                       <option value="cash">Cash / official receipt</option>
@@ -551,12 +545,6 @@ export default function PinsPage() {
                   </div>
                 )
               )}
-              {/* Quantity */}
-              <div>
-                <label className="text-xs font-semibold text-[#0D1B3E] mb-1.5 block">Quantity</label>
-                <input type="number" min="1" max="50" value={form.quantity} onChange={e => setForm({ ...form, quantity: e.target.value })}
-                  className="w-full text-sm border border-[#0D1B3E]/15 rounded-xl px-3 py-2.5 outline-none focus:border-[#C9A84C] bg-[#f8f9fc]" />
-              </div>
               <div>
                 <label className="text-xs font-semibold text-[#0D1B3E] mb-1.5 block">Notes (optional)</label>
                 <textarea value={form.notes} maxLength={500} rows={2}
@@ -565,16 +553,17 @@ export default function PinsPage() {
                   className="w-full resize-none text-xs border border-[#0D1B3E]/15 rounded-xl px-3 py-2 outline-none focus:border-[#C9A84C] bg-[#f8f9fc]" />
               </div>
 
-              {formError && <p className="text-xs text-[#e05252] bg-[#fdecea] px-3 py-2 rounded-lg">{formError}</p>}
+              </fieldset>}
+              {formError && <p role="alert" className="text-xs text-[#e05252] bg-[#fdecea] px-3 py-2 rounded-lg">{formError}</p>}
 
 
               <div className="flex gap-2 pt-2">
-                <button onClick={() => setShowForm(false)}
+                <button disabled={formLoading} onClick={() => setShowForm(false)}
                   className="flex-1 py-2.5 rounded-xl border border-[#0D1B3E]/15 text-xs font-medium text-gray-500 hover:bg-[#f8f9fc] transition-colors">
                   Close
                 </button>
-                <button onClick={handleGenerate} disabled={formLoading}
-                  className="flex-1 py-2.5 rounded-xl bg-[#C9A84C] text-white text-xs font-bold hover:bg-[#b8963e] transition-colors disabled:opacity-50">
+                <button onClick={handleGenerate} disabled={formLoading || !starter || !validCount || !selectedRecipient}
+                  className="flex-1 py-2.5 rounded-xl bg-[#C9A84C] text-[#0D1B3E] text-xs font-bold hover:bg-[#b8963e] transition-colors disabled:opacity-50">
                   {formLoading ? 'Recording...' : isBranchTransfer ? 'Dispatch PINs' : 'Record Sale & Issue'}
                 </button>
               </div>
@@ -583,63 +572,7 @@ export default function PinsPage() {
         </div>
       )}
 
-      {/* Success Modal - Generated PINs */}
-      {showSuccessModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40">
-          <div className="bg-white rounded-2xl shadow-2xl border border-[#0D1B3E]/8 w-[520px] mx-4">
-            <div className="flex items-center justify-between px-6 py-4 border-b border-[#0D1B3E]/8 bg-[#e8f7ef] rounded-t-2xl">
-              <div className="flex items-center gap-3">
-                <div className="w-9 h-9 rounded-xl bg-[#1a7a4a]/20 flex items-center justify-center text-xl">✅</div>
-                <div>
-                  <p className="text-sm font-bold text-[#1a7a4a]">
-                    {issuanceResult.transaction_type === 'internal_transfer' ? 'Branch PIN Transfer Dispatched' : 'Paid PIN Sale Recorded'}
-                  </p>
-                  <p className="text-[10px] text-[#1a7a4a]/70">
-                    {issuanceResult.transaction_type === 'internal_transfer'
-                      ? 'PINs remain unusable until the Branch receives the complete batch'
-                      : 'PINs are funded by the recorded paid receipt'}
-                  </p>
-                </div>
-              </div>
-              <button onClick={() => { setShowSuccessModal(false); setGeneratedPins([]) }}
-                className="text-gray-400 hover:text-[#0D1B3E]">
-                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round"><path d="M18 6L6 18M6 6l12 12"/></svg>
-              </button>
-            </div>
-            <div className="p-6">
-              <div className="mb-4 rounded-xl border border-[#0D1B3E]/8 bg-[#f8f9fc] px-3 py-2">
-                <p className="text-[10px] uppercase tracking-wide text-gray-400">Ledger reference</p>
-                <p className="font-mono text-xs font-semibold text-[#0D1B3E]">{issuanceResult.reference_number || '—'}</p>
-                {issuanceResult.message && <p className="mt-1 text-[10px] text-gray-500">{issuanceResult.message}</p>}
-              </div>
-              <p className="text-xs font-semibold text-gray-400 uppercase tracking-wide mb-3">Generated PIN Codes</p>
-              <div className="grid grid-cols-3 gap-2 max-h-64 overflow-y-auto">
-                {generatedPins.map((pin, i) => (
-                  <div key={pin} className="flex items-center justify-between bg-[#f8f9fc] border border-[#0D1B3E]/8 rounded-xl px-3 py-2">
-                    <p className="text-[11px] font-mono font-semibold text-[#0D1B3E]">{pin}</p>
-                    <button onClick={() => navigator.clipboard.writeText(pin)}
-                      className="text-gray-300 hover:text-[#C9A84C] transition-colors ml-1">
-                      <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
-                    </button>
-                  </div>
-                ))}
-              </div>
-              <div className="flex gap-2 mt-5">
-                <button onClick={() => { setShowSuccessModal(false); setGeneratedPins([]) }}
-                  className="flex-1 py-2.5 rounded-xl bg-[#010521] text-white text-xs font-bold hover:bg-[#1A2F5E] transition-colors">
-                  Done
-                </button>
-                <button onClick={() => {
-                  const text = generatedPins.join('\n')
-                  navigator.clipboard.writeText(text)
-                }} className="py-2.5 px-4 rounded-xl border border-[#0D1B3E]/15 text-xs font-medium text-gray-500 hover:bg-[#f8f9fc] transition-colors">
-                  Copy All
-                </button>
-              </div>
-            </div>
-          </div>
-        </div>
-      )}
+      {detail && <BatchDetails batch={detail} close={()=>setDetail(null)}/>}
 
       {/* Cancel confirm modal */}
       {showConfirm && (

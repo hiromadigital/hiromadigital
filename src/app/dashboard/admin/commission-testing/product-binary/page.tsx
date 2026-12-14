@@ -26,14 +26,14 @@ const cards = [
   ],
   [
     "product_binary_allocation",
-    "Product Binary Reserve",
+    "Product Matching Rewards Reserve",
     "₱20 maximum allocated per eligible product",
     "purple",
   ],
-  ["paid", "Product Binary Paid", "Released Product Binary payouts", "orange"],
+  ["paid", "Product Matching Rewards Paid", "Released Product Matching Rewards payouts", "orange"],
   [
     "total_flashout",
-    "Product Binary Flashout",
+    "Product Matching Rewards Flashout",
     "Cap or inactive excess retained by Hiroma",
     "red",
   ],
@@ -124,7 +124,7 @@ export default function ProductBinaryPage() {
           <p className="text-xs font-semibold uppercase tracking-[.2em] text-[#C99A27]">
             Commission accounting
           </p>
-          <h1 className="mt-1 text-2xl font-bold">Product Binary</h1>
+          <h1 className="mt-1 text-2xl font-bold">Product Matching Rewards</h1>
           <p className="mt-1 text-sm text-slate-500">
             Audit product PU, rank-based pairs, liability, payouts, carryover,
             margin, and Hiroma flashout.
@@ -222,7 +222,7 @@ export default function ProductBinaryPage() {
         </div>
         <div className="rounded-2xl border bg-white p-5 shadow-sm lg:col-span-2">
           <h2 className="font-bold">
-            Product Binary Reserve & Accounting Breakdown
+            Product Matching Rewards Reserve & Accounting Breakdown
           </h2>
           <div className="mt-3 grid gap-2 text-sm sm:grid-cols-2 lg:grid-cols-4">
             <p className="rounded-xl bg-slate-50 p-3">
@@ -236,7 +236,7 @@ export default function ProductBinaryPage() {
               <b>{peso.format(s.product_binary_allocation || 0)}</b>
             </p>
             <p className="rounded-xl bg-indigo-50 p-3">
-              <span className="text-slate-500">Product Binary earned</span>
+              <span className="text-slate-500">Product Matching Rewards earned</span>
               <br />
               <b>{peso.format(s.earned || 0)}</b>
             </p>
@@ -328,7 +328,7 @@ export default function ProductBinaryPage() {
       </section>
       <section className="mt-5 overflow-hidden rounded-2xl border bg-white shadow-sm">
         <div className="border-b p-5">
-          <h2 className="font-bold">Exact Product Binary Audit Ledger</h2>
+          <h2 className="font-bold">Exact Product Matching Rewards Audit Ledger</h2>
           <p className="text-xs text-slate-500">
             One immutable row per affected upline and triggering delivered
             order.

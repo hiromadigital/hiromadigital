@@ -115,7 +115,7 @@ export default function ResellersPage() {
   const filtered = resellers
 
   const handleStatusChange = async (userId: string, newStatus: string) => {
-    if (newStatus === 'suspended' && !window.confirm('Permanently suspend this reseller and retain their pending Product Binary bonus?')) return
+    if (newStatus === 'suspended' && !window.confirm('Permanently suspend this reseller and retain their pending Product Matching Rewards?')) return
     setStatusError('')
     try {
       const response = await fetch(`/api/admin/resellers/${userId}/status`, {

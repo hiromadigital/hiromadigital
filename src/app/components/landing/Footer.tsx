@@ -14,7 +14,7 @@ const footerLinks = {
     { label: 'How to join', href: '#opportunity' },
     { label: 'Starter packages', href: '#opportunity' },
     { label: 'Income streams', href: '#opportunity' },
-    { label: 'Binary tree explained', href: '#opportunity' },
+    { label: 'Team Structure explained', href: '#opportunity' },
     { label: 'Sign in', href: '/login/member' },
   ],
   'For distributors': [

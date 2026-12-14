@@ -187,7 +187,7 @@ export default function ReserveLedgerPage() {
           </p>
           <h1 className="mt-1 text-2xl font-bold">Reserve Ledger</h1>
           <p className="mt-1 text-sm text-slate-500">
-            Consolidated Direct Referral, Binary Commission, and Product Binary
+            Consolidated Direct Referral, Binary Commission, and Product Matching Rewards
             reserves.
           </p>
         </div>
@@ -358,7 +358,7 @@ export default function ReserveLedgerPage() {
             <div>
               <h2 className="font-bold">Financial integrity monitor</h2>
               <p className="mt-1 text-sm text-slate-600">
-                Wallets reconcile against payable source lots; delivered Product Binary obligations stay queued until settled.
+                Wallets reconcile against payable source lots; delivered Product Matching Rewards obligations stay queued until settled.
               </p>
             </div>
             <span className="rounded-full bg-white px-3 py-1 text-xs font-bold uppercase shadow-sm">
@@ -386,7 +386,7 @@ export default function ReserveLedgerPage() {
             <div className="rounded-xl bg-white p-4"><p className="text-xs text-slate-500">Legacy Direct Referral decisions</p><p className="mt-1 text-xl font-black text-amber-700">{data.integrity.legacy_direct_referral_settlements || 0}</p></div>
             <div className="rounded-xl bg-white p-4"><p className="text-xs text-slate-500">Direct Referral settlement mismatches</p><p className="mt-1 text-xl font-black text-rose-700">{data.integrity.unreconciled_direct_referral_settlements || 0}</p></div>
             <div className="rounded-xl bg-white p-4"><p className="text-xs text-slate-500">Payout lifecycle mismatches</p><p className="mt-1 text-xl font-black text-rose-700">{data.integrity.unreconciled_payouts || 0}</p></div>
-            <div className="rounded-xl bg-white p-4"><p className="text-xs text-slate-500">Legacy Product Binary sources quarantined</p><p className="mt-1 text-xl font-black text-amber-700">{data.integrity.legacy_product_binary_funding_lots || 0}</p><p className="text-xs text-slate-500">{peso.format(data.integrity.legacy_product_binary_funding_amount || 0)} historical gross allocation</p></div>
+            <div className="rounded-xl bg-white p-4"><p className="text-xs text-slate-500">Legacy Product Matching Rewards sources quarantined</p><p className="mt-1 text-xl font-black text-amber-700">{data.integrity.legacy_product_binary_funding_lots || 0}</p><p className="text-xs text-slate-500">{peso.format(data.integrity.legacy_product_binary_funding_amount || 0)} historical gross allocation</p></div>
             <div className="rounded-xl bg-white p-4"><p className="text-xs text-slate-500">Legacy deactivations to reconcile</p><p className="mt-1 text-xl font-black text-amber-700">{data.integrity.legacy_deactivation_events || 0}</p></div>
             <div className="rounded-xl bg-white p-4"><p className="text-xs text-slate-500">Deactivation lifecycle mismatches</p><p className="mt-1 text-xl font-black text-rose-700">{data.integrity.unreconciled_deactivations || 0}</p></div>
           </div>
@@ -492,7 +492,7 @@ export default function ReserveLedgerPage() {
             <option value="all">All reserves</option>
             <option value="direct_referral">Direct Referral</option>
             <option value="binary">Binary Commission</option>
-            <option value="product_binary">Product Binary</option>
+            <option value="product_binary">Product Matching Rewards</option>
           </select>
         </div>
         <div className="max-h-[550px] overflow-auto">

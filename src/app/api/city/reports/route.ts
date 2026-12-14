@@ -1,3 +1,4 @@
+import {cityLoadCosts} from '@/app/lib/cityLoad'
 import { NextRequest, NextResponse } from 'next/server'
 import { getCurrentUser } from '@/app/lib/auth'
 import prisma from '@/app/lib/prisma'
@@ -198,6 +199,8 @@ export async function GET(req: NextRequest) {
     )
     let outstandingRevenue = 0
 
+    const loadCosts = await cityLoadCosts(prisma,user.id,orders.map(o=>o.id))
+    let consumedLoad=0
     for (const order of orders) {
       const bucket = order.is_non_member_sale ? nonMemberSales : memberSales
       const saleType = order.is_non_member_sale ? 'non_member' as const : 'member' as const
@@ -210,7 +213,9 @@ export async function GET(req: NextRequest) {
         const historicalUnitCost = item.unit_acquisition_cost == null
           ? acquisitionCost(item.product)
           : Number(item.unit_acquisition_cost)
-        const cost = historicalUnitCost * item.quantity
+        const load=(loadCosts.get(order.id)??0)*item.quantity
+        consumedLoad+=load
+        const cost = historicalUnitCost * item.quantity + load
         bucket.units += item.quantity
         bucket.revenue += revenue
         bucket.cost += cost
@@ -459,6 +464,7 @@ export async function GET(req: NextRequest) {
       },
       liquidation: {
         gross_revenue: productRevenue + registrationSummary.revenue,
+        consumed_load: consumedLoad,
         total_cost: productCost + registrationSummary.cost,
         net_profit: productProfit + registrationSummary.profit,
         collected_cash_total: collectedRevenue + legacyRegistrationCash,

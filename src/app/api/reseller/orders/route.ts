@@ -1,3 +1,5 @@
+import {StarterUnavailable,starterPricing} from '@/app/lib/starterPricing'
+import {memberActivation,activationCheckout} from '@/app/lib/memberActivation'
 import { NextRequest, NextResponse } from 'next/server'
 import { getCurrentUser } from '@/app/lib/auth'
 import { buildOrderCancellationEvidence } from '@/app/lib/orderCancellation'
@@ -153,8 +155,10 @@ export async function POST(req: NextRequest) {
         city_dist_id: true,
       },
     })
+    const activation=await memberActivation(prisma,user.id)
+    const pending=activation && !activation.activated_at
     const activeDistributors = fulfillment_method === 'partner_pickup' ? await prisma.user.findMany({
-      where: { role: 'city', status: 'active', distributor_profile: { is: { is_active: true, dist_level: { in: ['city', 'branch'] } } } },
+      where: { role: 'city', status: 'active', distributor_profile: { is: { is_active: true, dist_level: { in: pending ? ['branch'] : ['city', 'branch'] } } } },
       select: { id: true, full_name: true, username: true, distributor_profile: { select: { coverage_area: true, region_name: true, province_name: true, city_muni_name: true, barangay_name: true, fulfillment_latitude: true, fulfillment_longitude: true } } },
     }) : []
     const location = delivery_location && typeof delivery_location === 'object' ? delivery_location as Record<string, unknown> : {}
@@ -197,8 +201,10 @@ export async function POST(req: NextRequest) {
       select: { dist_level: true, accepts_cash_on_pickup: true },
     })
     const sellerIsBranch = sellerProfile?.dist_level === 'branch'
+    const hold=activationCheckout(activation,sellerIsBranch || fulfillment_method==='nationwide_delivery',items)
+    if(hold) return NextResponse.json({error:hold},{status:409})
     const products = await prisma.product.findMany({
-      where: { id: { in: productIds }, is_active: true },
+      where: { id: { in: productIds }, is_active: true, ...(pending?{...await starterPricing(prisma),binary_eligible:true,pu_value:1}:{}) },
       select: {
         id: true, name: true, price: true, reseller_price: true,
         cost_price: true, city_price: true, branch_price: true,
@@ -230,7 +236,7 @@ export async function POST(req: NextRequest) {
 
     const orderItems = items.map((item: { product_id: string; quantity: number }) => {
       const product    = productMap.get(item.product_id)!
-      const unit_price = Number(product.reseller_price) || Number(product.price)
+      const unit_price = pending ? Number(product.price) : Number(product.reseller_price) || Number(product.price)
       const unit_acquisition_cost = sellerIsBranch
         ? Number(product.branch_price) || Number(product.cost_price)
         : Number(product.city_price) || Number(product.cost_price)
@@ -309,6 +315,7 @@ export async function POST(req: NextRequest) {
       order,
     })
   } catch (error) {
+    if(error instanceof StarterUnavailable) return Response.json({error:error.message},{status:409})
     if (error instanceof InvalidPickupScheduleError) {
       return NextResponse.json({ error: error.message }, { status: 400 })
     }

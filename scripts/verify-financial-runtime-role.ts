@@ -21,7 +21,11 @@ const protectedTables = [
   "pin_requests",
   "registration_financials",
   "registration_pin_fulfillments",
+  "registration_scent_options",
   "branch_product_sale_funding",
+  "registration_bonus_policies",
+  "registration_bonus_retentions",
+  "compensation_retirements",
   "financial_operation_receipts",
   "request_receipts",
   "pin_registration_product_snapshots",
@@ -99,6 +103,14 @@ const protectedTables = [
 ] as const;
 
 const protectedFinancialFunctions = [
+  "public.guard_recruitment_retirement()",
+  "public.guard_retired_product_matching()",
+  "public.validate_registration_bonus_policy()",
+  "public.verify_registration_bonus_policy_audit()",
+  "public.capture_registration_bonus_policy()",
+  "public.record_registration_bonus_retention()",
+  "public.guard_disabled_registration_bonus()",
+  "public.verify_registration_bonus_commit()",
   "public.configure_financial_runtime_role(text)",
   "public.assert_complete_product_order(uuid)",
   "public.require_completed_prepared_product_order()",
@@ -323,6 +335,28 @@ async function main() {
         `Financial schema is incomplete; missing protected tables: ${quoteSummary([...missingTables])}. Apply migrations with the owner role first.`,
       );
     }
+
+    const bonusAccess = await client.query<{ safe: boolean }>(`
+      SELECT has_table_privilege(current_user,'public.registration_bonus_policies','SELECT')
+        AND NOT has_any_column_privilege(current_user,'public.registration_bonus_policies','INSERT,UPDATE')
+        AND NOT has_table_privilege(current_user,'public.registration_bonus_policies','DELETE,TRUNCATE')
+        AND has_table_privilege(current_user,'public.registration_bonus_retentions','SELECT')
+        AND NOT has_any_column_privilege(current_user,'public.registration_bonus_retentions','INSERT,UPDATE')
+        AND NOT has_table_privilege(current_user,'public.registration_bonus_retentions','DELETE,TRUNCATE')
+        AND has_table_privilege(current_user,'public.compensation_retirements','SELECT')
+        AND NOT has_any_column_privilege(current_user,'public.compensation_retirements','INSERT,UPDATE')
+        AND NOT has_table_privilege(current_user,'public.compensation_retirements','DELETE,TRUNCATE')
+        AND NOT EXISTS(SELECT 1 FROM pg_roles r CROSS JOIN unnest(ARRAY[
+          'public.registration_bonus_policies','public.registration_bonus_retentions','public.compensation_retirements']) AS t(name)
+          WHERE r.rolname IN ('anon','authenticated') AND has_table_privilege(r.oid,t.name,'SELECT,INSERT,UPDATE,DELETE,TRUNCATE')) AS safe
+    `);
+    if (!bonusAccess.rows[0]?.safe) throw new Error('Retirement policy/history must be read-only, retention writes internal, and anonymous table access denied.');
+
+    const scentAccess=await client.query<{safe:boolean}>(`SELECT
+      has_table_privilege(current_user,'public.registration_scent_options','SELECT,INSERT,UPDATE,DELETE')
+      AND NOT has_table_privilege(current_user,'public.registration_scent_options','TRUNCATE')
+      AND NOT EXISTS(SELECT 1 FROM pg_roles WHERE rolname IN ('anon','authenticated') AND has_table_privilege(oid,'public.registration_scent_options','SELECT,INSERT,UPDATE,DELETE,TRUNCATE')) AS safe`);
+    if(!scentAccess.rows[0]?.safe)throw new Error('Registration scent configuration requires restricted runtime access and no anonymous access.');
 
     const weeklyAccess = await client.query<{ name: string; safe: boolean }>(`
       SELECT name, has_table_privilege(current_user, name, 'SELECT')

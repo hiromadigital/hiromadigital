@@ -16,6 +16,7 @@ export const CITY_DASHBOARD_FINANCIAL_KEYS = [
   'totalCost',
   'totalProfit',
   'orderCost',
+  'orderLoadCost',
   'orderProfit',
   'packageCost',
   'packagePinRemittance',

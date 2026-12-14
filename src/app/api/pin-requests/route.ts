@@ -1,8 +1,11 @@
+import {registrationRewards} from '@/app/lib/starterMode'
+import {hasRegistrationScentOptions} from '@/app/lib/registrationScentSelection'
 import { withAdminActivity } from '@/app/lib/adminActivity'
 import { NextRequest, NextResponse } from 'next/server'
 import { Prisma } from '@prisma/client'
 import { getCurrentUser } from '@/app/lib/auth'
 import prisma from '@/app/lib/prisma'
+import { getCompensationRetirement } from '@/app/lib/compensationRetirement'
 import { createRequiredAuditLog, getClientInfo } from '@/app/lib/auditLog'
 import { claimPendingPinRequestAndCreatePins } from '@/app/lib/pinRequestApproval'
 import {
@@ -155,6 +158,10 @@ export async function POST(req: NextRequest) {
     if (!pkg || !pkg.is_active) {
       return NextResponse.json({ error: 'Package not found or inactive.' }, { status: 400 })
     }
+    if(await hasRegistrationScentOptions(prisma,package_id) && (pkg.products.length!==1 || pkg.products[0].quantity!==1)) return NextResponse.json({error:'Customer-choice registration requires a one-bottle package. Ask Admin to review its configuration before requesting PINs.'},{status:409})
+    const retirement = await getCompensationRetirement(prisma)
+    if (retirement.active && package_id !== retirement.registration_package_id)
+      return NextResponse.json({ error: 'Legacy package tiers are retired for new PIN requests.' }, { status: 410 })
     const distributor = await prisma.distributorProfile.findUnique({
       where: { user_id: user.id },
       select: { dist_level: true, is_active: true },
@@ -192,8 +199,7 @@ export async function POST(req: NextRequest) {
       configuredPinPrice: pkg.price,
           registration_customer_price: pkg.registration_customer_price,
           registration_product_value: pkg.registration_product_value,
-      directAllocation: pkg.direct_referral_bonus,
-      points: pkg.pairing_bonus_value,
+      ...await registrationRewards(prisma,pkg),
       acquisitionTier,
       products: pkg.products,
     })

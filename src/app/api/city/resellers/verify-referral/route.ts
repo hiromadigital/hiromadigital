@@ -1,5 +1,7 @@
+import { pendingSponsorMessage } from '@/app/lib/sponsorMessage'
 import { NextRequest, NextResponse } from 'next/server'
 import { getCurrentUser } from '@/app/lib/auth'
+import { memberActivation } from '@/app/lib/memberActivation'
 import prisma from '@/app/lib/prisma'
 
 type SubtreeNode = {
@@ -50,6 +52,11 @@ export async function POST(req: NextRequest) {
     }
     if (referrer.status !== 'active') {
       return NextResponse.json({ error: 'This referrer account is not active.' }, { status: 400 })
+    }
+
+    const activation = await memberActivation(prisma, referrer.id)
+    if (activation && !activation.activated_at) {
+      return NextResponse.json({ error: pendingSponsorMessage }, { status: 409 })
     }
 
     const node = referrer.binary_tree_node

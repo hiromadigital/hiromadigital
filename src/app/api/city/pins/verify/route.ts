@@ -1,3 +1,4 @@
+import {readScentChoices} from '@/app/lib/registrationScentSelection'
 import { NextRequest, NextResponse } from 'next/server'
 import { getCurrentUser } from '@/app/lib/auth'
 import prisma from '@/app/lib/prisma'
@@ -73,7 +74,8 @@ export async function POST(req: NextRequest) {
     }
 
     const issued = readIssuedRegistrationPinSnapshot(pin)
-    const fulfillment = await readRegistrationFulfillment(prisma, pin.id, issued)
+    const scentCatalog = await readScentChoices(prisma,pin.id,user.id,issued)
+    const fulfillment = scentCatalog.enabled ? {snapshot:issued,products:null} : await readRegistrationFulfillment(prisma, pin.id, issued)
     const snapshot = fulfillment.snapshot
     const names = new Map([
       ...pin.registration_product_snapshots.map(p => [p.product_id, p.product] as const),
@@ -99,7 +101,7 @@ export async function POST(req: NextRequest) {
         return { product: productName.get(product.product_id) || 'Product', required: product.quantity, available, missing: product.quantity - available }
       })
 
-    if (stockErrors.length > 0) {
+    if (!scentCatalog.enabled && stockErrors.length > 0) {
       return NextResponse.json(registrationStockError(snapshot.packageName, stockErrors), { status: 400 })
     }
 
@@ -108,6 +110,8 @@ export async function POST(req: NextRequest) {
         id: pin.id,
         pin_code: pin.pin_code,
         status: pin.status,
+        scent_selection_required: scentCatalog.enabled,
+        scent_choices: scentCatalog.choices.map(c=>({id:c.product.id,name:c.product.name,available:c.available})),
         pin_type: pin.pin_type,
         package: {
           id: snapshot.packageId,

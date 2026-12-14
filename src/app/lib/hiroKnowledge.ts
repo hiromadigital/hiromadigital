@@ -119,14 +119,14 @@ const entries: KnowledgeEntry[] = [
   },
   {
     id: 'commission',
-    phrases: ['commission', 'my commission', 'income', 'my income', 'earnings', 'my earnings', 'direct referral', 'binary commission', 'bonus', 'kita', 'how much i earned', 'magkano kinita ko'],
-    answer: 'Ang Hiroma earnings mahimong gikan sa eligible direct referral, binary pairing, ug ubang enabled commission programs. Ang exact credited transactions makita sa Wallet commission history; only recorded credits count as member earnings.',
+    phrases: ['team sales commission', 'unilevel', 'commission', 'my commission', 'income', 'my income', 'earnings', 'my earnings', 'direct referral', 'binary commission', 'bonus', 'kita', 'how much i earned', 'magkano kinita ko'],
+    answer: 'Ang qualified product sales mahimong makahatag og Product Matching Rewards ug Team Sales Commission. Tan-awa ang Earnings Wallet para sa actual credits.',
     links: [{ label: 'Commission History', href: '/dashboard/reseller/wallet' }],
   },
   {
     id: 'direct-referral',
     phrases: ['direct referral', 'referral bonus', 'sponsor bonus', 'invite income', 'refer member'],
-    answer: 'Ang direct-referral credit mahimong ma-create kung eligible ang sponsor, active ang relevant package rule, ug successful ang qualifying registration. Ang amount ug cap mosunod sa configured package rules; ang official credited amount makita sa Wallet history.',
+    answer: 'Ang referrer link nagrekord sa imong team. Ang daang registration credits makita sa Wallet history. Human sa retirement, walay commission ang registration.',
     links: [{ label: 'Commission History', href: '/dashboard/reseller/wallet' }, { label: 'Commission Lessons', href: '/dashboard/reseller/learning-center' }],
   },
   {
@@ -137,8 +137,8 @@ const entries: KnowledgeEntry[] = [
   },
   {
     id: 'product-binary',
-    phrases: ['product binary', 'product unit', 'pu', 'two products left', 'product pair', 'rank pair rate'],
-    answer: 'Ang Product Binary usa ka product-purchase pairing program: eligible Product Units gikan sa left ug right network ma-match base sa configured rule, ug ang pair value mahimong magdepende sa qualified rank. Only completed and recorded pairs create member earnings.',
+    phrases: ['product matching rewards', 'product binary', 'product unit', 'pu', 'two products left', 'product pair', 'rank pair rate'],
+    answer: 'Sa Product Matching Rewards, ipares ang eligible Product Units sa wala ug tuo. Ang qualified pairs magbahin sa weekly pool hangtod sa maximum nga bayad kada pair.',
     links: [{ label: 'Learning Center', href: '/dashboard/reseller/learning-center' }],
   },
   {
@@ -162,8 +162,8 @@ const entries: KnowledgeEntry[] = [
   },
   {
     id: 'network',
-    phrases: ['network', 'downline', 'upline', 'sponsor', 'binary tree', 'team structure', 'affiliates', 'referral'],
-    answer: 'Ang Team Structure nagpakita sa left ug right placement network. Ang Affiliates naglista sa imong network members. Ang sponsor/referrer ug binary placement mahimong magkalahi depende sa registration placement.',
+    phrases: ['network', 'team members', 'referrer', 'downline', 'upline', 'sponsor', 'binary tree', 'team structure', 'affiliates', 'referral'],
+    answer: 'Ang Team Structure nagpakita sa left ug right placement network. Ang Affiliates naglista sa imong network members. Ang referrer ug binary placement mahimong magkalahi depende sa registration placement.',
     links: [
       { label: 'Team Structure', href: '/dashboard/reseller/tree' },
       { label: 'Affiliates', href: '/dashboard/reseller/genealogy' },
@@ -184,7 +184,7 @@ const entries: KnowledgeEntry[] = [
   {
     id: 'registration',
     phrases: ['register reseller', 'registration', 'join hiroma', 'new member', 'activation pin', 'starter package'],
-    answer: 'Ang new reseller registration ug starter-package activation gi-process pinaagi sa authorized city distributor. Kinahanglan accurate ang legal identity ug contact details, valid package/PIN, ug correct sponsor ug binary placement before confirmation.',
+    answer: 'Ang new reseller registration ug starter-package activation gi-process pinaagi sa authorized city distributor. Kinahanglan accurate ang legal identity ug contact details, valid package/PIN, ug correct referrer ug binary placement before confirmation.',
     links: [{ label: 'Learning Center', href: '/dashboard/reseller/learning-center' }],
   },
   {
@@ -305,9 +305,13 @@ export function answerHiroQuestion(question: string, account: HiroAccountContext
     'my', 'na', 'ng', 'nako', 'ni', 'of', 'pila', 'sa', 'the', 'what', 'where', 'why', 'your',
   ])
 
-  const priorityIntent = /\bdirect referral\b/.test(normalized)
+  const priorityIntent = /\bproduct (matching rewards?|binary)\b/.test(normalized)
+    ? 'product-binary'
+    : /\b(team sales commissions?|unilevel)\b/.test(normalized)
+    ? 'commission'
+    : /\bdirect referral\b/.test(normalized)
     ? 'direct-referral'
-    : /\b(left|right)\s+(leg|network|downline|affiliate|affiliates)\b|\b(network count|total downlines)\b/.test(normalized)
+    : /\b(left|right)\s+(leg|network|downline|affiliate|affiliates)\b|\b(network count|total downlines|total team members)\b/.test(normalized)
       ? 'network-stats'
     : /\b(srp).*(reseller price)|\b(reseller price).*(srp)|\b(non member price|member price|wholesale price)\b/.test(normalized)
       ? 'pricing'
@@ -395,14 +399,14 @@ function localizeHiroReply(reply: HiroReply, language: HiroLanguage, account: Hi
     tickets: `You have ${account.openTickets} active support ticket${account.openTickets === 1 ? '' : 's'}.`,
     security: 'Your password remains the recovery method. A registered device may use Face ID, fingerprint, Windows Hello, or device unlock. Your Security PIN is still required for payouts and sensitive actions.',
     learning: 'The Learning Center contains verified Hiroma guides, product education, responsible-selling guidance, account security, and commission lessons.',
-    commission: 'Eligible earnings may come from direct referrals, binary pairing, and other enabled programs. Your Wallet commission history is the authoritative record.',
-    'direct-referral': 'An eligible direct-referral credit follows the configured package rules, active sponsor, referral value, and daily cap. The credited amount in your Wallet is the official record.',
+    commission: 'Eligible product sales can earn Product Matching Rewards and Team Sales Commission. Check Earnings Wallet for actual credits.',
+    'direct-referral': 'Sponsorship records your team relationship. After retirement, registration earns no commission. Previous credits remain in Wallet history.',
     'binary-commission': 'Binary commission matches qualifying left and right volume under the active package rules. Unmatched eligible volume may carry over, while excess above an enabled daily cap may flash out.',
-    'product-binary': 'Product Binary matches eligible Product Units from the left and right network. Qualified pairs share the weekly pool at the same final rate, up to the configured maximum per pair.',
+    'product-binary': 'Product Matching Rewards match eligible Product Units from the left and right network. Qualified pairs share the weekly pool at the same final rate, up to the configured maximum per pair.',
     packages: `Your current package is ${account.packageName}. Referral values, binary values, points, and daily caps follow the active package configuration.`,
-    network: 'Team Structure shows left and right placement. Affiliates lists your network members. A sponsor relationship and binary placement can be different.',
+    network: 'Team Structure shows left and right placement. Affiliates lists your network members. A referrer relationship and binary placement can be different.',
     'digital-id': 'Your Digital ID and member QR identify and verify your reseller account. Never share your password or Security PIN.',
-    registration: 'New reseller registration and package activation are handled by an authorized city distributor using accurate identity, package/PIN, sponsor, and placement information.',
+    registration: 'New reseller registration and package activation are handled by an authorized city distributor using accurate identity, package/PIN, referrer, and placement information.',
     pricing: 'SRP is the standard non-member price. Reseller pricing applies only to an identified eligible member and follows the current product catalog.',
     'payment-method': 'A payout payment method must be accurate, verified, and approved. Adding or removing one requires your Security PIN. Never share your OTP, password, or PIN.',
     marketing: 'The Marketing Center contains authorized promotional resources. Use current product facts and avoid misleading income guarantees, medical claims, or altered prices.',
@@ -424,14 +428,14 @@ function localizeHiroReply(reply: HiroReply, language: HiroLanguage, account: Hi
     tickets: `Mayroon kang ${account.openTickets} active support ticket${account.openTickets === 1 ? '' : 's'}.`,
     security: 'Ang password ang recovery method mo. Maaaring gumamit ang registered device ng Face ID, fingerprint, Windows Hello, o device unlock. Kailangan pa rin ang Security PIN sa payouts at sensitive actions.',
     learning: 'Nasa Learning Center ang verified Hiroma guides, product education, responsible selling, account security, at commission lessons.',
-    commission: 'Ang eligible earnings ay maaaring galing sa direct referral, binary pairing, at iba pang enabled programs. Ang Wallet commission history ang official record.',
-    'direct-referral': 'Ang eligible direct-referral credit ay sumusunod sa active sponsor, package value, at daily-cap rules. Ang credited amount sa Wallet ang official record.',
+    commission: 'Maaaring kumita ng Product Matching Rewards at Team Sales Commission mula sa kwalipikadong benta. Tingnan ang Earnings Wallet para sa mga na-credit.',
+    'direct-referral': 'Nananatili ang referrer sa team record. Kapag itinigil ang registration bonuses, walang komisyon sa pagrehistro. Nasa Wallet history ang dating kita.',
     'binary-commission': 'Sa binary commission, mina-match ang qualifying left at right volume ayon sa active package rules. Maaaring mag-carry over ang unmatched eligible volume at mag-flashout ang excess sa daily cap.',
-    'product-binary': 'Sa Product Binary, mina-match ang eligible Product Units mula sa left at right network. Ang qualified pairs ay nakikibahagi sa weekly pool sa iisang final rate.',
+    'product-binary': 'Sa Product Matching Rewards, mina-match ang eligible Product Units mula sa left at right network. Ang qualified pairs ay nakikibahagi sa weekly pool sa iisang final rate.',
     packages: `Ang current package mo ay ${account.packageName}. Ang referral values, binary values, points, at daily caps ay ayon sa active configuration.`,
     network: 'Makikita sa Team Structure ang left at right placement. Nakalista sa Affiliates ang network members mo.',
     'digital-id': 'Ginagamit ang Digital ID at member QR para kilalanin at i-verify ang reseller account. Huwag ibahagi ang password o Security PIN.',
-    registration: 'Ang new reseller registration at package activation ay pinoproseso ng authorized city distributor gamit ang tamang identity, package/PIN, sponsor, at placement.',
+    registration: 'Ang new reseller registration at package activation ay pinoproseso ng authorized city distributor gamit ang tamang identity, package/PIN, referrer, at placement.',
     pricing: 'Ang SRP ang standard non-member price. Ang reseller price ay para lamang sa verified eligible member at sumusunod sa current catalog.',
     'payment-method': 'Kailangang tama, verified, at approved ang payout payment method. Kailangan ang Security PIN sa pag-add o remove nito.',
     marketing: 'Nasa Marketing Center ang authorized promotional resources. Gumamit lamang ng current product facts at approved claims.',
