@@ -161,14 +161,14 @@ function History(){
     <p className="my-3 text-sm">Up to 50 orders · Philippine time · Local preview</p>
     {failed?'Could not load orders.':!rows?'Loading…':!rows.length?'No test orders yet.':rows.map(r=>
       <article key={r.request_id} className="flex flex-wrap justify-between gap-4 border-t py-4">
-        <div><strong>{r.scent} × {r.quantity}</strong><p>{r.outlet} · {r.outlet===outlets[2]?'Door-to-door':'Pickup'}</p>
+        <div><strong>{r.scent} × {r.quantity}</strong><p>{r.outlet} · {r.fulfillment_notes==='In-store POS'?'In store':r.outlet===outlets[2]?'Door-to-door':'Pickup'}</p>
         <small>Ordered {new Date(r.created_at).toLocaleString('en-PH',{timeZone:'Asia/Manila'})}</small>
         {r.pickup_scheduled_at&&<p>Pickup scheduled for {new Date(r.pickup_scheduled_at).toLocaleString('en-PH',{timeZone:'Asia/Manila'})}</p>}
         {r.recipient_name&&<p>{r.recipient_name} · {r.recipient_mobile}</p>}
         {r.delivery_address&&r.outlet===outlets[2]&&<p className="break-words text-sm">Deliver to {r.delivery_address}</p>}
-        {r.payment_method&&<p className="text-sm">{paymentLabels[r.payment_method]}</p>}
+        {r.payment_method&&<p className="text-sm">{r.fulfillment_notes==='In-store POS'?'Cash · ₱'+r.unit_price*r.quantity:paymentLabels[r.payment_method]}</p>}
         <p className="text-sm font-semibold">{r.reversed?'Reversed':r.settled?'Verified purchase':'Awaiting payment or fulfillment verification'}</p>
-        {r.fulfillment_notes&&<p className="break-words text-sm">{r.fulfillment_notes}</p>}</div>
+        {r.fulfillment_notes&&r.fulfillment_notes!=='In-store POS'&&<p className="break-words text-sm">{r.fulfillment_notes}</p>}</div>
         <strong>₱{r.quantity*r.unit_price}</strong>
         <PaymentEvidence order={r}/>
       </article>)}
