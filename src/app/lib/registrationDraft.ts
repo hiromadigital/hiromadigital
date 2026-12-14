@@ -9,6 +9,7 @@ function pick(value: unknown,keys:string[]) {
 export function sanitizeRegistrationDraft(input:Record<string,any>,now=Date.now()) {
   return {version:1,savedAt:now,step:[1,2,3,4].includes(input.step)?input.step:1,
     form:pick(input.form,formFields),location:pick(input.location,locationFields),
+    selectedProductId:typeof input.selectedProductId==='string'?input.selectedProductId.slice(0,80):'',
     pinId:typeof input.pinId==='string'?input.pinId.slice(0,80):'',
     referralInput:String(input.referralInput||'').slice(0,100),
     referralData:input.referralData?pick(input.referralData,['id','full_name','username','package','is_hiroma_node','daily_cap_reached','node_id']):null,

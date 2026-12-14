@@ -1,6 +1,8 @@
 'use client'
 
 import { useState, useEffect, useCallback } from 'react'
+import {launchPrices,pricingIssue} from '@/app/lib/catalogRules'
+import V3Pricing from './V3Pricing'
 import Pagination, { PaginationMeta } from "@/app/components/ui/Pagination"
 
 // ============================================================
@@ -8,6 +10,7 @@ import Pagination, { PaginationMeta } from "@/app/components/ui/Pagination"
 // ============================================================
 
 interface Product {
+  starter_ids?: string[]
   id:               string
   barcode:          string | null
   name:             string
@@ -32,6 +35,7 @@ interface Product {
 // ============================================================
 
 export default function ProductsPage() {
+  const [pricingProduct, setPricingProduct] = useState<Product | null>(null)
   const [products, setProducts] = useState<Product[]>([])
   const [loading, setLoading] = useState(true)
   const [search, setSearch] = useState('')
@@ -54,7 +58,7 @@ export default function ProductsPage() {
     city_price:       '',
     branch_price:     '',
     reseller_price:   '',
-    pu_value:         '0',
+    pu_value:         '1',
     binary_eligible:  true,
     image_url:        '',
   })
@@ -91,15 +95,23 @@ export default function ProductsPage() {
 
   const filtered = products
 
+  const [securityPin,setSecurityPin]=useState('')
+  const [confirmed,setConfirmed]=useState(false)
+  const linked=editProduct?.starter_ids || []
+  const prices={price:Number(form.srp),reseller_price:Number(form.reseller_price),city_price:Number(form.city_price),cost_price:Number(form.cost_price)}
+  const changing=!!editProduct && (Object.entries(prices).some(([k,v])=>Number(editProduct[k as keyof Product])!==v) || Number(editProduct.branch_price)!==Number(form.branch_price))
+  const issue=linked.length ? pricingIssue(prices) : null
   const openCreate = () => {
+    setSecurityPin(''); setConfirmed(false)
     setEditProduct(null)
-    setForm({ name: '', barcode: '', description: '', type: 'physical', srp: '', cost_price: '', regional_price: '', provincial_price: '', city_price: '', branch_price: '', reseller_price: '', image_url: '', pu_value: '0', binary_eligible: true })
+    setForm({ name: '', barcode: '', description: '', type: 'physical', srp: String(launchPrices.price), cost_price: String(launchPrices.cost_price), regional_price: '', provincial_price: '', city_price: String(launchPrices.city_price), branch_price: String(launchPrices.cost_price), reseller_price: String(launchPrices.reseller_price), image_url: '', pu_value: '1', binary_eligible: true })
     setFormError('')
     setFormSuccess('')
     setShowForm(true)
   }
 
   const openEdit = (p: Product) => {
+    setSecurityPin(''); setConfirmed(false)
     setEditProduct(p)
     setForm({
       name:             p.name,
@@ -111,7 +123,7 @@ export default function ProductsPage() {
       regional_price:   String(p.regional_price),
       provincial_price: String(p.provincial_price),
       city_price:       String(p.city_price),
-      branch_price:     String(p.branch_price),
+      branch_price:     String(p.starter_ids?.length ? p.cost_price : p.branch_price),
       reseller_price:   String(p.reseller_price),
       pu_value:         String(p.pu_value || 0),
       binary_eligible:  p.binary_eligible ?? true,
@@ -123,6 +135,10 @@ export default function ProductsPage() {
   }
 
   const handleSubmit = async () => {
+    if(changing && (issue || !securityPin || (linked.length && !confirmed))){
+      setFormError(issue || 'Confirm the updated prices and enter your Security PIN.')
+      return
+    }
     if (!form.name || !form.reseller_price) {
       setFormError('Name and reseller price are required.')
       return
@@ -137,8 +153,10 @@ export default function ProductsPage() {
     const res = await fetch(url, {
       method,
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ ...(editProduct && { id: editProduct.id }), ...form }),
+      body: JSON.stringify({ ...(editProduct && { id: editProduct.id, securityPin, starterIdsConfirmed:linked,
+        expectedPrices:{price:editProduct.price,city_price:editProduct.city_price,cost_price:editProduct.cost_price,reseller_price:editProduct.reseller_price,branch_price:editProduct.branch_price} }), ...form, pu_value: form.binary_eligible ? '1' : form.pu_value }),
     })
+    setSecurityPin('')
     const data = await res.json()
 
     if (!res.ok) {
@@ -284,6 +302,10 @@ export default function ProductsPage() {
                 <p className="text-xs font-bold text-[#C9A84C]">₱{Number(p.price).toLocaleString()} <span className="text-[10px] font-normal text-gray-400">SRP</span></p>
                 <p className="text-[10px] text-gray-400">Cost: ₱{Number(p.cost_price).toLocaleString()}</p>
                 <p className="text-[10px] text-gray-400">Reseller: ₱{Number(p.reseller_price).toLocaleString()}</p>
+                {p.type === 'physical' && <button type="button" onClick={e=>{
+                  e.stopPropagation()
+                  setPricingProduct(p)
+                }} className="text-xs font-semibold text-blue-700 underline">V3 pricing</button>}
               </div>
               {/* PU & Binary */}
               <div className="space-y-1">
@@ -342,6 +364,8 @@ export default function ProductsPage() {
       </div>
 
       {/* Form Modal */}
+      {pricingProduct && <V3Pricing id={pricingProduct.id} name={pricingProduct.name}
+        close={()=>setPricingProduct(null)}/>}
       {showForm && (
         <div className="fixed inset-0 bg-black/50 z-50 flex items-center justify-center px-4 py-6">
           <div className="bg-white rounded-2xl w-full max-w-md shadow-2xl overflow-hidden flex flex-col max-h-full">
@@ -400,7 +424,14 @@ export default function ProductsPage() {
 
               {/* Price points */}
               <div className="bg-[#F0F2F8] rounded-xl p-3 space-y-3">
-                <p className="text-xs font-medium text-[#0D1B3E]">Price Points</p>
+                <div className="flex items-center justify-between">
+                  <p className="text-xs font-medium text-[#0D1B3E]">Price Points</p>
+                  {form.type==='physical' && <button type="button" className="text-xs font-semibold underline" onClick={()=>{
+                    setConfirmed(false)
+                    setForm({...form,srp:String(launchPrices.price),reseller_price:String(launchPrices.reseller_price),
+                      city_price:String(launchPrices.city_price),cost_price:String(launchPrices.cost_price),branch_price:String(launchPrices.cost_price)})
+                  }}>Use V2 launch prices</button>}
+                </div>
                 <div className="grid grid-cols-2 gap-3">
                   {[
                     { label: 'SRP',              key: 'srp',              hint: 'Suggested Retail Price shown to customers *',   required: true  },
@@ -420,7 +451,11 @@ export default function ProductsPage() {
                         <input
                           type="number" min={0}
                           value={form[f.key as keyof typeof form] as string}
-                          onChange={(e) => setForm({ ...form, [f.key]: e.target.value })}
+                          readOnly={!!linked.length && f.key==='branch_price'}
+                          onChange={(e) => {
+                            setConfirmed(false)
+                            setForm({ ...form, [f.key]: e.target.value, ...(linked.length && f.key==='cost_price'?{branch_price:e.target.value}:{}) })
+                          }}
                           placeholder="0.00"
                           className="w-full bg-white border border-[#0D1B3E]/15 rounded-lg pl-6 pr-3 py-2 text-sm outline-none focus:border-[#C9A84C]"
                         />
@@ -429,6 +464,18 @@ export default function ProductsPage() {
                     </div>
                   ))}
                 </div>
+                {!!linked.length && <div className="mt-3 space-y-1 rounded-xl bg-slate-100 p-3 text-sm">
+                  <strong>Starter · {linked.length} linked scents</strong>
+                  {issue ? <p role="alert">{issue}</p> : <>
+                    <p>City PIN and activation load per bottle · ₱{prices.price-prices.reseller_price}</p>
+                    <p>City gross margin · ₱{prices.reseller_price-prices.city_price} · HQ wholesale margin · ₱{prices.city_price-prices.cost_price}</p>
+                    <p>Branch uses company cost. Internal transfer payment ₱0.</p>
+                    {changing && <label><input type="checkbox" checked={confirmed} onChange={e=>setConfirmed(e.target.checked)}/> Apply these prices to all {linked.length} Starter scents</label>}
+                  </>}
+                </div>}
+                {changing && <label className="mt-3 block text-sm">Admin Security PIN
+                  <input type="password" autoComplete="off" inputMode="numeric" value={securityPin} onChange={e=>setSecurityPin(e.target.value)} className="ml-2 rounded-lg border p-2"/>
+                </label>}
               </div>
 
               <div>
@@ -453,12 +500,13 @@ export default function ProductsPage() {
                     <input
                       type="number"
                       min="0"
-                      value={form.pu_value}
+                      value={form.binary_eligible ? '1' : form.pu_value}
+                      readOnly={form.binary_eligible}
                       onChange={(e) => setForm({ ...form, pu_value: e.target.value })}
                       placeholder="0"
                       className="w-full bg-[#F0F2F8] border border-[#0D1B3E]/15 rounded-lg px-3 py-2 text-sm outline-none focus:border-[#C9A84C]"
                     />
-                    <p className="text-[10px] text-gray-400 mt-1">Points reseller earns per unit purchased</p>
+                    <p className="text-[10px] text-gray-400 mt-1">Each qualifying bottle carries 1 PU. One PU left plus one PU right forms one Product Matching Rewards pair.</p>
                   </div>
                   <div>
                     <label className="block text-xs text-gray-400 mb-1">Binary Eligible</label>

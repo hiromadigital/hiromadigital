@@ -345,8 +345,8 @@ export default function NewPosRegistrationPage() {
         ["Province", applicant.province_name],
         ["Region", applicant.region_name],
         ["ZIP code", applicant.zip_code],
-        ["Direct sponsor full name", applicant.referrer_full_name],
-        ["Direct sponsor username", applicant.referrer_username],
+        ["Direct referrer full name", applicant.referrer_full_name],
+        ["Direct referrer username", applicant.referrer_username],
         ["Direct upline full name", applicant.upline_full_name],
         ["Direct upline username", applicant.upline_username],
         ["Preferred position", applicant.preferred_position],
@@ -1048,33 +1048,33 @@ export default function NewPosRegistrationPage() {
             Referral and binary placement
           </h3>
           <p className="mb-3 text-xs text-slate-500">
-            Record both the full name and username shown on the sponsor and
-            upline accounts. The direct sponsor receives referral credit, while
+            Record both the full name and username shown on the referrer and
+            upline accounts. The direct referrer receives referral credit, while
             the direct upline and side determine the applicant&apos;s Binary
             Tree placement.
           </p>
           <div className="grid gap-3 rounded-xl border border-slate-200 bg-slate-50 p-3 md:grid-cols-2">
             <label className="text-xs font-semibold text-slate-600">
-              Direct sponsor full name <span className="text-red-600">*</span>
+              Direct referrer full name <span className="text-red-600">*</span>
               <input
                 required
                 value={applicant.referrer_full_name}
                 onChange={(event) =>
                   change("referrer_full_name", event.target.value)
                 }
-                placeholder="Full name shown on the sponsor account"
+                placeholder="Full name shown on the referrer account"
                 className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2.5 text-sm font-normal text-[#071638]"
               />
             </label>
             <label className="text-xs font-semibold text-slate-600">
-              Direct sponsor username <span className="text-red-600">*</span>
+              Direct referrer username <span className="text-red-600">*</span>
               <input
                 required
                 value={applicant.referrer_username}
                 onChange={(event) =>
                   change("referrer_username", event.target.value)
                 }
-                placeholder="Sponsor username"
+                placeholder="Referrer username"
                 className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2.5 text-sm font-normal text-[#071638]"
               />
             </label>

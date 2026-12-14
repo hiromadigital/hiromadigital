@@ -1,8 +1,13 @@
+import { pendingSponsorMessage } from '@/app/lib/sponsorMessage'
+import { memberActivation } from '@/app/lib/memberActivation'
+import {selectedScentFulfillment} from '@/app/lib/registrationScentSelection'
 import { operationIdentity, replayFinancialOperation, lockFinancialOperation, recordFinancialOperation, OperationRecoveryConflict } from "@/app/lib/financialOperationRecovery";
 import { NextRequest, NextResponse } from "next/server";
 import { getCurrentUser, hashPassword } from "@/app/lib/auth";
 import { createRequiredAuditLog, formatMemberId } from "@/app/lib/auditLog";
 import prisma from "@/app/lib/prisma";
+import { readRegistrationBonusDecision } from '@/app/lib/registrationBonusPolicy'
+import { getCompensationRetirement } from '@/app/lib/compensationRetirement'
 import { registrationStockError } from '@/app/lib/registrationStockError'
 import { readRegistrationFulfillment } from '@/app/lib/registrationFulfillmentCatalog'
 import {
@@ -155,9 +160,10 @@ export async function GET(req: NextRequest) {
         })
       : [];
 
+    const retirement = await getCompensationRetirement(prisma)
     const enrichedResellers = resellers.map((reseller) => ({
       ...reseller,
-      has_higher_package: packageOptions.some(
+      has_higher_package: !retirement.active && packageOptions.some(
         (pkg) => Number(pkg.pairing_bonus_value) > Number(reseller.reseller_profile?.package?.pairing_bonus_value || 0),
       ),
       upgrade_history: upgrades
@@ -232,6 +238,7 @@ export async function POST(req: NextRequest) {
       actual_parent_node_id,
       actual_position,
       pos_intake_id,
+      selected_product_id,
     } = body;
     const operation = operationIdentity('registration', pin_id, user.id, user.actor_id || user.id, body);
     const recovered = await replayFinancialOperation(prisma, operation);
@@ -534,6 +541,11 @@ export async function POST(req: NextRequest) {
       );
     }
 
+    const sponsorActivation = await memberActivation(prisma, referrer.id);
+    if (sponsorActivation && !sponsorActivation.activated_at) {
+      return NextResponse.json({ error: pendingSponsorMessage }, { status: 409 });
+    }
+
     const effectiveCount = usernamePlan.existingAccountCount;
     const maxAllowed = usernamePlan.maxAccounts;
 
@@ -581,8 +593,9 @@ export async function POST(req: NextRequest) {
         );
       }
     }
-    const fulfillment = posIntake ? { snapshot: registrationSnapshot, products: null }
-      : await readRegistrationFulfillment(prisma, pin.id, registrationSnapshot);
+    const selectedFulfillment = await selectedScentFulfillment(prisma,pin.id,user.id,registrationSnapshot,selected_product_id);
+    const fulfillment = selectedFulfillment || (posIntake ? { snapshot: registrationSnapshot, products: null }
+      : await readRegistrationFulfillment(prisma, pin.id, registrationSnapshot));
     const substituted = !registrationPinSnapshotsMatch(registrationSnapshot, fulfillment.snapshot);
     const fulfillmentNames = new Map([
       ...pin.registration_product_snapshots.map(p => [p.product_id, p.product] as const),
@@ -696,7 +709,7 @@ export async function POST(req: NextRequest) {
       await lockFinancialOperation(tx, operation);
       const prior = await replayFinancialOperation<ReturnType<typeof buildRegistrationResult>>(tx, operation);
       if (prior) return prior;
-      if (substituted) {
+      if (substituted || selectedFulfillment) {
         try {
           await tx.$executeRaw`INSERT INTO registration_pin_fulfillments (pin_id, owner_id, actor_id, snapshot)
             VALUES (${pin.id}, ${user.id}, ${user.actor_id || user.id}, ${JSON.stringify(fulfillment.snapshot)}::jsonb)`;
@@ -911,7 +924,7 @@ export async function POST(req: NextRequest) {
 
       // Persist the exact paid economics first. Direct and Binary commission
       // triggers will refuse a credit without this source funding record.
-      await tx.registrationFinancial.create({
+      const registrationFinancial = await tx.registrationFinancial.create({
         data: {
           pin_id: pin.id,
           city_dist_id: user.id,
@@ -935,7 +948,13 @@ export async function POST(req: NextRequest) {
         },
       });
 
-      const directReferral = isHiromaNode
+      if (registrationSnapshot.points === 0 && packageUnitsSnapshot === 1 && !(await memberActivation(tx, created.id))) {
+        throw new RegistrationPinSnapshotError('Membership activation setup is required before registration.')
+      }
+      const bonusPolicy = await readRegistrationBonusDecision(tx, registrationFinancial.id)
+      const directReferral = !bonusPolicy.direct_referral_enabled
+        ? { capExceeded: false, payable: 0, flashout: 0 }
+        : isHiromaNode
         ? await recordSystemDirectReferralRetention(tx, {
             referrerId: referrer.id,
             newUserId: created.id,
@@ -967,7 +986,7 @@ export async function POST(req: NextRequest) {
       // boundary makes all placement writers atomic and prevents a committed
       // node from being omitted from the derived dashboard counters.
 
-      await settleBinaryCommission(tx, {
+      if (bonusPolicy.package_binary_enabled) await settleBinaryCommission(tx, {
         sourceUserId: created.id,
         sourcePoints: Math.round(
           ledgerAmount(packageSnapshot.pairing_bonus_value),
@@ -1032,7 +1051,7 @@ export async function POST(req: NextRequest) {
         create: {
           normalized_name: usernamePlan.identityKey,
           count: 1,
-          max_allowed: 7,
+          max_allowed: 1,
         },
       });
 
@@ -1051,6 +1070,10 @@ export async function POST(req: NextRequest) {
           reseller_id: created.id,
           owner_id: user.id,
           performed_by_staff: Boolean(user.is_staff),
+          registration_bonus_policy_id: bonusPolicy.bonus_policy_id,
+          compensation_retirement_version: bonusPolicy.compensation_retirement_version,
+          direct_referral_enabled: bonusPolicy.direct_referral_enabled,
+          package_binary_enabled: bonusPolicy.package_binary_enabled,
         },
         risk_level: "low",
         status: "normal",
@@ -1102,9 +1125,12 @@ export async function POST(req: NextRequest) {
       );
     }
     const identityError = error instanceof Error ? error.message : '';
+    if (identityError.includes('Select an activated reseller as sponsor.')) {
+      return NextResponse.json({ error: pendingSponsorMessage }, { status: 409 });
+    }
     const safeIdentityErrors = [
-      'Maximum accounts (7) reached for this person.',
-      'Maximum accounts (7) reached for this person, including inactive and suspended accounts.',
+      'This person already has a reseller account. Please use account recovery.',
+      'Placement must be within the sponsor team.',
       'This ID belongs to an existing identity with different legal details. Identity review is required.',
       'Matching legal name and birth date require identity review. Choosing a different person cannot reset the account limit.',
     ];

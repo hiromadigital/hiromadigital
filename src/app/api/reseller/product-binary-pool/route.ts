@@ -1,3 +1,4 @@
+import {pendingActivation} from '@/app/lib/pendingActivation'
 import { NextResponse } from 'next/server'
 import { getCurrentUser } from '@/app/lib/auth'
 import prisma from '@/app/lib/prisma'
@@ -6,6 +7,7 @@ import { calculateProductBinaryPool, getProductBinaryPoolWeek } from '@/app/lib/
 
 export async function GET() {
   const user = await getCurrentUser()
+    if (user?.role==='reseller' && await pendingActivation(user.id)) return Response.json({error:'Complete your membership activation first.'},{status:403})
   if (!user || user.role !== 'reseller') {
     return NextResponse.json({ error: 'Reseller access required.' }, { status: 403 })
   }

@@ -30,25 +30,25 @@ const PAGE_SIZE = 15
 
 const COMMISSION_META: Record<string, { label: string; color: string; bg: string; desc: string }> = {
   direct_referral: {
-    label: 'Direct Referral',
+    label: 'Registration bonus (legacy)',
     color: '#C9A84C',
     bg:    '#fef9ee',
-    desc:  'Earned when you personally refer a new reseller',
+    desc:  'Historical registration credit',
   },
   binary_pairing: {
-    label: 'Binary Pairing',
+    label: 'Package pairing (legacy)',
     color: '#0D1B3E',
     bg:    '#eef0f8',
-    desc:  'Earned when both your left and right affiliates match',
+    desc:  'Historical package pairing credit',
   },
   multilevel: {
-    label: 'Unilevel',
+    label: 'Team Sales Commission',
     color: '#2563eb',
     bg:    '#f0f7ff',
-    desc:  'Funded commissions from qualified repeat orders in your sponsor network',
+    desc:  'Funded commissions from qualified repeat orders in your referral network',
   },
   sponsor_point: {
-    label: 'Product Binary',
+    label: 'Product Matching Rewards',
     color: '#1a7a4a',
     bg:    '#e8f7ef',
     desc:  'Commissions earned from eligible product volume matched across both teams',
@@ -66,7 +66,7 @@ function fmt(n: number) {
 function CommissionHistory() {
   const searchParams = useSearchParams()
   const requestedType = searchParams.get('type') || 'all'
-  const initialType = Object.prototype.hasOwnProperty.call(COMMISSION_META,requestedType) ? requestedType : 'all'
+  const initialType = ['multilevel','sponsor_point'].includes(requestedType) ? requestedType : 'all'
   const [commissions, setCommissions] = useState<Commission[]>([])
   const [summary, setSummary]         = useState<Summary | null>(null)
   const [grandTotal, setGrandTotal]   = useState({ amount: 0, count: 0 })
@@ -111,7 +111,7 @@ function CommissionHistory() {
       {/* Header */}
       <div>
         <h1 className="text-xl font-semibold text-[#0D1B3E]">Commissions</h1>
-        <p className="text-sm text-gray-400 mt-0.5">Detailed breakdown of all your earnings</p>
+        <p className="text-sm text-gray-400 mt-0.5">All includes historical registration and pairing credits.</p>
       </div>
 
       {/* Grand total banner */}
@@ -128,8 +128,8 @@ function CommissionHistory() {
 
       {/* Summary cards */}
       {summary && (
-        <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-          {Object.entries(summary).map(([type, data]) => {
+        <div className="grid grid-cols-2 md:grid-cols-2 gap-4">
+          {Object.entries(summary).filter(([type]) => !['direct_referral','binary_pairing'].includes(type)).map(([type, data]) => {
             const meta = COMMISSION_META[type]
             return (
               <div
@@ -167,7 +167,7 @@ function CommissionHistory() {
             className="flex-1 min-w-[200px] bg-[#F0F2F8] border border-[#0D1B3E]/15 rounded-lg px-3 py-2 text-sm text-[#0D1B3E] outline-none focus:border-[#C9A84C] transition-colors placeholder:text-gray-400"
           />
           <div className="flex gap-1 flex-wrap">
-            {(['all', 'direct_referral', 'binary_pairing', 'multilevel', 'sponsor_point'] as const).map((f) => (
+            {(['all', 'multilevel', 'sponsor_point'] as const).map((f) => (
               <button key={f} onClick={() => setTypeFilter(f)}
                 className={`text-xs px-3 py-1.5 rounded-lg transition-colors ${
                   typeFilter === f

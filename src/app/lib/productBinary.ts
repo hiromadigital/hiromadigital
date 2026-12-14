@@ -202,18 +202,31 @@ export async function processDeliveredProductBinaryOrder(orderId: string) {
       await lockFinancialUser(tx, userId)
     }
 
-    // Personal PU drives Rank Engine. Registration/package products are not
-    // counted here; only a delivered, binary-eligible product order is counted.
-    await ensureCurrentProductBinaryQuarter(tx, order.buyer_id)
-    await tx.$executeRaw`
-      UPDATE reseller_profiles SET total_pu=COALESCE(total_pu,0)+${Number(order.total_pu)} WHERE user_id=${order.buyer_id}
+    // Compare database timestamps at full precision. A retry after activation
+    // must not turn a pending member's earlier sale into personal or team PU.
+    const [activation] = await tx.$queryRaw<{ ready: boolean }[]>`
+      SELECT to_regclass('public.member_activation') IS NOT NULL AS ready
     `
-    const buyerProfile = await tx.$queryRaw<{ package_id: string; total_pu: number }[]>`
-      SELECT package_id::text,total_pu FROM reseller_profiles WHERE user_id=${order.buyer_id} LIMIT 1
-    `
-    if (buyerProfile[0]) {
-      const buyerRank = await getRankSnapshot(tx, buyerProfile[0].package_id, Number(buyerProfile[0].total_pu))
-      await tx.$executeRaw`UPDATE reseller_profiles SET rank=${buyerRank?.name || 'default'} WHERE user_id=${order.buyer_id}`
+    const excluded = new Set(activation.ready ? (await tx.$queryRaw<{ user_id: string }[]>`
+      SELECT m.user_id FROM public.member_activation m
+      JOIN public.product_binary_settlement_jobs j ON j.id=${job.id}::uuid
+      WHERE m.user_id IN (${Prisma.join([order.buyer_id, ...ancestors.map(a => a.user_id)])})
+        AND (m.activated_at IS NULL OR m.activated_at > j.qualified_at)
+    `).map(row => row.user_id) : [])
+    if (!excluded.has(order.buyer_id)) {
+      // Personal PU drives Rank Engine. Registration/package products are not
+      // counted here; only a delivered, binary-eligible product order is counted.
+      await ensureCurrentProductBinaryQuarter(tx, order.buyer_id)
+      await tx.$executeRaw`
+        UPDATE reseller_profiles SET total_pu=COALESCE(total_pu,0)+${Number(order.total_pu)} WHERE user_id=${order.buyer_id}
+      `
+      const buyerProfile = await tx.$queryRaw<{ package_id: string; total_pu: number }[]>`
+        SELECT package_id::text,total_pu FROM reseller_profiles WHERE user_id=${order.buyer_id} LIMIT 1
+      `
+      if (buyerProfile[0]) {
+        const buyerRank = await getRankSnapshot(tx, buyerProfile[0].package_id, Number(buyerProfile[0].total_pu))
+        await tx.$executeRaw`UPDATE reseller_profiles SET rank=${buyerRank?.name || 'default'} WHERE user_id=${order.buyer_id}`
+      }
     }
 
     const hiroma = await tx.$queryRaw<{ id: string }[]>`
@@ -241,6 +254,7 @@ export async function processDeliveredProductBinaryOrder(orderId: string) {
     let flashout = 0
 
     for (const ancestor of ancestors) {
+      if (excluded.has(ancestor.user_id)) continue
       await ensureCurrentProductBinaryQuarter(tx, ancestor.user_id)
       const profiles = await tx.$queryRaw<{
         pair_eligible: boolean; package_id: string; package_name: string; total_pu: number;

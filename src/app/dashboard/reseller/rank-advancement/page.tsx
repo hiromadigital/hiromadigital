@@ -32,7 +32,7 @@ export default function RankAdvancementPage() {
     <header className="flex flex-wrap items-center justify-between gap-3">
       <div>
         <h1 className="text-2xl font-bold text-[#0D1B3E]">Rank Advancement</h1>
-        <p className="text-sm text-gray-600">Earn quarterly milestones through eligible repeat purchases and paid direct referrals.</p>
+        <p className="text-sm text-gray-600">Earn quarterly milestones through eligible repeat purchases and paid sponsored registrations.</p>
       </div>
       <Link href="/dashboard/reseller/orders#place-order" className="rounded-lg bg-[#0D1B3E] px-4 py-2 text-sm font-semibold text-white">Place an order</Link>
     </header>
@@ -44,7 +44,7 @@ export default function RankAdvancementPage() {
         <p className="text-sm text-white/80">{date.format(new Date(progress.quarter.start))} – {date.format(new Date(Date.parse(progress.quarter.endExclusive) - 1))} · Philippine time</p>
         <dl className="mt-4 grid grid-cols-2 gap-4">
           <div><dt className="text-sm text-white/80">Eligible bottles</dt><dd className="text-xl font-bold">{progress.bottles.toLocaleString()}</dd></div>
-          <div><dt className="text-sm text-white/80">Paid direct referrals</dt><dd className="text-xl font-bold">{progress.referrals.toLocaleString()}</dd></div>
+          <div><dt className="text-sm text-white/80">Paid sponsored registrations</dt><dd className="text-xl font-bold">{progress.referrals.toLocaleString()}</dd></div>
         </dl>
       </section>
       <section className="rounded-xl border border-slate-200 bg-white p-5">
@@ -58,14 +58,14 @@ export default function RankAdvancementPage() {
               return <li key={bonus.name} className="flex flex-wrap justify-between gap-2 py-3">
                 <div>
                   <h3 className="font-semibold">{bonus.name}</h3>
-                  <p className="text-sm text-gray-600">{bonus.bottles.toLocaleString()} bottles{bonus.referrals > 0 && ` and ${bonus.referrals} paid direct referrals`}</p>
-                  <p className="text-sm text-gray-600">{award ? `Credited ${date.format(new Date(award.creditedAt))}` : bottles || referrals ? [bottles > 0 && `${bottles.toLocaleString()} bottles to go`, referrals > 0 && `${referrals} paid direct referral(s) to go`].filter(Boolean).join(' · ') : progress.funded ? 'Requirements met · awaiting wallet credit' : 'Requirements met · awaiting program funding'}</p>
+                  <p className="text-sm text-gray-600">{bonus.bottles.toLocaleString()} bottles{bonus.referrals > 0 && ` and ${bonus.referrals} paid sponsored registrations`}</p>
+                  <p className="text-sm text-gray-600">{award ? `Credited ${date.format(new Date(award.creditedAt))}` : bottles || referrals ? [bottles > 0 && `${bottles.toLocaleString()} bottles to go`, referrals > 0 && `${referrals} paid sponsored registrations to go`].filter(Boolean).join(' · ') : progress.funded ? 'Requirements met · awaiting wallet credit' : 'Requirements met · awaiting program funding'}</p>
                 </div>
                 <span className="font-semibold">{money.format(bonus.amount)}</span>
               </li>
             })}
           </ul>}
-        <p className="mt-4 text-sm text-gray-600">Hiroma funds these milestones separately from the weekly Product Binary pool. Qualifying bonuses are credited on the daily run as funding allows.</p>
+        <p className="mt-4 text-sm text-gray-600">Hiroma funds these milestones separately from the weekly Product Matching Rewards pool. Qualifying bonuses are credited on the daily run as funding allows.</p>
       </section>
     </>}
   </main>

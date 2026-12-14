@@ -235,9 +235,9 @@ export default function AdminReportsPage() {
       ['Total Commissions Paid',fmt(financial.totalCommissionsPaid)],
       [],
       ['MLM COMMISSIONS'],
-      ['Direct Referrals',   fmtN(mlm.directReferralCount)],
-      ['Binary Pairings',    fmtN(mlm.binaryPairingCount)],
-      ['Sponsor Points',     fmtN(mlm.sponsorPointCount)],
+      ['Historical registration credits',   fmtN(mlm.directReferralCount)],
+      ['Historical package pairs',    fmtN(mlm.binaryPairingCount)],
+      ['Referrer Points',     fmtN(mlm.sponsorPointCount)],
       ['Overflow to HIROMA', fmtN(mlm.totalOverflowCount)],
     ]
     XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(networkData), 'Network & MLM')
@@ -710,11 +710,9 @@ export default function AdminReportsPage() {
             <SectionTitle title="Commission Breakdown" subtitle="All commissions ever paid" />
             <div className="grid grid-cols-2 md:grid-cols-3 gap-3">
               <StatCard label="Total Commissions"   value={fmtN(mlm.totalCommissions)}    accent="#0D1B3E" />
-              <StatCard label="Direct Referrals"    value={fmtN(mlm.directReferralCount)} accent="#1a7a4a" />
-              <StatCard label="Binary Pairings"     value={fmtN(mlm.binaryPairingCount)}  accent="#C9A84C" />
-              <StatCard label="Sponsor Points"      value={fmtN(mlm.sponsorPointCount)}   accent="#2563eb" />
+              <StatCard label="Referrer Points"      value={fmtN(mlm.sponsorPointCount)}   accent="#2563eb" />
               <StatCard label="Overflow to HIROMA"  value={fmtN(mlm.totalOverflowCount)}  accent="#e05252" />
-              <StatCard label="Total Points Earned" value={fmtN(mlm.totalPointsEarned)}   accent="#7c3aed" sub="product binary points" />
+              <StatCard label="Total Points Earned" value={fmtN(mlm.totalPointsEarned)}   accent="#7c3aed" sub="Product Matching Rewards points" />
             </div>
           </div>
 
@@ -723,9 +721,9 @@ export default function AdminReportsPage() {
             <SectionTitle title="Commission Type Distribution" />
             <div className="bg-white rounded-xl border border-[#0D1B3E]/8 p-5 space-y-3">
               {[
-                { label: 'Direct Referral', value: mlm.directReferralCount, color: '#1a7a4a' },
-                { label: 'Binary Pairing',  value: mlm.binaryPairingCount,  color: '#C9A84C' },
-                { label: 'Sponsor Points',  value: mlm.sponsorPointCount,   color: '#2563eb' },
+                { label: 'Historical registration credits', value: mlm.directReferralCount, color: '#1a7a4a' },
+                { label: 'Historical package pairs',  value: mlm.binaryPairingCount,  color: '#C9A84C' },
+                { label: 'Referrer Points',  value: mlm.sponsorPointCount,   color: '#2563eb' },
                 { label: 'Overflow',        value: mlm.totalOverflowCount,  color: '#e05252' },
               ].map((item) => {
                 const pct = mlm.totalCommissions > 0 ? (item.value / mlm.totalCommissions) * 100 : 0

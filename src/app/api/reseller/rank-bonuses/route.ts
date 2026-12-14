@@ -1,3 +1,4 @@
+import {pendingActivation} from '@/app/lib/pendingActivation'
 import { NextResponse } from 'next/server'
 import { getCurrentUser } from '@/app/lib/auth'
 import { getManilaQuarter } from '@/app/lib/productBinaryQuarter'
@@ -5,6 +6,7 @@ import { rankBonusStorageReady, getRankBonuses, getRankBonusProgress } from '@/a
 
 export async function GET() {
   const user = await getCurrentUser()
+    if (user?.role==='reseller' && await pendingActivation(user.id)) return Response.json({error:'Complete your membership activation first.'},{status:403})
   if (user?.role !== 'reseller') return NextResponse.json({ error: 'Reseller access is required.' }, { status: 403 })
   if (!await rankBonusStorageReady()) return NextResponse.json({ error: 'Apply the Rank Advancement wallet migration first.' }, { status: 503 })
   const quarter = getManilaQuarter()

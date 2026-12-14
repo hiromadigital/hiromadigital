@@ -78,7 +78,7 @@ export default function ResellerPointsPage() {
       {/* Header */}
       <div>
         <h1 className="text-xl font-semibold text-[#0D1B3E]">Pairing Points</h1>
-        <p className="text-sm text-gray-400 mt-0.5">Product binary pairing point tracker</p>
+        <p className="text-sm text-gray-400 mt-0.5">Product Matching Rewards pairing point tracker</p>
       </div>
 
       {/* How it works banner */}
@@ -170,7 +170,7 @@ export default function ResellerPointsPage() {
       <div className="bg-white rounded-xl border border-[#0D1B3E]/8 overflow-hidden">
         <div className="px-5 py-4 border-b border-[#0D1B3E]/8">
           <p className="text-sm font-semibold text-[#0D1B3E]">Point History</p>
-          <p className="text-xs text-gray-400 mt-0.5">All sponsor pairing point transactions</p>
+          <p className="text-xs text-gray-400 mt-0.5">All referrer pairing point transactions</p>
         </div>
 
         {/* Header */}

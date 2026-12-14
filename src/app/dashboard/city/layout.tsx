@@ -1,5 +1,6 @@
 "use client";
 
+import {retiredPage} from '@/app/lib/v3Retirement'
 import { useState, useEffect } from "react";
 import NotificationBell from "@/app/components/ui/NotificationBell";
 import Link from "next/link";
@@ -43,6 +44,7 @@ const navItems: NavGroup[] = [
   {
     section: "Distribution",
     items: [
+      { label: "Load Wallet", href: "/dashboard/city/load", icon: "💳" },
       { label: "PINs", href: "/dashboard/city/pins", icon: "🔑" },
       { label: "Inventory", href: "/dashboard/city/inventory", icon: "📦" },
       { label: "Orders", href: "/dashboard/city/orders", icon: "🛒" },
@@ -183,6 +185,7 @@ function Sidebar({
     username: string;
     profile_photo?: string | null;
     distributor_profile?: { coverage_area: string; dist_level: string };
+    v3_preview?: boolean
     is_staff?: boolean;
     permissions?: string[];
     password_change_required?: boolean;
@@ -254,7 +257,7 @@ function Sidebar({
       >
         {navItems.map((group) => {
           const visibleItems = [
-              ...group.items,
+              ...group.items.filter(item=>!user?.v3_preview || !retiredPage(item.href)).filter(item=>item.href!=="/dashboard/city/load" || (!user?.is_staff && user?.distributor_profile?.dist_level==="city")),
               ...(group.section === "Main" && !user?.is_staff
                 ? [staffNavItem]
                 : []),

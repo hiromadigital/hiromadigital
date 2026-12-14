@@ -12,7 +12,7 @@ test('an available verified-identity slot is claimed successfully', async () => 
   await assert.doesNotReject(claimIdentityAccountSlot(txReturning(1), 'a'.repeat(64)))
 })
 
-test('the eighth account is rejected by the atomic database claim', async () => {
+test('a second account is rejected by the atomic database claim', async () => {
   await assert.rejects(
     claimIdentityAccountSlot(txReturning(0), 'a'.repeat(64)),
     IdentityAccountLimitError,

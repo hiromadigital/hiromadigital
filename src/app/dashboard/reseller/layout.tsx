@@ -1,6 +1,9 @@
 'use client'
 
 import { useState, useEffect, useRef } from 'react'
+import { MembershipContext } from './MembershipContext'
+import Activation,{type Progress} from './Activation'
+import MemberHome from './MemberHome'
 import Link from 'next/link'
 import Image from 'next/image'
 import { usePathname, useRouter } from 'next/navigation'
@@ -9,6 +12,7 @@ import NotificationBell from '@/app/components/ui/NotificationBell'
 import FirstLoginPasswordModal from '@/app/components/security/FirstLoginPasswordModal'
 import HiroFloatingChat from '@/app/components/hiro/HiroFloatingChat'
 import styles from './reseller-theme.module.css'
+import { Orientation } from './Guide'
 
 type ThemeName = 'default' | 'modern' | 'testing'
 
@@ -17,6 +21,7 @@ const navItems = [
     section: 'Main',
     items: [
       { label: 'Dashboard',     href: '/dashboard/reseller', icon: '📊' },
+      { label: 'How It Works', href: '/dashboard/reseller/how-it-works', icon: '▶' },
     ],
   },
   {
@@ -30,7 +35,7 @@ const navItems = [
   {
     section: 'Earnings',
     items: [
-      { label: 'Wallet',         href: '/dashboard/reseller/wallet', icon: '💰' },
+      { label: 'Earnings Wallet',         href: '/dashboard/reseller/wallet', icon: '💰' },
       { label: 'Payouts',        href: '/dashboard/reseller/payouts', icon: '💸' },
       { label: 'Payment Method', href: '/dashboard/reseller/payment-methods', icon: '💳' },
     ],
@@ -59,7 +64,16 @@ const navItems = [
   },
 ]
 
+const memberNav = [{section:'Membership',items:[
+  {label:'My progress',href:'/dashboard/reseller',icon:'◈'},
+  {label:'Shop & purchases',href:'/dashboard/reseller/orders',icon:'🛍️'},
+  {label:'Digital ID',href:'/dashboard/reseller/digital-id',icon:'🪪'},
+  {label:'Support',href:'/dashboard/reseller/support-center',icon:'💬'},
+  {label:'Settings',href:'/dashboard/reseller/settings',icon:'⚙️'},
+]}]
+
 function Sidebar({
+  limited,
   user,
   pathname,
   onClose,
@@ -69,7 +83,8 @@ function Sidebar({
   onThemeChange,
   onThemesToggle,
 }: {
-  user: { full_name: string; username: string; profile_photo?: string | null } | null
+  limited:boolean
+  user: { full_name: string; username: string; profile_photo?: string | null; guide_enabled?: boolean } | null
   pathname: string
   onClose: () => void
   onLogout: () => void
@@ -104,12 +119,13 @@ function Sidebar({
         className={`${styles.sidebarNav} scrollbar-hide min-h-0 flex-1 touch-pan-y overflow-y-auto overscroll-contain py-3 px-3`}
         style={{ scrollbarWidth: 'none', msOverflowStyle: 'none', WebkitOverflowScrolling: 'touch' }}
       >
-        {navItems.map((group) => (
+        {(limited?memberNav:navItems).map((group) => (
           <div key={group.section} className="mb-3">
             <p className="text-white/30 text-xs font-medium tracking-widest uppercase px-2 py-1">
               {group.section}
             </p>
-            {group.items.filter((item) => item.label !== 'Order History').map((item) => (
+            {group.items.filter((item) => item.label !== 'Order History' &&
+              (item.href !== '/dashboard/reseller/how-it-works' || user?.guide_enabled)).map((item) => (
               <Link
                 key={`${group.section}-${item.label}`}
                 href={item.href}
@@ -271,8 +287,11 @@ export default function ResellerLayout({ children }: { children: React.ReactNode
   const [user, setUser] = useState<{
     id: string
     full_name: string
+    mobile?: string | null
     username: string
     profile_photo?: string | null
+    activation?:Progress|null
+    guide_enabled?: boolean
     password_change_required?: boolean
     password_review_reason?: 'temporary_first_login' | 'temporary_day_3' | 'temporary_day_7' | 'temporary_day_30' | 'quarterly'
   } | null>(null)
@@ -312,19 +331,30 @@ export default function ResellerLayout({ children }: { children: React.ReactNode
 
   const themedDashboard = theme !== 'default'
 
+  const [loadError,setLoadError]=useState(false)
+  const pending=!!user?.activation && !user.activation.activated_at
+  const limited=!user || pending
+  const showProgress=pending && !['orders','profile','settings','digital-id','support-center','notifications'].includes(pathname.split('/')[3])
   useEffect(() => {
-    fetch('/api/auth/me', { cache: 'no-store' })
-      .then((res) => res.json())
-      .then((data) => { if (data.user) setUser(data.user) })
-      .catch(() => router.push('/login'))
+    let cancelled=false
+    const load=()=>fetch('/api/auth/me', { cache: 'no-store' })
+       .then((res) => {
+        if (!res.ok) throw new Error()
+        return res.json()
+      })
+      .then((data) => { if (!data.user) throw new Error(); if (!cancelled) { setLoadError(false); setUser(data.user) } })
+      .catch(() => { if (!cancelled) setLoadError(true) })
+    void load()
+    window.addEventListener('focus',load)
+    const timer=setInterval(()=>{if(!document.hidden && pending)void load()},30000)
 
     const syncProfilePhoto = (event: Event) => {
       const profilePhoto = (event as CustomEvent<string | null>).detail
       setUser((current) => current ? { ...current, profile_photo: profilePhoto } : current)
     }
     window.addEventListener('hiroma-reseller-profile-photo-change', syncProfilePhoto)
-    return () => window.removeEventListener('hiroma-reseller-profile-photo-change', syncProfilePhoto)
-  }, [router])
+    return () => {cancelled=true;clearInterval(timer);window.removeEventListener('focus',load);window.removeEventListener('hiroma-reseller-profile-photo-change', syncProfilePhoto)}
+  }, [router,pathname,pending])
 
   const handleLogout = async () => {
     await fetch('/api/auth/logout', { method: 'POST' })
@@ -339,6 +369,8 @@ export default function ResellerLayout({ children }: { children: React.ReactNode
           ? pathname === i.href
           : pathname.startsWith(i.href)
       )?.label || (pathname === '/dashboard/reseller/notifications' ? 'Notifications' : 'Dashboard')
+
+  if(user?.activation?.v3) return <MemberHome name={user.full_name} mobile={user.mobile??''} username={user.username} progress={user.activation} logout={handleLogout}/>
 
   return (
     <div
@@ -358,7 +390,8 @@ export default function ResellerLayout({ children }: { children: React.ReactNode
           ? { ...current, password_change_required: false }
           : current)}
       />
-      {!sidebarOpen && <HiroFloatingChat />}
+      {user?.guide_enabled && !user.password_change_required && <Orientation key={user.id} />}
+      {!limited && !sidebarOpen && <HiroFloatingChat />}
 
       {/* Inactivity warning */}
       {showWarning && (
@@ -375,7 +408,7 @@ export default function ResellerLayout({ children }: { children: React.ReactNode
 
       {/* Desktop Sidebar */}
       <div className="hidden md:block flex-shrink-0">
-        <Sidebar
+        <Sidebar limited={limited}
           user={user}
           pathname={pathname}
           onClose={() => {}}
@@ -395,7 +428,7 @@ export default function ResellerLayout({ children }: { children: React.ReactNode
             onClick={() => setSidebarOpen(false)}
           />
           <div ref={drawerRef} id="reseller-navigation" role="dialog" aria-modal="true" aria-label="Account navigation" className="fixed inset-y-0 left-0 z-30 max-h-[100dvh] overflow-hidden md:hidden">
-            <Sidebar
+            <Sidebar limited={limited}
               user={user}
               pathname={pathname}
               onClose={() => setSidebarOpen(false)}
@@ -432,13 +465,13 @@ export default function ResellerLayout({ children }: { children: React.ReactNode
                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 6h16M4 12h16M4 18h16" />
               </svg>
             </button>
-            <span className="truncate text-sm font-medium text-white/80">{currentLabel}</span>
+            <span className="truncate text-sm font-medium text-white/80">{showProgress?'My progress':currentLabel}</span>
           </div>
 
           <div className="flex shrink-0 items-center gap-1 sm:gap-3">
             <NotificationBell userId={user?.id} role="reseller" />
             <span className="hidden sm:inline-flex bg-[#C9A84C]/20 text-[#C9A84C] text-xs font-semibold px-3 py-1 rounded-full border border-[#C9A84C]/30 tracking-wide">
-              RESELLER
+              {limited?'MEMBER':'RESELLER'}
             </span>
             <div className="relative">
               <button
@@ -492,7 +525,13 @@ export default function ResellerLayout({ children }: { children: React.ReactNode
 
         {/* Page Content */}
         <main className={styles.pageContent}>
-          {children}
+          {user?.activation && pathname === '/dashboard/reseller/orders' && (
+            <div className="mx-auto mb-4 max-w-6xl">
+              <Link className="text-sm font-semibold text-blue-700" href="/dashboard/reseller/orders/history">View purchase history →</Link>
+            </div>
+          )}
+          {!user && loadError ? <button onClick={()=>window.location.reload()}>Unable to load your membership. Retry</button> : !user ? <p role="status">Loading your membership…</p> : showProgress && user.activation
+            ? <Activation name={user.full_name} progress={user.activation}/> : <MembershipContext.Provider value={user.activation ?? null}>{children}</MembershipContext.Provider>}
         </main>
       </div>
     </div>

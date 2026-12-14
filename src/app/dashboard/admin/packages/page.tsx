@@ -1,5 +1,6 @@
 'use client'
 
+import RegistrationScents from '@/app/components/admin/RegistrationScents'
 import { useState, useEffect } from 'react'
 import Pagination, { PaginationMeta } from '@/app/components/ui/Pagination'
 
@@ -15,6 +16,8 @@ interface Product {
   city_price: number
   branch_price: number
   cost_price: number
+  is_active: boolean
+  binary_eligible: boolean
   type: string
 }
 
@@ -34,6 +37,7 @@ interface UpgradePath {
 }
 
 interface Package {
+  single_bottle_starter?: boolean
   branch_registration_pin_reference?: number
   registration_customer_price?: number | null
   registration_product_value?: number | null
@@ -68,6 +72,8 @@ export default function PackagesPage() {
   const [searchInput, setSearchInput] = useState('')
   const [search, setSearch]       = useState('')
   const [products, setProducts]   = useState<Product[]>([])
+  const [retirement, setRetirement] = useState<{ active: boolean; registration_package_id: string | null }>({active:false,registration_package_id:null})
+  const [showLegacy, setShowLegacy] = useState(false)
   const [loading, setLoading]     = useState(true)
   const [showForm, setShowForm]   = useState(false)
   const [editPkg, setEditPkg]     = useState<Package | null>(null)
@@ -92,11 +98,6 @@ export default function PackagesPage() {
   const [selectedProducts, setSelectedProducts] = useState<
     { product_id: string; quantity: number }[]
   >([])
-  const cityProductCost = selectedProducts.length > 0 && selectedProducts.every(sp => products.some(p => p.id === sp.product_id))
-    ? selectedProducts.reduce((sum, sp) => { const product = products.find(p => p.id === sp.product_id)!; return sum + (Number(product.city_price) || Number(product.cost_price)) * sp.quantity }, 0)
-    : null
-  const branchResellerValue = cityProductCost == null ? null : selectedProducts.reduce((sum, sp) => { const p = products.find(p => p.id === sp.product_id)!; return sum + (Number(p.reseller_price) || Number(p.price)) * sp.quantity }, 0)
-  const branchProductCost = cityProductCost == null ? null : selectedProducts.reduce((sum, sp) => { const p = products.find(p => p.id === sp.product_id)!; return sum + (Number(p.branch_price) || Number(p.cost_price)) * sp.quantity }, 0)
   const [upgradePaths, setUpgradePaths] = useState<UpgradePath[]>([])
   const [formLoading, setFormLoading] = useState(false)
   const [formError, setFormError]     = useState('')
@@ -106,10 +107,11 @@ export default function PackagesPage() {
     setLoading(true)
     Promise.all([
       fetch('/api/admin/packages').then((r) => r.json()),
-      fetch('/api/admin/products').then((r) => r.json()),
+      fetch('/api/admin/products?pageSize=1000').then((r) => r.json()),
     ])
       .then(([pkgData, prodData]) => {
         setPackages(pkgData.packages || [])
+        setRetirement(pkgData.retirement || {active:false,registration_package_id:null})
         setProducts(prodData.products?.filter((p: Product) => p) || [])
       })
       .finally(() => setLoading(false))
@@ -148,8 +150,20 @@ export default function PackagesPage() {
     setShowForm(true)
   }
 
+  const [choices,setChoices] = useState<string[]>([])
+  const [loaded,setLoaded] = useState(false)
+  const [legacy,setLegacy] = useState(false)
+  const ref = products.find(p=>choices.includes(p.id))
+  const srp = Number(ref?.price || 0)
+  const retained = Number(ref?.reseller_price || 0)
+  const pin = srp-retained
+  const scents = products.filter(p => p.is_active && p.binary_eligible && Number(p.price)>Number(p.reseller_price))
   const openEdit = (pkg: Package) => {
     setEditPkg(pkg)
+    setLegacy(false)
+    const configured = pkg.single_bottle_starter
+    setChoices([])
+    setLoaded(!configured)
     setForm({
       name:                      pkg.name,
       price:                     String(pkg.price),
@@ -218,24 +232,21 @@ export default function PackagesPage() {
     })
   }
 
+  useEffect(() => {
+    if (!showForm || !editPkg || !editPkg.single_bottle_starter) return
+    let cancelled = false
+    fetch('/api/admin/packages/'+editPkg.id+'/scents',{cache:'no-store'}).then(async res=>{
+      if (!res.ok) throw new Error()
+      const data = await res.json()
+      if (!cancelled) { setChoices(data.options); setLoaded(true) }
+    }).catch(()=>{if (!cancelled) setFormError('Could not load scents. Reopen the editor to retry.')})
+    return ()=>{cancelled=true}
+  },[editPkg,showForm])
+
   const handleSubmit = async () => {
-    if (!form.name || !Number.isFinite(effectivePinPrice) || effectivePinPrice <= 0 || !form.direct_referral_bonus ||
-      !form.pairing_bonus_value || !form.point_php_value) {
-      setFormError('Please fill in all required fields.')
-      return
-    }
-    if (form.direct_referral_cap_enabled && Number(form.daily_referral_cap) < 1) {
-      setFormError('Direct referral daily cap must be at least 1 when enabled.')
-      return
-    }
-    if (form.binary_pair_cap_enabled && Number(form.daily_binary_pair_cap) < 1) {
-      setFormError('Registration binary daily cap must be at least 1 when enabled.')
-      return
-    }
-    if (upgradePaths.some((path) => !path.from_package_id || Number(path.customer_price) <= 0 || Number(path.pin_price) <= 0 || path.products.length === 0 || path.products.some((product) => !product.product_id || Number(product.quantity) < 1))) {
-      setFormError('Complete every upgrade source, customer price, PIN price, and included product.')
-      return
-    }
+    if (!editPkg || editPkg.id !== retirement.registration_package_id) { setFormError('Choose the editable registration package.'); return }
+    if (formLoading || (!legacy && (!loaded || !retirement.active || !choices.length))) return
+    if (legacy && (!form.name || !Number.isFinite(effectivePinPrice) || effectivePinPrice <= 0)) { setFormError('Please fill in all required registration pricing fields.'); return }
 
     setFormLoading(true)
     setFormError('')
@@ -244,27 +255,17 @@ export default function PackagesPage() {
     const url    = editPkg ? `/api/admin/packages/${editPkg.id}` : '/api/admin/packages'
     const method = editPkg ? 'PUT' : 'POST'
 
+    try {
     const res = await fetch(url, {
       method,
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
+      body: JSON.stringify(legacy ? {
         name:                      form.name.trim(),
         price:                     parseFloat(form.price),
         registration_customer_price: form.registration_customer_price === '' ? null : Number(form.registration_customer_price),
         registration_product_value: form.registration_product_value === '' ? null : Number(form.registration_product_value),
-        direct_referral_bonus:     parseFloat(form.direct_referral_bonus),
-        pairing_bonus_value:       parseFloat(form.pairing_bonus_value),
-        point_php_value:           parseFloat(form.point_php_value),
-        point_reset_days:          parseInt(form.point_reset_days),
-        daily_product_pairing_cap: parseInt(form.daily_product_pairing_cap),
-        product_binary_cap_enabled: form.product_binary_cap_enabled,
-        direct_referral_cap_enabled: form.direct_referral_cap_enabled,
-        daily_referral_cap:        parseInt(form.daily_referral_cap) || 10,
-        binary_pair_cap_enabled:    form.binary_pair_cap_enabled,
-        daily_binary_pair_cap:      parseInt(form.daily_binary_pair_cap) || 10,
         products:                  selectedProducts.filter((p) => p.product_id),
-        upgrade_paths:             upgradePaths,
-      }),
+      } : {mode:'one-bottle',pin,srp,units:1,ids:choices}),
     })
 
     const data = await res.json()
@@ -275,7 +276,9 @@ export default function PackagesPage() {
       fetchData()
       setTimeout(() => { setShowForm(false); setFormSuccess('') }, 1200)
     }
-    setFormLoading(false)
+    } catch {
+      setFormError('Could not confirm the update. Refresh before trying again.')
+    } finally { setFormLoading(false) }
   }
 
   const handleToggle = async (id: string, current: boolean) => {
@@ -303,17 +306,13 @@ export default function PackagesPage() {
         <div>
           <h1 className="text-xl font-semibold text-[#0D1B3E]">Packages</h1>
           <p className="text-sm text-gray-400 mt-0.5">
-            Manage starter packages and their bonus values
+            Manage the product registration bundle. Legacy tiers are preserved as read-only history.
           </p>
         </div>
-        <button
-          onClick={openCreate}
-          className="bg-[#C9A84C] text-[#0D1B3E] text-xs font-semibold rounded-lg px-4 py-2 hover:bg-[#E8C96A] transition-colors"
-        >
-          + Create package
-        </button>
+        <label className="text-xs"><input type="checkbox" checked={showLegacy} onChange={e=>setShowLegacy(e.target.checked)} /> Show legacy tiers</label>
       </div>
 
+      {!retirement.active && <p role="status" className="mb-4 rounded-lg bg-amber-50 p-3 text-sm">One-bottle pricing is available for preview until migration.</p>}
       {/* Package Cards */}
       {loading ? (
         <div className="flex items-center justify-center py-20">
@@ -322,65 +321,27 @@ export default function PackagesPage() {
       ) : packages.length === 0 ? (
         <div className="bg-white rounded-xl border border-[#0D1B3E]/8 p-12 text-center">
           <p className="text-gray-400 text-sm mb-2">No packages yet</p>
-          <button onClick={openCreate} className="text-xs text-[#C9A84C] hover:underline">
-            Create your first package →
-          </button>
+<p className="text-xs text-gray-500">Package tier creation is retired.</p>
         </div>
       ) : (
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 mb-6">
-          {packages.map((pkg) => (
+          {packages.filter(pkg=>showLegacy || pkg.id===retirement.registration_package_id || (!retirement.active && pkg.name.trim().toLowerCase()==='starter')).map((pkg) => (
             <div key={pkg.id} className="bg-white rounded-xl border border-[#0D1B3E]/8 overflow-hidden hover:shadow-md transition-shadow">
               {/* Card Header */}
               <div className="bg-[#010521] px-4 py-3 flex items-center justify-between">
                 <div>
                   <h3 className="text-white font-semibold text-sm">{pkg.name}</h3>
-                  <p className="text-[#C9A84C] text-xs mt-0.5">
-                    Branch registration funding reference: ₱{Number(pkg.branch_registration_pin_reference ?? pkg.price).toLocaleString()}
-                  </p>
-                  <p className="text-[#e8f7ef] text-xs mt-0.5">Branch internal transfer payment: ₱0</p>
-                  {pkg.registration_customer_price != null && <p className="text-[#C9A84C] text-xs mt-0.5">City registration: PHP {Number(pkg.registration_customer_price).toLocaleString()} · City PIN: PHP {(Number(pkg.registration_customer_price) - Number(pkg.registration_product_value)).toLocaleString()}</p>}
-                  {pkg.products.length > 0 && (
-                    <p className="text-[#e8f7ef] text-xs mt-0.5">
-                      Standard / Branch registration price: ₱{pkg.registration_customer_price != null ? Number(pkg.registration_customer_price).toLocaleString() : pkg.products.reduce((s, p) => s + Number(p.product.price || p.product.reseller_price || 0) * p.quantity, 0).toLocaleString()}
-                    </p>
-                  )}
+                  <p className="text-[#C9A84C] text-xs mt-1">City PIN ₱{pkg.registration_customer_price != null ? (Number(pkg.registration_customer_price)-Number(pkg.registration_product_value)).toLocaleString() : Number(pkg.price).toLocaleString()} · Branch transfer ₱0</p>
                 </div>
                 <span className={`text-xs px-2 py-0.5 rounded-full ${pkg.is_active ? 'bg-[#e8f7ef] text-[#1a7a4a]' : 'bg-[#fdecea] text-[#a03030]'}`}>
-                  {pkg.is_active ? 'Active' : 'Inactive'}
+                  {pkg.id !== retirement.registration_package_id ? 'Legacy · read-only' : pkg.is_active ? 'Active' : 'Inactive'}
                 </span>
               </div>
 
               {/* Bonus Values */}
               <div className="p-4">
-                <p className="text-xs text-gray-400 uppercase tracking-wide mb-2">Bonus values</p>
-                <div className="flex flex-col gap-1.5 mb-4">
-                  {[
-                    { label: 'Direct referral bonus',       value: `₱${Number(pkg.direct_referral_bonus).toLocaleString()}` },
-                    { label: 'Binary Points',               value: `${Number(pkg.pairing_bonus_value).toLocaleString()} pts` },
-                    { label: 'Legacy Product Binary Points',  value: `${Number(pkg.point_php_value).toLocaleString()} pts` },
-                    { label: 'Point reset period',          value: `Every ${pkg.point_reset_days} days` },
-                    {
-                      label: 'Direct Referral Daily Cap',
-                      value: pkg.direct_referral_cap_enabled
-                        ? `${pkg.daily_referral_cap || 10} referrals/day`
-                        : 'Unlimited (Off)',
-                    },
-                    {
-                      label: 'Registration Binary Daily Cap',
-                      value: pkg.binary_pair_cap_enabled
-                        ? `${pkg.daily_binary_pair_cap || 10} pairs/day`
-                        : 'Unlimited (Off)',
-                    },
-                  ].map((item) => (
-                    <div key={item.label} className="flex justify-between py-1 border-b border-[#0D1B3E]/5">
-                      <span className="text-xs text-gray-400">{item.label}</span>
-                      <span className="text-xs font-medium text-[#0D1B3E]">{item.value}</span>
-                    </div>
-                  ))}
-                </div>
-
-                {/* Products */}
-                {pkg.products.length > 0 && (
+                {pkg.single_bottle_starter ? <p className="text-sm mb-4">₱{Number(pkg.registration_customer_price)} · 1 bottle · Customer’s choice</p> :
+                 pkg.products.length > 0 && (
                   <>
                     <p className="text-xs text-gray-400 uppercase tracking-wide mb-2">Included products</p>
                     <div className="flex flex-col gap-1 mb-4">
@@ -393,9 +354,9 @@ export default function PackagesPage() {
                     </div>
                   </>
                 )}
-                {pkg.upgrade_paths_to?.length > 0 && (
+                {showLegacy && pkg.upgrade_paths_to?.length > 0 && (
                   <>
-                    <p className="mb-2 text-xs uppercase tracking-wide text-gray-400">Upgrade options</p>
+                    <p className="mb-2 text-xs uppercase tracking-wide text-gray-400">Historical upgrade options (retired)</p>
                     <div className="mb-4 flex flex-col gap-1.5">
                       {pkg.upgrade_paths_to.map((path) => (
                         <div key={path.from_package_id} className="rounded-lg bg-[#fffaf0] px-2.5 py-2 text-xs">
@@ -409,13 +370,13 @@ export default function PackagesPage() {
 
                 {/* Actions */}
                 <div className="flex gap-2 pt-2 border-t border-[#0D1B3E]/5">
-                  <button onClick={() => openEdit(pkg)} className="flex-1 text-xs text-[#C9A84C] font-medium hover:underline">
+                  {pkg.id===retirement.registration_package_id && <button onClick={() => openEdit(pkg)} className="flex-1 text-xs text-[#C9A84C] font-medium hover:underline">
                     Edit
-                  </button>
-                  <button onClick={() => handleToggle(pkg.id, pkg.is_active)}
+                  </button>}
+                  {pkg.id===retirement.registration_package_id && <button onClick={() => handleToggle(pkg.id, pkg.is_active)}
                     className={`flex-1 text-xs font-medium hover:underline ${pkg.is_active ? 'text-red-400' : 'text-[#1a7a4a]'}`}>
                     {pkg.is_active ? 'Deactivate' : 'Activate'}
-                  </button>
+                  </button>}
                 </div>
               </div>
             </div>
@@ -426,156 +387,53 @@ export default function PackagesPage() {
       {/* Form Modal */}
       {showForm && (
         <div className="fixed inset-0 bg-black/50 z-50 flex items-center justify-center px-4">
-          <div className="bg-white rounded-2xl w-full max-w-3xl shadow-2xl overflow-hidden">
+          <div className="bg-white rounded-2xl w-full max-w-xl shadow-2xl overflow-hidden">
             <div className="bg-[#010521] px-6 py-4 flex items-center justify-between">
               <h2 className="text-white font-semibold text-sm">
-                {editPkg ? 'Edit package' : 'Create new package'}
+                Edit Starter
               </h2>
-              <button onClick={() => setShowForm(false)} className="text-white/50 hover:text-white text-lg cursor-pointer">✕</button>
+              <button disabled={formLoading} aria-label="Close" onClick={() => setShowForm(false)} className="text-white/50 hover:text-white text-lg cursor-pointer">✕</button>
             </div>
 
             <div className="p-6 flex flex-col gap-4 max-h-[80vh] overflow-y-auto">
 
-              {/* Package name & price */}
-              <div className="grid grid-cols-2 gap-3">
-                <div>
-                  <label className="block text-xs text-gray-400 mb-1">Package name <span className="text-[#C9A84C]">*</span></label>
-                  <input value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })}
-                    placeholder="e.g. Gold, Silver"
-                    className="w-full bg-[#F0F2F8] border border-[#0D1B3E]/15 rounded-lg px-3 py-2 text-sm outline-none focus:border-[#C9A84C]" />
+              {editPkg && !editPkg.single_bottle_starter && <div className="flex gap-4 text-sm">
+                {[false,true].map(old=><button key={String(old)} disabled={formLoading} aria-pressed={legacy===old}
+                  onClick={()=>{setLegacy(old);setFormError('')}} className="pb-1 border-b-2 border-transparent aria-pressed:border-[#C9A84C] aria-pressed:font-semibold">
+                  {old?'Current bundle':'One bottle · New'}
+                </button>)}
+              </div>}
+              {!legacy ? <form id="starter" onSubmit={e=>{e.preventDefault();void handleSubmit()}} className="space-y-4 text-sm">
+                <div className="grid grid-cols-2 gap-3">
+                  <label>City PIN price (₱)
+                    <input readOnly value={ref ? pin : "Select a scent"}
+                      className="mt-1 w-full rounded-lg border border-slate-200 bg-[#F0F2F8] p-2"/>
+                  </label>
+                  <label>Required bottles<input readOnly value="1" className="mt-1 w-full rounded-lg border border-slate-200 bg-[#F0F2F8] p-2"/></label>
                 </div>
-                <div>
-                  {explicitPricing ? (
-                    <div className="rounded-lg border border-[#C9A84C]/30 bg-[#fef9ee] p-3 text-xs text-[#0D1B3E] space-y-2" aria-live="polite">
-                      <p className="font-semibold">Automatically calculated registration allocations</p>
-                      <p>City PIN purchase price: PHP {Number.isFinite(effectivePinPrice) ? effectivePinPrice.toLocaleString() : 'Complete pricing below'}</p>
-                      <p>Branch funding reference: {branchResellerValue == null ? 'Select products below' : `PHP ${(Number(form.registration_customer_price) - branchResellerValue).toLocaleString()}`}</p>
-                      <p>Branch internal transfer payment: PHP 0</p>
-                      <p className="text-gray-500">Calculated from the registration total and product allocations below. The legacy fallback is not used for new PINs under this pricing.</p>
-                    </div>
-                  ) : <>
-                  <label className="block text-xs text-gray-400 mb-1">Legacy funding reference (used without explicit registration pricing) <span className="text-[#C9A84C]">*</span></label>
-                  <input type="number" value={form.price} onChange={(e) => setForm({ ...form, price: e.target.value })}
-                    placeholder="e.g. 2500"
-                    className="w-full bg-[#F0F2F8] border border-[#0D1B3E]/15 rounded-lg px-3 py-2 text-sm outline-none focus:border-[#C9A84C]" />
-                  <p className="mt-2 text-xs text-gray-500">Branch internal transfer payment is ₱0. This legacy reference is used only without explicit registration pricing. When a total is set below, the Branch funding reference is calculated from that total minus regular reseller product value. It is not a Branch payment.</p>
-                  </>}
-                </div>
-              </div>
-
-              {/* Bonus Values */}
-              <div className="bg-[#F0F2F8] rounded-lg p-3 space-y-2">
-                <p className="text-xs font-medium text-[#0D1B3E] mb-1">Bonus values</p>
-                {[
-                  {
-                    label: 'Direct Referral Bonus',
-                    hint:  'Fixed ₱ paid to referrer on join',
-                    required: true,
-                    input: <input type="number" value={form.direct_referral_bonus}
-                      onChange={(e) => setForm({ ...form, direct_referral_bonus: e.target.value })}
-                      placeholder="e.g. 500"
-                      className="w-28 bg-white border border-[#0D1B3E]/15 rounded-lg px-3 py-2 text-sm outline-none focus:border-[#C9A84C]" />,
-                  },
-                  {
-                    label: 'Binary Points Value',
-                    hint: form.pairing_bonus_value && form.point_php_value
-                      ? `1 pair (${form.pairing_bonus_value}pts) = ₱${(Number(form.pairing_bonus_value) * 0.50).toFixed(2)}`
-                      : 'Points added to upline on join',
-                    required: true,
-                    input: <input type="number" value={form.pairing_bonus_value}
-                      onChange={(e) => setForm({ ...form, pairing_bonus_value: e.target.value })}
-                      placeholder="e.g. 100"
-                      className="w-28 bg-white border border-[#0D1B3E]/15 rounded-lg px-3 py-2 text-sm outline-none focus:border-[#C9A84C]" />,
-                  },
-                  {
-                    label: 'Legacy Product Binary Points',
-                    hint: 'For per-order settlement. Weekly payout rates follow the funded pool and configured maximum.',
-                    required: true,
-                    input: <input type="number" value="10" readOnly aria-label="Product Binary base points"
-                      className="w-28 bg-gray-50 border border-[#0D1B3E]/10 rounded-lg px-3 py-2 text-sm text-gray-500" />,
-                  },
-                  {
-                    label: 'Qualification Season',
-                    hint:  'Automatic calendar quarter (Q1, Q2, Q3, Q4)',
-                    required: false,
-                    input: <span className="w-28 rounded-lg border border-[#0D1B3E]/10 bg-gray-50 px-3 py-2 text-center text-xs font-semibold text-gray-500">Quarterly</span>,
-                  },
-                  {
-                    label: 'Direct Referral Daily Cap',
-                    hint: form.direct_referral_cap_enabled
-                      ? 'Excess referrals go to Hiroma after this daily limit'
-                      : 'Disabled — direct referrals are unlimited',
-                    required: false,
-                    input: (
-                      <div className="flex shrink-0 items-center gap-2.5">
-                        <button
-                          type="button"
-                          onClick={() => setForm({ ...form, direct_referral_cap_enabled: !form.direct_referral_cap_enabled })}
-                          className={`inline-flex h-9 w-[74px] shrink-0 items-center justify-center gap-1.5 rounded-lg border text-[11px] font-bold tracking-wide transition-colors ${
-                            form.direct_referral_cap_enabled
-                              ? 'border-[#16814d] bg-[#e8f7ef] text-[#126b41]'
-                              : 'border-gray-300 bg-gray-100 text-gray-500'
-                          }`}
-                          aria-pressed={form.direct_referral_cap_enabled}
-                        >
-                          <span className={`h-2 w-2 rounded-full ${
-                            form.direct_referral_cap_enabled ? 'bg-[#16814d]' : 'bg-gray-400'
-                          }`} />
-                          {form.direct_referral_cap_enabled ? 'ON' : 'OFF'}
-                        </button>
-                        <input
-                          type="number"
-                          min="1"
-                          disabled={!form.direct_referral_cap_enabled}
-                          value={form.daily_referral_cap}
-                          onChange={(e) => setForm({ ...form, daily_referral_cap: e.target.value })}
-                          placeholder="e.g. 10"
-                          aria-label="Direct referral daily limit"
-                          className="h-9 w-[72px] shrink-0 rounded-lg border border-[#0D1B3E]/15 bg-white px-3 text-sm outline-none focus:border-[#C9A84C] disabled:cursor-not-allowed disabled:bg-gray-100 disabled:text-gray-400"
-                        />
-                      </div>
-                    ),
-                  },
-                  {
-                    label: 'Registration Binary Cap Policy',
-                    hint: 'Manage cap mode, limits and effective date in Admin Settings with Security PIN.',
-                    required: false,
-                    input: <a href="/dashboard/admin/settings" className="text-sm font-semibold underline">Open cap policy settings</a>,
-                  },
-                ].map((row) => (
-                  <div key={row.label} className="flex items-center justify-between gap-3 bg-white rounded-lg px-3 py-2">
-                    <div className="flex-1 min-w-0">
-                      <p className="text-xs font-medium text-[#0D1B3E]">
-                        {row.label}
-                        {row.required && <span className="text-[#C9A84C] ml-0.5">*</span>}
-                      </p>
-                      <p className="text-[10px] text-gray-400">{row.hint}</p>
-                    </div>
-                    {row.input}
+                <dl className="grid grid-cols-[1fr_auto] gap-2 bg-slate-50 p-3 rounded-lg text-xs">
+                  <dt>Customer pays</dt><dd>{ref ? "₱"+srp : "—"}</dd>
+                  <dt>City keeps for the product</dt><dd>{ref ? '₱'+retained : '—'}</dd>
+                  <dt>Branch transfer · No sale</dt><dd>₱0</dd>
+                </dl>
+                <fieldset>
+                  <legend className="font-semibold">Eligible scents</legend>
+                  <p className="my-1 text-xs text-slate-500">The customer picks one scent in stock at the registering outlet.</p>
+                  <div className="grid grid-cols-2 gap-2 max-h-44 overflow-auto py-2">
+                    {scents.map(p=><label key={p.id} className="flex items-center gap-2 text-xs">
+                      <input type="checkbox" checked={choices.includes(p.id)} onChange={e=>setChoices(e.target.checked?[...choices,p.id]:choices.filter(id=>id!==p.id))}/>{p.name}
+                    </label>)}
                   </div>
-                ))}
+                  {!scents.length && <p>No eligible scents available.</p>}
+                </fieldset>
+                {!retirement.active && <p className="text-xs text-amber-800">Preview only until migration. Current pricing stays active.</p>}
+              </form> : <>
+              <div className="grid grid-cols-2 gap-3 text-xs">
+                <label>Registration total (₱)<input type="number" value={form.registration_customer_price} onChange={e=>setForm({...form,registration_customer_price:e.target.value})} className="mt-1 w-full bg-[#F0F2F8] rounded-lg p-2"/></label>
+                <label>City product value (₱)<input type="number" value={form.registration_product_value} onChange={e=>setForm({...form,registration_product_value:e.target.value})} className="mt-1 w-full bg-[#F0F2F8] rounded-lg p-2"/></label>
               </div>
-
-              <fieldset className="rounded-xl border border-[#C9A84C]/40 p-4 space-y-3">
-                <legend className="text-sm font-semibold text-[#0D1B3E]">Reseller registration pricing (optional)</legend>
-                <p className="text-xs text-gray-500">Leave both blank to retain legacy SRP pricing. The total applies to newly issued City and Branch registration PINs. The discounted product allocation below applies only to franchise City Distributors. Regular orders and existing PINs keep their original pricing.</p>
-                <label className="block text-xs">Total reseller registration price — City and Branch (PHP)
-                  <input type="number" min="0.01" step="0.01" value={form.registration_customer_price} onChange={e => setForm({ ...form, registration_customer_price: e.target.value })} className="mt-1 w-full rounded-lg border p-2" placeholder="2998" />
-                </label>
-                <label className="block text-xs">Product allocation retained by City Distributor (PHP)
-                  <input type="number" min="0.01" step="0.01" value={form.registration_product_value} onChange={e => setForm({ ...form, registration_product_value: e.target.value })} className="mt-1 w-full rounded-lg border p-2" placeholder="1730" />
-                </label>
-                {explicitPricing && <div className="text-xs text-[#0D1B3E] space-y-1">
-                  <p>City Distributor PIN purchase price: PHP {Number.isFinite(effectivePinPrice) ? effectivePinPrice.toLocaleString() : '—'}</p>
-                  <p>City registration gross profit: PHP {cityProductCost == null ? 'Select products to calculate' : (Number(form.registration_product_value) - cityProductCost).toLocaleString()}</p>
-                  {branchResellerValue != null && <p>Branch registration funding reference (not a payment): PHP {(Number(form.registration_customer_price) - branchResellerValue).toLocaleString()}</p>}
-                  {branchProductCost != null && <p>Company Branch gross margin before referral/binary allocations: PHP {(Number(form.registration_customer_price) - branchProductCost).toLocaleString()}</p>}
-                  <p>Repeat orders use regular reseller prices. Branch registration uses the same customer total, regular reseller product value and HQ acquisition cost.</p>
-                </div>}
-              </fieldset>
-              {/* Products in package */}
               <div>
-                <p className="mb-3 rounded-lg bg-blue-50 p-3 text-xs text-blue-900">Unused registration PINs can use updated contents only when total quantity, product value and outlet cost remain equal. Original payments and commissions stay unchanged. Paid POS intakes and completed registrations keep their original contents.</p>
+                {editPkg && <details><summary className="text-xs cursor-pointer">Scent options</summary><RegistrationScents packageId={editPkg.id} /></details>}
                 <div className="flex items-center justify-between mb-2">
                   <div className="flex items-center justify-between">
                     <label className="text-xs text-gray-400">Included products</label>
@@ -627,62 +485,7 @@ export default function PackagesPage() {
                 )}
               </div>
 
-              {editPkg && (eligibleUpgradeSources.length > 0 || upgradePaths.length > 0) && (
-                <div className="rounded-xl border border-[#C9A84C]/40 bg-[#fffaf0] p-4">
-                  <div className="flex items-start justify-between gap-3">
-                    <div>
-                      <p className="text-sm font-semibold text-[#0D1B3E]">Upgrade options to {form.name || editPkg.name}</p>
-                      <p className="mt-0.5 text-[10px] text-gray-500">Set the exact payment, Upgrade PIN price, and physical products released for each source package.</p>
-                    </div>
-                    {upgradePaths.length < eligibleUpgradeSources.length && (
-                      <button type="button" onClick={addUpgradePath} className="shrink-0 text-xs font-semibold text-[#9a7418] hover:underline">+ Add upgrade source</button>
-                    )}
-                  </div>
-                  {upgradePaths.length === 0 ? (
-                    <p className="mt-3 rounded-lg bg-white/70 px-3 py-3 text-xs italic text-gray-400">No package can upgrade to this package yet.</p>
-                  ) : (
-                    <div className="mt-3 space-y-3">
-                      {upgradePaths.map((path, pathIndex) => (
-                        <div key={pathIndex} className="rounded-lg border border-[#0D1B3E]/10 bg-white p-3">
-                          <div className="grid gap-2 sm:grid-cols-[1.2fr_1fr_1fr_auto]">
-                            <label className="text-[10px] text-gray-500">Upgrade from
-                              <select value={path.from_package_id} onChange={(event) => updateUpgradePath(pathIndex, { from_package_id: event.target.value })} className="mt-1 w-full rounded-lg border border-[#0D1B3E]/15 bg-[#F0F2F8] px-2 py-2 text-xs text-[#0D1B3E]">
-                                <option value="">Select source...</option>
-                                {eligibleUpgradeSources.filter((pkg) => !upgradePaths.some((other, index) => index !== pathIndex && other.from_package_id === pkg.id)).map((pkg) => <option key={pkg.id} value={pkg.id}>{pkg.name}</option>)}
-                              </select>
-                            </label>
-                            <label className="text-[10px] text-gray-500">Customer upgrade price
-                              <input type="number" min="0.01" step="0.01" value={path.customer_price || ''} onChange={(event) => updateUpgradePath(pathIndex, { customer_price: Number(event.target.value) })} className="mt-1 w-full rounded-lg border border-[#0D1B3E]/15 bg-[#F0F2F8] px-2 py-2 text-xs" placeholder="2490" />
-                            </label>
-                            <label className="text-[10px] text-gray-500">Upgrade PIN price
-                              <input type="number" min="0.01" step="0.01" value={path.pin_price || ''} onChange={(event) => updateUpgradePath(pathIndex, { pin_price: Number(event.target.value) })} className="mt-1 w-full rounded-lg border border-[#0D1B3E]/15 bg-[#F0F2F8] px-2 py-2 text-xs" placeholder="660" />
-                            </label>
-                            <button type="button" onClick={() => setUpgradePaths(upgradePaths.filter((_, index) => index !== pathIndex))} className="self-end px-2 py-2 text-xs text-red-500 hover:underline">Remove</button>
-                          </div>
-                          <div className="mt-3">
-                            <div className="flex items-center justify-between">
-                              <p className="text-[10px] font-semibold uppercase tracking-wide text-gray-400">Products released on this upgrade</p>
-                              <button type="button" onClick={() => updateUpgradePath(pathIndex, { products: [...path.products, { product_id: '', quantity: 1 }] })} className="text-[10px] font-semibold text-[#9a7418] hover:underline">+ Add product</button>
-                            </div>
-                            <div className="mt-1.5 space-y-1.5">
-                              {path.products.map((upgradeProduct, productIndex) => (
-                                <div key={productIndex} className="flex gap-2">
-                                  <select value={upgradeProduct.product_id} onChange={(event) => updateUpgradeProduct(pathIndex, productIndex, 'product_id', event.target.value)} className="min-w-0 flex-1 rounded-lg border border-[#0D1B3E]/15 bg-[#F0F2F8] px-2 py-2 text-xs">
-                                    <option value="">Select product...</option>
-                                    {products.filter((product) => !path.products.some((other, index) => index !== productIndex && other.product_id === product.id)).map((product) => <option key={product.id} value={product.id}>{product.name}</option>)}
-                                  </select>
-                                  <input type="number" min="1" value={upgradeProduct.quantity || ''} onChange={(event) => updateUpgradeProduct(pathIndex, productIndex, 'quantity', Number(event.target.value))} className="w-20 rounded-lg border border-[#0D1B3E]/15 bg-[#F0F2F8] px-2 py-2 text-center text-xs" aria-label="Upgrade product quantity" />
-                                  <button type="button" onClick={() => updateUpgradePath(pathIndex, { products: path.products.filter((_, index) => index !== productIndex) })} className="px-1 text-xs text-red-400">✕</button>
-                                </div>
-                              ))}
-                            </div>
-                          </div>
-                        </div>
-                      ))}
-                    </div>
-                  )}
-                </div>
-              )}
+              </>}
               {formError && (
                 <div className="bg-red-50 border border-red-200 rounded-lg px-3 py-2">
                   <p className="text-red-500 text-xs">{formError}</p>
@@ -695,11 +498,11 @@ export default function PackagesPage() {
               )}
 
               <div className="flex gap-2 pt-2">
-                <button onClick={() => setShowForm(false)}
+                <button disabled={formLoading} onClick={() => setShowForm(false)}
                   className="flex-1 bg-[#F0F2F8] text-[#0D1B3E] text-sm rounded-lg py-2.5 hover:bg-[#e4e7f0] transition-colors">
                   Cancel
                 </button>
-                <button onClick={handleSubmit} disabled={formLoading}
+                <button form={legacy ? undefined : 'starter'} type={legacy?'button':'submit'} onClick={legacy?handleSubmit:undefined} disabled={formLoading || (!legacy && (!loaded || !retirement.active || !choices.length))}
                   className="flex-1 bg-[#C9A84C] text-[#0D1B3E] font-semibold text-sm rounded-lg py-2.5 hover:bg-[#E8C96A] transition-colors disabled:opacity-60">
                   {formLoading ? 'Saving...' : editPkg ? 'Update package' : 'Create package'}
                 </button>

@@ -1,9 +1,13 @@
+import {randomInt} from 'node:crypto'
+import {registrationRewards,isSingleBottle} from '@/app/lib/starterMode'
+import {hasRegistrationScentOptions} from '@/app/lib/registrationScentSelection'
 import { withAdminActivity } from '@/app/lib/adminActivity'
 import { NextRequest, NextResponse } from 'next/server'
 import { PinStatus, Prisma } from '@prisma/client'
 import { createRequiredAuditLog, formatMemberId, getClientInfo } from '@/app/lib/auditLog'
 import { getCurrentUser } from '@/app/lib/auth'
 import prisma from '@/app/lib/prisma'
+import { getCompensationRetirement, UPGRADE_RETIRED_MESSAGE } from '@/app/lib/compensationRetirement'
 import {
   assertUpgradePinIssuanceEconomics,
   calculateUpgradeProductEconomics,
@@ -30,7 +34,7 @@ function generatePinCode(packageName: string): string {
   const prefix = 'HRM'
   const year = new Date().getFullYear()
   const tier = packageName.slice(0, 3).toUpperCase()
-  const random = Math.floor(10000 + Math.random() * 90000)
+  const random = randomInt(10000,100000)
   return `${prefix}-${year}-${tier}-${random}`
 }
 
@@ -62,8 +66,8 @@ export async function GET(req: NextRequest) {
       return NextResponse.json({ error: 'Invalid PIN status.' }, { status: 400 })
     }
 
-    const fromDate = validSearchDate || (dateFrom ? new Date(dateFrom) : new Date(new Date().setHours(0, 0, 0, 0)))
-    const toDate = validSearchDate ? new Date(new Date(validSearchDate).setHours(23, 59, 59, 999)) : dateTo ? new Date(dateTo + 'T23:59:59') : new Date(new Date().setHours(23, 59, 59, 999))
+    const fromDate = validSearchDate || (dateFrom ? new Date(dateFrom + 'T00:00:00+08:00') : new Date(new Date().setHours(0, 0, 0, 0)))
+    const toDate = validSearchDate ? new Date(new Date(validSearchDate).setHours(23, 59, 59, 999)) : dateTo ? new Date(dateTo + 'T23:59:59.999+08:00') : new Date(new Date().setHours(23, 59, 59, 999))
 
     const baseWhere: Prisma.PinWhereInput = {
       // PIN management keeps its date-based reporting default. Registration can
@@ -127,8 +131,18 @@ export async function GET(req: NextRequest) {
       if (s === 'cancelled') summary.cancelled = row._count.status
     }
 
+    const registrationList = allDates && cityDistId && status==='unused' && !user.is_admin_delegate
+    if (registrationList && pins.length) {
+      await createRequiredAuditLog(prisma,{
+        user_id:user.actor_id||user.id,user_name:user.actor_name||user.full_name,user_role:'admin',
+        category:'pin',activity_type:'pin_codes_viewed',status:'completed',
+        description:'Loaded unused PINs for registration.',metadata:{recipient_id:cityDistId,pin_ids:pins.map(p=>p.id)},
+        ...getClientInfo(req)
+      })
+    }
     return NextResponse.json({
-      pins,
+      pins: registrationList
+        ? pins : pins.map(p=>({...p,pin_code:'•••• · '+p.id.slice(0,6)})),
       summary,
       meta: { total, page, pageSize, totalPages: Math.max(1, Math.ceil(total / pageSize)) },
     })
@@ -151,6 +165,7 @@ export async function POST(req: NextRequest) {
       package_id,
       city_dist_id,
       quantity,
+      expected_unit_price,
       pin_type = 'registration',
       upgrade_from_package_id,
       workflow,
@@ -164,9 +179,10 @@ export async function POST(req: NextRequest) {
     if (!package_id || !city_dist_id || quantity == null) {
       return NextResponse.json({ error: 'All fields are required.' }, { status: 400 })
     }
-    if (pin_type !== 'registration' && pin_type !== 'upgrade') return NextResponse.json({ error: 'Invalid PIN type.' }, { status: 400 })
-    if (pin_type === 'upgrade' && !upgrade_from_package_id) return NextResponse.json({ error: "Select the reseller's current package for an upgrade PIN." }, { status: 400 })
-
+    const retirement = await getCompensationRetirement(prisma)
+    if (!retirement.active) return NextResponse.json({error:'Starter issuance is paused until migration.'},{status:409})
+    if (pin_type !== 'registration' || package_id !== retirement.registration_package_id || upgrade_from_package_id)
+      return NextResponse.json({ error: UPGRADE_RETIRED_MESSAGE }, { status: 410 })
     if (!Number.isSafeInteger(quantity) || quantity < 1 || quantity > 50) {
       return NextResponse.json(
         { error: 'Quantity must be a whole number between 1 and 50.' },
@@ -178,6 +194,7 @@ export async function POST(req: NextRequest) {
     const pkg = await prisma.package.findUnique({
       where:  { id: package_id },
       select: {
+        id: true,
         name: true,
         price: true,
         is_active: true,
@@ -197,6 +214,9 @@ export async function POST(req: NextRequest) {
     if (!pkg) {
       return NextResponse.json({ error: 'Package not found.' }, { status: 404 })
     }
+    if (!await isSingleBottle(prisma,package_id) || !await hasRegistrationScentOptions(prisma,package_id)
+      || pkg.products.length !== 1 || pkg.products[0].quantity !== 1 || Number(pkg.products[0].product.price)!==Number(pkg.registration_customer_price))
+      return NextResponse.json({error:'Save a one-bottle Starter with eligible scents before issuing PINs.'},{status:409})
     if (!pkg.is_active) {
       return NextResponse.json({ error: 'Cannot generate PINs for an inactive package.' }, { status: 400 })
     }
@@ -261,8 +281,7 @@ export async function POST(req: NextRequest) {
         configuredPinPrice: pkg.price,
           registration_customer_price: pkg.registration_customer_price,
           registration_product_value: pkg.registration_product_value,
-        directAllocation: pkg.direct_referral_bonus,
-        points: pkg.pairing_bonus_value,
+        ...await registrationRewards(prisma,pkg),
         acquisitionTier: recipientLevel,
         products: pkg.products,
       })
@@ -351,26 +370,36 @@ export async function POST(req: NextRequest) {
       }
     }
 
-    // ── Generate unique PIN codes ──
-    const pinCodes: string[] = []
-    const existingPins = new Set(
-      (await prisma.pin.findMany({ select: { pin_code: true } })).map(
-        (p) => p.pin_code
-      )
-    )
-
-    while (pinCodes.length < quantity) {
-      const code = generatePinCode(pkg.name)
-      if (!existingPins.has(code) && !pinCodes.includes(code)) {
-        pinCodes.push(code)
-      }
+    if (expected_unit_price !== (expectedWorkflow === 'paid_sale' ? unitPinPrice : 0))
+      return NextResponse.json({error:'Pricing changed. Reopen Generate PINs and check the total.'},{status:409})
+    const batch = new Set<string>()
+    for (let attempt=0; attempt<10 && batch.size<quantity; attempt++) {
+      const candidates = Array.from({length:quantity-batch.size},()=>generatePinCode(pkg.name))
+      const taken = await prisma.pin.findMany({where:{pin_code:{in:candidates}},select:{pin_code:true}})
+      for (const code of candidates) if (!taken.some(p=>p.pin_code===code)) batch.add(code)
     }
-
-    const totalAmount = unitPinPrice * quantity
+    if (batch.size!==quantity) return NextResponse.json({error:'No available PIN batch. Try again later.'},{status:503})
+    const pinCodes = [...batch]
+    const totalAmount = Math.round(unitPinPrice * 100) * quantity / 100
 
     // A City issuance is a paid sale. A Branch issuance is a zero-revenue
     // custody transfer whose PINs remain unusable until Branch receiving.
     const issuance = await prisma.$transaction(async (tx) => {
+      const confirmed = await tx.$queryRaw<{id:string}[]>`
+        SELECT p.id FROM packages p JOIN package_products pp ON pp.package_id=p.id
+        JOIN products product ON product.id=pp.product_id
+        JOIN users u ON u.id=${city_dist_id} JOIN distributor_profiles d ON d.user_id=u.id
+        WHERE p.id=${package_id} AND p.is_active AND p.single_bottle_starter
+          AND p.registration_customer_price=${Number(pkg.registration_customer_price)} AND p.registration_product_value=${Number(pkg.registration_product_value)}
+          AND pp.quantity=1 AND pp.product_id=${pkg.products[0].product_id}
+          AND product.is_active AND product.binary_eligible AND product.price=p.registration_customer_price AND product.reseller_price=p.registration_product_value
+          AND product.reseller_price=${Number(pkg.products[0].product.reseller_price)}
+          AND product.city_price=${Number(pkg.products[0].product.city_price)}
+          AND product.cost_price=${Number(pkg.products[0].product.cost_price)}
+          AND COALESCE(product.branch_price,0)=${Number(pkg.products[0].product.branch_price || 0)}
+          AND u.status='active' AND u.role='city' AND d.is_active AND d.dist_level::text=${recipientLevel}
+        FOR SHARE OF p,pp,product,u,d`
+      if (confirmed.length!==1) throw new RegistrationPinSnapshotError('Outlet or Starter changed. Reopen Generate PINs.')
       const requestedBinaryAllocation = quantity * (
         registrationSnapshot?.binaryAllocation
         ?? upgradeSnapshot?.binaryAllocation
@@ -553,7 +582,7 @@ export async function POST(req: NextRequest) {
 
     return NextResponse.json({
       success: true,
-      pins: pinCodes,
+      quantity: pinCodes.length,
       transaction_type: expectedWorkflow,
       reference_number: issuance.sourceReference,
       source_id: issuance.sourceId,
@@ -575,7 +604,7 @@ export async function POST(req: NextRequest) {
         { status: 503 },
       )
     }
-    const detail = error instanceof Error ? error.message : 'Unknown server error'
+    const detail = error instanceof RegistrationPinSnapshotError || error instanceof PackageFundingConfigurationError ? error.message : 'Check issuance history before retrying.'
     return NextResponse.json(
       { error: 'PIN generation failed: ' + detail },
       {
@@ -636,7 +665,7 @@ export async function PATCH(req: NextRequest) {
     const alreadyUsed = pins.filter((p) => (p.status as string) !== 'unused')
     if (alreadyUsed.length > 0) {
       return NextResponse.json({
-        error: `Cannot cancel PINs that are already ${alreadyUsed[0].status}: ${alreadyUsed.map((p) => p.pin_code).join(', ')}`,
+        error: `Cannot cancel PINs that are already ${alreadyUsed[0].status}.`,
       }, { status: 400 })
     }
 
@@ -674,7 +703,6 @@ export async function PATCH(req: NextRequest) {
         metadata: {
           owner_admin_id: user.id,
           pin_ids: uniquePinIds,
-          pin_codes: pins.map((pin) => pin.pin_code),
           reason: cancellationReason,
           disposition: cancellationDisposition,
           disposition_reference: cancellationReference || null,

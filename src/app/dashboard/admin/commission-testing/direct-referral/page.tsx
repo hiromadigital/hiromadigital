@@ -236,10 +236,10 @@ export default function DirectReferralTestingPage() {
     : [];
 
   const decisionLabel = (value: string) => ({
-    paid: "Paid to sponsor",
+    paid: "Paid to referrer",
     paid_with_package_remainder: "Paid; package difference retained",
     retained_cap: "Retained: daily cap reached",
-    retained_ineligible: "Retained: sponsor not eligible",
+    retained_ineligible: "Retained: referrer not eligible",
     retained_package_difference: "Retained: package difference",
     retained_system_root: "Retained: Hiroma system referral",
   })[value] || value.replaceAll("_", " ");
@@ -259,7 +259,7 @@ export default function DirectReferralTestingPage() {
       const guarded = /^[=+\-@]/.test(text) ? `'${text}` : text;
       return `"${guarded.replaceAll('"', '""')}"`;
     };
-    const headings = ["Recorded at","Settlement day","New reseller","New reseller username","Sponsor","Sponsor username","Outlet","Outlet username","Channel","Package","Customer payment","Product value at reseller price","Product acquisition cost","PIN allocation","Outlet registration profit","Direct Referral allocation","Binary allocation","Sponsor package","Sponsor bonus rule","Eligible","Cap enabled","Cap limit","Daily count before","Daily count after","Decision","Payable to sponsor","Retained by Hiroma","Registration financial ID","Settlement event ID","Registration source ID","Payable commission ID","Retained commission ID"];
+    const headings = ["Recorded at","Settlement day","New reseller","New reseller username","Referrer","Referrer username","Outlet","Outlet username","Channel","Package","Customer payment","Product value at reseller price","Product acquisition cost","PIN allocation","Outlet registration profit","Direct Referral allocation","Binary allocation","Referrer package","Referrer bonus rule","Eligible","Cap enabled","Cap limit","Daily count before","Daily count after","Decision","Payable to referrer","Retained by Hiroma","Registration financial ID","Settlement event ID","Registration source ID","Payable commission ID","Retained commission ID"];
     const rows = filteredEvents.map((event) => [event.created_at,event.settlement_day,event.referred_name,event.referred_username,event.sponsor_name,event.sponsor_username,event.outlet_name,event.outlet_username,event.registration_channel,event.package_name,event.customer_payment,event.reseller_value,event.product_acquisition_cost,event.pin_allocation,event.outlet_registration_profit,event.direct_referral_allocation,event.binary_commission_allocation,event.sponsor_package_name,event.sponsor_bonus,event.recipient_eligible,event.cap_enabled,event.cap_limit,event.opening_daily_count,event.closing_daily_count,decisionLabel(event.disposition),event.payable_amount,event.retained_amount,event.registration_financial_id,event.id,event.source_event_id,event.normal_commission_id,event.retained_commission_id]);
     const csv = [headings, ...rows].map((row) => row.map(safe).join(",")).join("\r\n");
     const url = URL.createObjectURL(new Blob(["\uFEFF", csv], { type: "text/csv;charset=utf-8" }));
@@ -412,9 +412,9 @@ export default function DirectReferralTestingPage() {
             <b>{data.reconciliation.mismatch_count === 0 ? "Reconciled" : "Reconciliation issue detected"}</b>: {peso.format(data.reconciliation.source_allocation)} allocation = {peso.format(data.reconciliation.payable_amount)} payable + {peso.format(data.reconciliation.retained_amount)} retained ({data.reconciliation.event_count} event{data.reconciliation.event_count === 1 ? "" : "s"}).
           </div>}
           <div className="mt-4 flex flex-col gap-2 sm:flex-row">
-            <input value={auditSearch} onChange={(event) => setAuditSearch(event.target.value)} placeholder="Search reseller, sponsor, outlet, package, or reference…" className="min-w-0 flex-1 rounded-lg border border-[#0D1B3E]/15 px-3 py-2 text-sm text-[#0D1B3E]" />
+            <input value={auditSearch} onChange={(event) => setAuditSearch(event.target.value)} placeholder="Search reseller, referrer, outlet, package, or reference…" className="min-w-0 flex-1 rounded-lg border border-[#0D1B3E]/15 px-3 py-2 text-sm text-[#0D1B3E]" />
             <select value={decisionFilter} onChange={(event) => setDecisionFilter(event.target.value)} className="rounded-lg border border-[#0D1B3E]/15 bg-white px-3 py-2 text-sm text-[#0D1B3E]">
-              <option value="all">All decisions</option><option value="paid">Paid to sponsor</option><option value="paid_with_package_remainder">Paid with retained difference</option><option value="retained_cap">Daily cap reached</option><option value="retained_ineligible">Sponsor ineligible</option><option value="retained_package_difference">Package difference retained</option><option value="retained_system_root">Hiroma system referral</option>
+              <option value="all">All decisions</option><option value="paid">Paid to referrer</option><option value="paid_with_package_remainder">Paid with retained difference</option><option value="retained_cap">Daily cap reached</option><option value="retained_ineligible">Referrer ineligible</option><option value="retained_package_difference">Package difference retained</option><option value="retained_system_root">Hiroma system referral</option>
             </select>
             <button type="button" disabled={filteredEvents.length === 0} onClick={exportAuditCsv} className="rounded-lg bg-[#0D1B3E] px-4 py-2 text-sm font-semibold text-white disabled:cursor-not-allowed disabled:opacity-40">Export filtered CSV</button>
           </div>
@@ -426,7 +426,7 @@ export default function DirectReferralTestingPage() {
               <tr>
                 <th className="px-4 py-3">Registration date</th>
                 <th className="px-4 py-3">New reseller</th>
-                <th className="px-4 py-3">Sponsor</th>
+                <th className="px-4 py-3">Referrer</th>
                 <th className="px-4 py-3">Package / channel</th>
                 <th className="px-4 py-3">Customer payment</th>
                 <th className="px-4 py-3">Payable</th>
@@ -556,7 +556,7 @@ export default function DirectReferralTestingPage() {
             <div className="grid gap-5 p-5 md:grid-cols-2">
               <AuditGroup title="People and registration" rows={[
                 ["New reseller", `${selectedEvent.referred_name} (@${selectedEvent.referred_username})`],
-                ["Sponsor", `${selectedEvent.sponsor_name} (@${selectedEvent.sponsor_username})`],
+                ["Referrer", `${selectedEvent.sponsor_name} (@${selectedEvent.sponsor_username})`],
                 ["Processing outlet", `${selectedEvent.outlet_name} (@${selectedEvent.outlet_username})`],
                 ["Registration channel", selectedEvent.registration_channel.replaceAll("_", " ")],
                 ["New reseller package", selectedEvent.package_name],
@@ -574,13 +574,13 @@ export default function DirectReferralTestingPage() {
               ]} />
               <AuditGroup title="Direct Referral decision" rows={[
                 ["Decision", decisionLabel(selectedEvent.disposition)],
-                ["Sponsor package used", selectedEvent.sponsor_package_name],
-                ["Sponsor bonus rule", peso.format(selectedEvent.sponsor_bonus)],
-                ["Sponsor eligible", selectedEvent.recipient_eligible ? "Yes" : "No"],
+                ["Referrer package used", selectedEvent.sponsor_package_name],
+                ["Referrer bonus rule", peso.format(selectedEvent.sponsor_bonus)],
+                ["Referrer eligible", selectedEvent.recipient_eligible ? "Yes" : "No"],
                 ["Daily cap enabled", selectedEvent.cap_enabled ? "Yes" : "No"],
                 ["Daily cap", selectedEvent.cap_enabled ? `${selectedEvent.cap_limit} referrals` : "Not applicable"],
                 ["Daily count before / after", `${selectedEvent.opening_daily_count} / ${selectedEvent.closing_daily_count}`],
-                ["Paid to sponsor", peso.format(selectedEvent.payable_amount)],
+                ["Paid to referrer", peso.format(selectedEvent.payable_amount)],
                 ["Retained by Hiroma", peso.format(selectedEvent.retained_amount)],
               ]} />
               <AuditGroup title="Immutable references" rows={[

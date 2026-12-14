@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { getCurrentUser } from '@/app/lib/auth'
 import prisma from '@/app/lib/prisma'
+import { getCompensationRetirement, UPGRADE_RETIRED_MESSAGE } from '@/app/lib/compensationRetirement'
 
 export async function POST(req: NextRequest) {
   try {
@@ -9,6 +10,7 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
     }
 
+    if ((await getCompensationRetirement(prisma)).active) return NextResponse.json({ error: UPGRADE_RETIRED_MESSAGE }, { status: 410 })
     const { pin_code, reseller_id, target_package_id } = await req.json()
     if (!pin_code || !reseller_id || !target_package_id) {
       return NextResponse.json({ error: 'PIN code, reseller, and target package are required.' }, { status: 400 })

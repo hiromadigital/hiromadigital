@@ -205,9 +205,9 @@ export default function PayoutLedgerPage() {
             <option value="all">All sources</option>
             <option value="direct_referral">Direct Referral</option>
             <option value="binary">Binary Commission</option>
-            <option value="product_binary">Product Binary</option>
+            <option value="product_binary">Product Matching Rewards</option>
             <option value="rank_bonus">Rank Advancement Bonus</option>
-            <option value="unilevel">Unilevel</option>
+            <option value="unilevel">Team Sales Commission</option>
           </select>
           <button
             onClick={() => { setPage(1); load(from, to, 1); }}
@@ -232,7 +232,7 @@ export default function PayoutLedgerPage() {
               <b>{peso.format(s.binary || 0)}</b>
             </p>
             <p className="rounded-xl bg-purple-50 p-3">
-              Product Binary
+              Product Matching Rewards
               <br />
               <b>{peso.format(s.product_binary || 0)}</b>
             </p>
@@ -241,7 +241,7 @@ export default function PayoutLedgerPage() {
               <b>{peso.format(s.rank_bonus || 0)}</b>
             </p>
             <p className="rounded-xl bg-blue-50 p-3">
-              Unilevel<br /><b>{peso.format(s.unilevel || 0)}</b>
+              Team Sales Commission<br /><b>{peso.format(s.unilevel || 0)}</b>
             </p>
             <p className="rounded-xl bg-slate-50 p-3">
               Unallocated / Other
@@ -261,9 +261,9 @@ export default function PayoutLedgerPage() {
                   "Amount",
                   "Direct",
                   "Binary",
-                  "Product Binary",
+                  "Product Matching Rewards",
                   "Rank Bonus",
-                  "Unilevel",
+                  "Team Sales Commission",
                   "Other",
                   "Status",
                   "Method / reference",

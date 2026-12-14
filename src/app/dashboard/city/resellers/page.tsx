@@ -1,5 +1,6 @@
 'use client'
 
+import { pendingSponsorMessage } from '@/app/lib/sponsorMessage'
 import { recoverableFinancialFetch } from '@/app/lib/recoverableFinancialRequest'
 import FinancialOperationRecovery from '@/app/components/registration/FinancialOperationRecovery'
 
@@ -1074,8 +1075,9 @@ export default function CityResellersPage() {
                       </button>
                     </div>
                     {referralError && (
-                      <div className="mt-2 bg-red-50 border border-red-200 rounded-lg px-3 py-2">
-                        <p className="text-red-500 text-xs">{referralError}</p>
+                      <div role="alert" className="mt-2 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-800">
+                        {referralError === pendingSponsorMessage && <p className="font-semibold">Sponsor activation required</p>}
+                        <p className="leading-5">{referralError}</p>
                       </div>
                     )}
                   </div>

@@ -1,3 +1,4 @@
+import {registrationRewards} from './starterMode'
 import type { Prisma } from '@prisma/client'
 import { explicitRegistrationPricing } from './registrationPricing'
 import { buildRegistrationPinSnapshot } from './registrationPinSnapshot'
@@ -45,8 +46,7 @@ export async function validateRegistrationPackage(
           pkg.registration_customer_price,
           pkg.registration_product_value,
         ),
-        directAllocation: pkg.direct_referral_bonus,
-        points: pkg.pairing_bonus_value,
+        ...await registrationRewards(tx,pkg),
         acquisitionTier: tier,
         products: pkg.products,
       })

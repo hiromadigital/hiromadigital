@@ -441,8 +441,8 @@ export default function BinaryCommissionPage() {
           </div>
           <div className="grid gap-3 p-5 sm:grid-cols-2 xl:grid-cols-4">
             {[
-              ["Members who earned", data.cash_protection.qualified_members_all_time.toLocaleString(), "Unique members with Direct Referral, Recruitment Binary, or Product Binary earnings"],
-              ["All commissions earned", peso.format(data.cash_protection.total_commissions_earned_all_time), "Direct + Recruitment Binary + Product Binary since launch"],
+              ["Members who earned", data.cash_protection.qualified_members_all_time.toLocaleString(), "Unique members with Direct Referral, Recruitment Binary, or Product Matching Rewards earnings"],
+              ["All commissions earned", peso.format(data.cash_protection.total_commissions_earned_all_time), "Direct + Recruitment Binary + Product Matching Rewards since launch"],
               ["Available to request", peso.format(data.cash_protection.available_to_request), `${data.cash_protection.members_with_unpaid_commissions.toLocaleString()} members still have unpaid commission`],
               ["Pending payout requests", peso.format(data.cash_protection.pending_payout_amount), `${data.cash_protection.pending_payout_requests} requests from ${data.cash_protection.pending_payout_members} members`],
               ["Approved for release", peso.format(data.cash_protection.approved_for_release), `${data.cash_protection.approved_payout_requests} approved requests already reserved`],
@@ -463,7 +463,7 @@ export default function BinaryCommissionPage() {
               <dl className="mt-3 space-y-2 text-sm">
                 <div className="flex justify-between"><dt>Direct Referral</dt><dd className="font-bold">{peso.format(data.cash_protection.direct_referral_earned_all_time)}</dd></div>
                 <div className="flex justify-between"><dt>Recruitment Binary cascading</dt><dd className="font-bold">{peso.format(data.cash_protection.recruitment_binary_earned_all_time)}</dd></div>
-                <div className="flex justify-between"><dt>Product Binary</dt><dd className="font-bold">{peso.format(data.cash_protection.product_binary_earned_all_time)}</dd></div>
+                <div className="flex justify-between"><dt>Product Matching Rewards</dt><dd className="font-bold">{peso.format(data.cash_protection.product_binary_earned_all_time)}</dd></div>
               </dl>
             </article>
             <article className={`rounded-xl border p-4 ${data.management_plan.binary_payout_status === "critical" ? "border-red-300 bg-red-50 text-red-800" : data.management_plan.binary_payout_status === "warning" ? "border-amber-300 bg-amber-50 text-amber-900" : "border-emerald-300 bg-emerald-50 text-emerald-800"}`}>
@@ -688,7 +688,7 @@ export default function BinaryCommissionPage() {
               ["Allocation left after these commissions", peso.format(data.management_plan.contribution_after_commissions)],
               ["Cash required for all unpaid binary", peso.format(data.management_plan.exact_cash_needed_for_unpaid_binary)],
               ["Unpaid Direct Referral", peso.format(data.management_plan.unpaid_direct_referral)],
-              ["Unpaid Product Binary", peso.format(data.management_plan.unpaid_product_binary)],
+              ["Unpaid Product Matching Rewards", peso.format(data.management_plan.unpaid_product_binary)],
               ["Cash required for all qualified commissions", peso.format(data.management_plan.exact_cash_needed_for_all_commissions)],
             ].map(([label, value]) => (
               <div key={label} className="rounded-lg bg-slate-50 p-3">

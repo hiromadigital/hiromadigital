@@ -232,8 +232,8 @@ export default async function BonusesPage({ searchParams }: {
   return (
     <main className="mx-auto max-w-5xl space-y-5">
       <div className="flex items-center justify-between gap-3">
-        <h1 className="text-xl font-semibold text-[#0D1B3E]">Product Binary bonuses</h1>
-        <Link href="/dashboard/admin/bonuses/unilevel" className="text-sm font-semibold underline">Unilevel</Link>
+        <h1 className="text-xl font-semibold text-[#0D1B3E]">Product Matching Rewards</h1>
+        <Link href="/dashboard/admin/bonuses/unilevel" className="text-sm font-semibold underline">Team Sales Commission</Link>
       </div>
       <form className="flex flex-wrap items-end gap-3 rounded-xl border border-slate-200 bg-white p-4">
         <label className="text-sm">Period
@@ -249,7 +249,7 @@ export default async function BonusesPage({ searchParams }: {
         <button className="rounded bg-[#0D1B3E] px-4 py-2 text-sm text-white">Apply filter</button>
       </form>
       <section className="rounded-xl border border-slate-200 bg-white p-5 text-[#0D1B3E]">
-        <h2 className="font-semibold">{period === 'weekly' ? 'Product Binary weekly pool' : 'Product Binary pool'}</h2>
+        <h2 className="font-semibold">{period === 'weekly' ? 'Product Matching Rewards weekly pool' : 'Product Matching Rewards pool'}</h2>
         <p className="mt-1 text-sm text-slate-600">{period === 'weekly' ? 'This week’s pool budget is ₱5 per funded bottle. Projected or finalized commissions are paid from that budget. Wallet credits are shown by credit date.' : 'Pool estimates use the selected period’s processed sales and payable pairs. Weekly payout estimates use the Monday–Sunday window.'}</p>
         <dl className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
           {metrics.map(([label, value]) => (
@@ -317,7 +317,7 @@ export default async function BonusesPage({ searchParams }: {
         </section>
       )}
       <section className="rounded-xl border border-slate-200 bg-white p-5 text-[#0D1B3E]">
-        <h2 className="font-semibold">Product Binary inventory reserve</h2>
+        <h2 className="font-semibold">Product Matching Rewards inventory reserve</h2>
         <p className="mt-1 text-sm text-slate-600">Current balance across all City Distributors. These funds are earmarked for unsold stock and excluded from available payout funding.</p>
         {inventoryReserve && Number(inventoryReserve.units) > 0 ? (
           <dl className="mt-4 grid gap-3 sm:grid-cols-2">
@@ -328,7 +328,7 @@ export default async function BonusesPage({ searchParams }: {
       </section>
       {funding && (
         <section className="rounded-xl border border-slate-200 bg-white p-5 text-[#0D1B3E]">
-          <h2 className="font-semibold">Current Product Binary funding</h2>
+          <h2 className="font-semibold">Current Product Matching Rewards funding</h2>
           <p className="mt-1 text-sm text-slate-600">Network-wide balances across all weeks. Available funding excludes distributor inventory earmarks and amounts retained by Hiroma. Weekly pool budgets are allocations from funding, so these amounts should not be added together.</p>
           <dl className="mt-4 grid gap-3 sm:grid-cols-3">
             {[
@@ -346,7 +346,7 @@ export default async function BonusesPage({ searchParams }: {
         </section>
       )}
       <details className="rounded-xl border border-slate-200 bg-white p-5 text-[#0D1B3E]">
-        <summary className="cursor-pointer font-semibold">How Product Binary funding flows</summary>
+        <summary className="cursor-pointer font-semibold">How Product Matching Rewards funding flows</summary>
         <ol className="mt-3 list-decimal space-y-3 pl-5 text-sm text-slate-700">
           <li><strong>Hiroma sells stock to a City Distributor.</strong> Once the eligible stock order is paid and delivered, ₱5 per bottle is earmarked in the inventory reserve. Unsold stock keeps its earmark across weekly cutoffs.</li>
           <li><strong>A reseller buys from a City Distributor.</strong> Once the resale qualifies and is processed, each funded bottle releases its existing ₱5 earmark into available payout funding and counts toward that week’s pool. An eligible bottle without a funding source can add matching volume without adding cash to the pool.</li>

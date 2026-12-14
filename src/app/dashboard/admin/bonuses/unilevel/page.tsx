@@ -8,7 +8,7 @@ import UnilevelSettings from './UnilevelSettings'
 const pesos = new Intl.NumberFormat('en-PH', { style: 'currency', currency: 'PHP' })
 const reasons: Record<string, string> = {
   qualified: 'Qualified',
-  no_sponsor: 'No sponsor at this level',
+  no_sponsor: 'No referrer at this level',
   inactive_account: 'Inactive or ineligible account',
   monthly_purchase_required: 'Monthly purchase requirement not met',
   recipient_unavailable_at_credit: 'Account unavailable when credit was processed',
@@ -30,16 +30,17 @@ export default async function UnilevelBonusesPage({ searchParams }: {
   const requestedPage = Number(query.page)
   const page = Number.isSafeInteger(requestedPage) && requestedPage > 0 && requestedPage <= 100000 ? requestedPage : 1
   const [schema] = await prisma.$queryRaw<{ ready: boolean; retry_ready: boolean }[]>`
-    SELECT to_regclass('public.unilevel_order_settlements') IS NOT NULL AS ready,
+    SELECT EXISTS(SELECT 1 FROM pg_attribute WHERE attrelid=to_regclass('public.unilevel_inventory_earmarks')
+      AND attname='pesos_per_level' AND NOT attisdropped) AS ready,
       to_regclass('public.unilevel_settlement_jobs') IS NOT NULL AS retry_ready
   `
   if (!schema.ready) return <main className="mx-auto max-w-5xl space-y-4 p-4">
     <Link href="/dashboard/admin/bonuses" className="underline">Back to Bonuses</Link>
-    <h1 className="text-xl font-semibold">Unilevel</h1>
-    <p>Unilevel tracking becomes available after the database migration.</p>
+    <h1 className="text-xl font-semibold">Team Sales Commission</h1>
+    <p>Team Sales Commission tracking becomes available after the database migration.</p>
   </main>
 
-  const { rows, policy, summary, inventory, retries } = await prisma.$transaction(async tx => {
+  const { rows, summary, inventory, retries } = await prisma.$transaction(async tx => {
     const rows = await tx.$queryRaw<{
       order_id: string; level: number; username: string | null; bottle_count: number
       disposition: string; funded_units: number; credited: string; retained: string; outcome: string | null
@@ -63,10 +64,9 @@ export default async function UnilevelBonusesPage({ searchParams }: {
       LIMIT 51 OFFSET ${(page - 1) * 50}
     `
 
-    const [policy] = await tx.$queryRaw<{ levels: number }[]>`SELECT public.unilevel_level_count() AS levels`
     const [summary] = await tx.$queryRaw<{ budget: string; unfunded: string; credited: string; actual_retained: string; pending: string }[]>`
       WITH orders AS (
-        SELECT event.id, COALESCE(funding.funded_amount,0) AS budget, COUNT(*) AS slots,
+        SELECT event.id, COALESCE(funding.funded_amount,0) AS budget, COALESCE(funding.funded_units,0) AS funded_units,
           MAX(allocation.bottle_count) AS bottles, COALESCE(settlement.credited_amount,0) AS credited,
           COALESCE(settlement.retained_amount,0) AS actual_retained
         FROM public.unilevel_order_allocations allocation
@@ -76,17 +76,17 @@ export default async function UnilevelBonusesPage({ searchParams }: {
         LEFT JOIN public.unilevel_order_settlements settlement ON settlement.order_event_id=event.id
         WHERE job.qualified_at >= (${month + '-01'}::date::timestamp AT TIME ZONE 'Asia/Manila')
           AND job.qualified_at < ((${month + '-01'}::date + interval '1 month') AT TIME ZONE 'Asia/Manila')
-        GROUP BY event.id,funding.funded_amount,settlement.credited_amount,settlement.retained_amount
+        GROUP BY event.id,funding.funded_units,funding.funded_amount,settlement.credited_amount,settlement.retained_amount
       )
       SELECT COALESCE(SUM(budget),0)::text AS budget,
-        COALESCE(SUM(GREATEST(bottles*slots-budget,0)),0)::text AS unfunded,
+        COALESCE(SUM(GREATEST(bottles-funded_units,0)),0)::text AS unfunded,
         COALESCE(SUM(credited),0)::text AS credited,COALESCE(SUM(actual_retained),0)::text AS actual_retained,
         COALESCE(SUM(budget-credited-actual_retained),0)::text AS pending FROM orders
     `
     const [inventory] = await tx.$queryRaw<{ original: string; remaining: string; transferred: string; released: string }[]>`
       WITH stocks AS (
-        SELECT earmark.amount, reserve.remaining_units::numeric * earmark.levels AS remaining,
-          COALESCE((SELECT SUM(movement.units::numeric * earmark.levels)
+        SELECT earmark.amount, reserve.remaining_units::numeric * earmark.levels * earmark.pesos_per_level AS remaining,
+          COALESCE((SELECT SUM(movement.units::numeric * earmark.levels * earmark.pesos_per_level)
             FROM public.product_binary_inventory_reserve_transfers movement
             WHERE movement.source_order_item_id=earmark.source_order_item_id),0) AS transferred
         FROM public.unilevel_inventory_earmarks earmark
@@ -108,19 +108,19 @@ export default async function UnilevelBonusesPage({ searchParams }: {
         AND job.qualified_at < ((${month + '-01'}::date + interval '1 month') AT TIME ZONE 'Asia/Manila')
       ORDER BY settlement.next_attempt_at,settlement.settlement_job_id LIMIT 21
     ` : []
-    return { rows, policy, summary, inventory, retries }
+    return { rows, summary, inventory, retries }
   }, { isolationLevel: Prisma.TransactionIsolationLevel.RepeatableRead, timeout: 15000 })
 
   const pageLink = (number: number) => `?month=${month}&page=${number}`
 
   return <main className="mx-auto max-w-5xl space-y-4 p-4 text-[#0D1B3E]">
     <Link href="/dashboard/admin/bonuses" className="text-sm underline">Back to Bonuses</Link>
-    <h1 className="text-xl font-semibold">Unilevel</h1>
-    <p className="text-sm text-slate-600">Order-funded Unilevel commissions and retention. Qualification is recorded at paid delivery.</p>
-    <UnilevelSettings currentLevels={policy.levels} />
+    <h1 className="text-xl font-semibold">Team Sales Commission</h1>
+    <p className="text-sm text-slate-600">Order-funded Team Sales Commission and retention. Qualification is recorded at paid delivery.</p>
+    <UnilevelSettings />
     <section className="rounded-xl border border-slate-200 bg-white p-5 space-y-3">
       <h2 className="font-semibold">Current inventory funding</h2>
-      <p className="text-sm text-slate-600">Overall balances across City Distributors and branches, across all months. Funding follows each stock receipt.</p>
+      <p className="text-sm text-slate-600">City stock and previously funded Branch stock across all months. New Branch funding appears below at paid delivery.</p>
       <div className="grid gap-3 sm:grid-cols-2">
         {[['Total inventory earmarked', inventory.original], ['Remaining inventory reserve', inventory.remaining],
           ['Transferred through eligible sales', inventory.transferred], ['Released from inventory for other uses', inventory.released]].map(([label, amount]) =>
@@ -134,18 +134,20 @@ export default async function UnilevelBonusesPage({ searchParams }: {
       <button className="rounded bg-[#0D1B3E] px-4 py-2 text-sm text-white">Apply filter</button>
     </form>
     <section className="rounded-xl border border-slate-200 bg-white p-5 space-y-3">
-      <h2 className="font-semibold">Unilevel funding for {month}</h2>
-      <p className="text-sm text-slate-600">Selected order month. Credits and retention are recorded settlements. Each stock receipt funds its original levels; increasing the depth does not reduce those PHP 1 shares or top up older stock.</p>
+      <h2 className="font-semibold">Team Sales Commission funding for {month}</h2>
+      <p className="text-sm text-slate-600">Bottles without funding this month: {summary.unfunded}</p>
+      <p className="text-sm text-slate-600">Selected order month. Credits and retention are recorded settlements. Each order uses the rates of the stock actually sold.</p>
       <div className="grid gap-3 sm:grid-cols-2">
         {[['Funding assigned to orders', summary.budget], ['Wallet commissions credited', summary.credited],
-          ['Retained by Hiroma', summary.actual_retained], ['Funding awaiting settlement', summary.pending], ['Unfunded allocation capacity', summary.unfunded]].map(([label, amount]) =>
+          ['Retained by Hiroma', summary.actual_retained], ['Funding awaiting settlement', summary.pending]].map(([label, amount]) =>
           <div key={label} className="rounded-lg bg-slate-50 p-3"><p className="text-sm text-slate-600">{label}</p><strong>{pesos.format(Number(amount))}</strong></div>)}
       </div>
     </section>
     {schema.retry_ready && <section className="rounded-xl border border-slate-200 bg-white p-5 space-y-3">
-      <h2 className="font-semibold">Unilevel orders awaiting settlement</h2>
-      <p className="text-sm text-slate-600">Selected order month. These orders retry independently of Product Binary matching. Completed Unilevel credits are not repeated.</p>
-      {retries.length === 0 ? <p className="text-sm">No pending Unilevel settlement jobs for this month.</p> :
+      <h2 className="font-semibold">Team Sales Commission orders awaiting settlement</h2>
+      <p className="text-sm text-slate-600">Bottles without funding this month: {summary.unfunded}</p>
+      <p className="text-sm text-slate-600">Selected order month. These orders retry independently of product matching. Completed Team Sales Commission credits are not repeated.</p>
+      {retries.length === 0 ? <p className="text-sm">No pending Team Sales Commission settlement jobs for this month.</p> :
         <ul className="divide-y divide-slate-200">{retries.slice(0, 20).map(job => <li key={job.order_id} className="py-2 text-sm">
           <p className="break-all font-medium">Order {job.order_id}</p>
           <p>{job.status === 'failed' ? 'Retry pending' : 'Queued'} · {job.attempts} attempt(s)</p>
@@ -153,11 +155,11 @@ export default async function UnilevelBonusesPage({ searchParams }: {
         </li>)}</ul>}
       {retries.length > 20 && <p className="text-sm text-slate-600">Showing the first 20 pending orders. More orders remain in the retry queue.</p>}
     </section>}
-    {rows.length === 0 ? <p className="text-sm">No Unilevel allocations recorded for this page.</p> :
+    {rows.length === 0 ? <p className="text-sm">No Team Sales Commission allocations recorded for this page.</p> :
       <div className="overflow-x-auto rounded-xl border border-slate-200 bg-white">
         <table className="w-full text-left text-sm">
           <thead className="bg-slate-50"><tr>
-            {['Order', 'Level', 'Sponsor', 'Eligible bottles', 'Funded bottles', 'Wallet credit', 'Retained', 'Status / qualification'].map(label =>
+            {['Order', 'Level', 'Referrer', 'Eligible bottles', 'Funded bottles', 'Wallet credit', 'Retained', 'Status / qualification'].map(label =>
               <th key={label} scope="col" className="px-3 py-2">{label}</th>)}
           </tr></thead>
           <tbody className="divide-y divide-slate-200">
@@ -172,7 +174,7 @@ export default async function UnilevelBonusesPage({ searchParams }: {
           </tbody>
         </table>
       </div>}
-    <nav aria-label="Unilevel result pages" className="flex gap-4 text-sm">
+    <nav aria-label="Team Sales Commission result pages" className="flex gap-4 text-sm">
       {page > 1 && <Link href={pageLink(page - 1)} className="underline">Previous</Link>}
       {rows.length > 50 && <Link href={pageLink(page + 1)} className="underline">Next</Link>}
     </nav>

@@ -91,9 +91,4 @@ test('quarter reset is cron-backed and migration normalizes existing packages', 
   assert.match(migration, /ELSE 40/)
 })
 
-test('future package creation installs the standard three rank defaults', () => {
-  const route = read('../src/app/api/admin/packages/route.ts')
-  assert.match(route, /point_php_value: PRODUCT_BINARY_BASE_POINTS/)
-  assert.match(route, /tx\.rank\.createMany/)
-  assert.match(route, /PRODUCT_BINARY_RANK_POINTS\.map/)
-})
+// New package tiers are retired; existing rank/quarter behavior remains covered above.

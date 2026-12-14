@@ -5,7 +5,7 @@ import { FormEvent, useCallback, useEffect, useState } from 'react'
 const ticketTypes = [
   ['account_access', 'Account access / login'], ['profile_and_verification', 'Profile / verification'],
   ['digital_id', 'Digital ID'], ['registration_and_pin', 'Registration / PIN'],
-  ['referral_and_sponsorship', 'Referral / sponsor'], ['binary_tree_and_genealogy', 'Binary tree / genealogy'],
+  ['referral_and_sponsorship', 'Referral / referrer'], ['binary_tree_and_genealogy', 'Team Structure / genealogy'],
   ['commissions_and_points', 'Commissions / points'], ['wallet_and_payout', 'Wallet / payout'],
   ['orders_and_delivery', 'Orders / delivery'], ['products_and_pricing', 'Products / pricing'],
   ['payment_issue', 'Payment issue'], ['website_or_app_problem', 'Website / app problem'],

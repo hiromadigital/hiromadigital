@@ -2,6 +2,7 @@ import { operationIdentity, replayFinancialOperation, lockFinancialOperation, re
 import { NextRequest, NextResponse } from "next/server";
 import { getCurrentUser } from "@/app/lib/auth";
 import prisma from "@/app/lib/prisma";
+import { getCompensationRetirement, UPGRADE_RETIRED_MESSAGE } from '@/app/lib/compensationRetirement'
 import { Prisma } from "@prisma/client";
 import {
   DuplicateBinarySettlementError,
@@ -41,6 +42,7 @@ export async function PATCH(req: NextRequest) {
     const operation = operationIdentity('upgrade', new_pin_id, user.id, user.actor_id || user.id, body);
     const recovered = await replayFinancialOperation(prisma, operation);
     if (recovered) return NextResponse.json(recovered, { headers: { 'Cache-Control': 'private, no-store' } });
+    if ((await getCompensationRetirement(prisma)).active) return NextResponse.json({ error: UPGRADE_RETIRED_MESSAGE }, { status: 410 })
 
     if (!reseller_id || !new_pin_id || !target_package_id) {
       return NextResponse.json(

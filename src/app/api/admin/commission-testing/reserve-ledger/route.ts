@@ -198,7 +198,7 @@ export async function GET(req:NextRequest){
   const rows=[
    {key:'direct_referral',label:'Direct Referral',allocated:num(d.allocated),available:Math.max(0,num(d.allocated)-num(d.decided)),liability:num(d.liability),paid:num(d.paid),retained:num(d.retained),flashout:num(d.flashout),forfeited:num(d.forfeited),shortfall:Math.max(0,num(d.earned)-num(d.allocated))},
    {key:'binary',label:'Binary Commission',allocated:num(b.allocated),available:num(b.available),liability:num(b.liability),paid:num(b.paid),retained:0,flashout:num(b.flashout),forfeited:num(b.forfeited),shortfall:num(b.shortfall)},
-   {key:'product_binary',label:'Product Binary',allocated:num(p.allocated),available:num(p.available),liability:num(p.liability),paid:num(p.paid),retained:0,flashout:num(p.flashout),forfeited:num(p.forfeited),shortfall:num(p.shortfall)},
+   {key:'product_binary',label:'Product Matching Rewards',allocated:num(p.allocated),available:num(p.available),liability:num(p.liability),paid:num(p.paid),retained:0,flashout:num(p.flashout),forfeited:num(p.forfeited),shortfall:num(p.shortfall)},
   ]
   const sum=(k:keyof typeof rows[number])=>rows.reduce((a,r)=>a+(typeof r[k]==='number'?r[k] as number:0),0)
   const funding=companyFunding[0]||{}

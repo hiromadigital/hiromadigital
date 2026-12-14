@@ -1,3 +1,4 @@
+import { pendingActivation } from '@/app/lib/pendingActivation'
 import { NextRequest, NextResponse } from 'next/server'
 import { getCurrentUser } from '@/app/lib/auth'
 import prisma from '@/app/lib/prisma'
@@ -54,8 +55,9 @@ export async function GET(req: NextRequest) {
       }, { headers: { 'Cache-Control': 'private, no-store, max-age=0' } })
     }
 
+    const pending = await pendingActivation(user.id)
     const rawDistributors = await prisma.user.findMany({
-      where: { role: 'city', status: 'active', distributor_profile: { is: { is_active: true, dist_level: { in: ['city', 'branch'] } } } },
+      where: { role: 'city', status: 'active', distributor_profile: { is: { is_active: true, dist_level: { in: pending ? ['branch'] : ['city', 'branch'] } } } },
       select: distributorSelect, orderBy: { full_name: 'asc' },
     })
     let outletRows: OutletRow[] = []

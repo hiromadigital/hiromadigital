@@ -1,5 +1,6 @@
 'use client'
 
+import {retiredPage} from '@/app/lib/v3Retirement'
 import { useState, useEffect } from 'react'
 import NotificationBell from '@/app/components/ui/NotificationBell'
 import Link from 'next/link'
@@ -45,8 +46,8 @@ const navItems = [
         label: 'Bonuses',
         icon: '📊',
         children: [
-          { label: 'Product Binary', href: '/dashboard/admin/bonuses' },
-          { label: 'Unilevel', href: '/dashboard/admin/bonuses/unilevel' },
+          { label: 'Product Matching Rewards', href: '/dashboard/admin/bonuses' },
+          { label: 'Team Sales Commission', href: '/dashboard/admin/bonuses/unilevel' },
         ],
       },
       { label: 'Ranks', href: '/dashboard/admin/ranks', icon: '🏅' },
@@ -59,6 +60,7 @@ const navItems = [
     section: 'Finance',
     items: [
       { label: 'Orders', href: '/dashboard/admin/orders', icon: '🛒' },
+      { label: 'Load Management', href: '/dashboard/admin/load', icon: '💳' },
       { label: 'Payouts', href: '/dashboard/admin/payouts', icon: '💸' },
       {
         label: 'Payment Methods',
@@ -85,15 +87,7 @@ const navItems = [
         icon: '🧪',
         children: [
           {
-            label: 'Direct Referral',
-            href: '/dashboard/admin/commission-testing/direct-referral',
-          },
-          {
-            label: 'Binary Commission',
-            href: '/dashboard/admin/commission-testing/binary-commission',
-          },
-          {
-            label: 'Product Binary',
+            label: 'Product Matching Rewards',
             href: '/dashboard/admin/commission-testing/product-binary',
           },
           {
@@ -172,6 +166,7 @@ function Sidebar({
     profile_photo?: string | null
     is_admin_delegate?: boolean
     admin_access_role?: string
+    v3_preview?: boolean
     is_staff?: boolean
     permissions?: string[]
   } | null
@@ -194,6 +189,8 @@ function Sidebar({
       ...group,
       items: group.items.filter((item) => {
         if (!user) return false
+        if (user.v3_preview && (item.children?.some(child => retiredPage(child.href)) || (item.href && retiredPage(item.href)))) return false
+        if (item.href==='/dashboard/admin/load') return !user.is_staff && !user.is_admin_delegate
         if (!user.is_staff && !user.is_admin_delegate) return true
         if ('children' in item) return false
         if (user.is_admin_delegate) return canDelegateAccess(item.href, 'GET')
@@ -383,6 +380,7 @@ export default function AdminLayout({
     profile_photo?: string | null
     is_admin_delegate?: boolean
     admin_access_role?: string
+    v3_preview?: boolean
     is_staff?: boolean
     permissions?: string[]
   } | null>(null)

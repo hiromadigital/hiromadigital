@@ -3,7 +3,7 @@ import test from 'node:test'
 import { calculateProductBinaryBalance } from '../src/app/lib/productBinaryBalance'
 import { readFileSync } from 'node:fs'
 
-test('Product Binary balance follows the approved 2-left plus 2-right rule', () => {
+test('Product Matching Rewards balance follows the approved 2-left plus 2-right rule', () => {
   assert.deepEqual(calculateProductBinaryBalance(0, 0), {
     leftPu: 0, rightPu: 0, readyPairs: 0,
     leftNeeded: 2, rightNeeded: 2, focusSide: 'both',
@@ -21,9 +21,9 @@ test('negative or fractional input cannot create false carryover', () => {
   })
 })
 
-test('dashboard separates package tree navigation from Product Binary rank guidance', () => {
+test('dashboard separates package tree navigation from Product Matching Rewards rank guidance', () => {
   const dashboard = readFileSync('src/app/dashboard/reseller/page.tsx', 'utf8')
-  assert.match(dashboard, /Product Binary PU Balance/)
+  assert.match(dashboard, /Product Matching Rewards PU Balance/)
   assert.match(dashboard, /TOTAL LEFT PRODUCT PU/)
   assert.match(dashboard, /TOTAL RIGHT PRODUCT PU/)
   assert.match(dashboard, /PU available carryover/)
@@ -31,7 +31,7 @@ test('dashboard separates package tree navigation from Product Binary rank guida
   assert.match(dashboard, /Your oldest valid PU is used first/)
   assert.match(dashboard, /Your own purchase PU determines your quarterly rank/)
   assert.match(dashboard, /href="\/dashboard\/reseller\/tree"[\s\S]*View Package Binary/)
-  assert.match(dashboard, /href="\/dashboard\/reseller\/tree\?mode=product"[\s\S]*View Product Binary/)
+  assert.match(dashboard, /href="\/dashboard\/reseller\/tree\?mode=product"[\s\S]*View Product Matching Rewards/)
   assert.match(dashboard, /Earn \{puToNext\} more Personal PU/)
   assert.doesNotMatch(dashboard, /At 1 PU per bottle/)
   assert.match(dashboard, /label: 'Available Balance'/)
@@ -43,11 +43,11 @@ test('dashboard separates package tree navigation from Product Binary rank guida
   assert.match(statsRoute, /right_total_pu/)
 })
 
-test('tree provides separate read-only Package and Product Binary views', () => {
+test('tree provides separate read-only Package and Product Matching Rewards views', () => {
   const page = readFileSync('src/app/dashboard/reseller/tree/page.tsx', 'utf8')
   const route = readFileSync('src/app/api/reseller/tree/route.ts', 'utf8')
   assert.match(page, />Package Binary<\/button>/)
-  assert.match(page, />Product Binary<\/button>/)
+  assert.match(page, />Product Matching Rewards<\/button>/)
   assert.match(page, /my_product_binary/)
   assert.match(page, /node\.profile_photo/)
   assert.match(page, /selectedNode\.profile_photo/)
@@ -55,9 +55,9 @@ test('tree provides separate read-only Package and Product Binary views', () => 
   assert.match(page, /Total Right Product PU/)
   assert.match(page, /PU available carryover/)
   assert.doesNotMatch(page, /label: 'Next Pair'/)
-  assert.match(page, /Total Product Binary Earnings/)
+  assert.match(page, /Total Product Matching Rewards/)
   assert.match(page, /Lifetime Completed Pairs/)
-  assert.match(page, /All Product Binary pairs completed since joining/)
+  assert.match(page, /All qualifying pairs completed since joining/)
   assert.match(page, /remaining_pu/)
   assert.match(page, /PU more to/)
   assert.match(page, /Configured maximum per pair/)

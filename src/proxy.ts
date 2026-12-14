@@ -1,3 +1,5 @@
+import {joinOrigin} from '@/app/lib/v3Stage'
+import {retiredApi, retiredPage} from '@/app/lib/v3Retirement'
 import { NextRequest, NextResponse } from 'next/server'
 import { portalNotFoundHtml } from '@/app/lib/portalNotFound'
 import { jwtVerify, type JWTPayload as JoseJWTPayload } from 'jose'
@@ -111,6 +113,8 @@ function requiredStaffPermission(pathname: string, method: string): string | nul
   if (pathname.startsWith('/dashboard/city/resellers') || pathname.startsWith('/api/city/resellers')) return 'resellers'
   if (pathname.startsWith('/dashboard/city/pins') || pathname.startsWith('/api/city/pins')) return 'pins'
   if (pathname.startsWith('/dashboard/city/inventory') || pathname.startsWith('/api/city/inventory') || pathname.startsWith('/api/reward-stock-replacements')) return 'inventory'
+  if (pathname === '/dashboard/city/load' || pathname === '/api/city/load') return '__owner_only__'
+  if (pathname === '/api/city/orders/reseller-orders' && method === 'GET') return 'orders|pos'
   if (pathname.startsWith('/dashboard/city/orders') || pathname.startsWith('/api/city/orders') || pathname.startsWith('/api/orders/')) return 'orders'
   if (pathname.startsWith('/dashboard/city/pos/adjustments') || pathname.startsWith('/api/city/pos/adjustments')) return 'pos|pos_approve'
   if (pathname.startsWith('/dashboard/city/pos/approvals') || pathname.startsWith('/api/city/pos/approvals')) return 'pos_approve'
@@ -182,7 +186,8 @@ export async function proxy(req: NextRequest) {
   }
 
   // ── Allow public routes ──
-  if (pathname === MAINTENANCE_PAGE || PUBLIC_ROUTES.includes(pathname) || pathname.startsWith('/verify/')) {
+  if (pathname === MAINTENANCE_PAGE || PUBLIC_ROUTES.includes(pathname) || pathname.startsWith('/verify/') ||
+      (process.env.NODE_ENV === 'development' && /^\/join\/[a-z0-9_.-]{2,60}$/.test(pathname))) {
     const response = NextResponse.next()
     if (pathname === '/reset-password') {
       response.headers.set('Cache-Control', 'private, no-store')
@@ -193,6 +198,24 @@ export async function proxy(req: NextRequest) {
   }
 
   // ── Allow API routes to handle their own auth ──
+  if (joinOrigin()) {
+    if (retiredApi(pathname, req.method)) {
+      return NextResponse.json({error:'This workflow is retired in the V3 preview.'},{status:410})
+    }
+    if (payload && retiredPage(pathname)) {
+      return NextResponse.redirect(new URL('/dashboard/'+pathname.split('/')[2],req.url))
+    }
+  }
+
+  if (typeof payload?.id === 'string' && payload.id.startsWith('v3_')) {
+    if (pathname === '/dashboard/reseller/digital-id') return NextResponse.redirect(new URL('/dashboard/reseller#id',req.url))
+    if (pathname.startsWith('/dashboard/') && pathname !== '/dashboard/reseller')
+      return NextResponse.redirect(new URL('/dashboard/reseller',req.url))
+    if (pathname.startsWith('/api/') && !['/api/auth/me','/api/auth/logout','/api/auth/login','/api/v3/preview-orders','/api/v3/affiliate-history'].includes(pathname)
+      && !(req.method === 'GET' && /^\/api\/public\/member-verification\/HRM-\d{4}-\d{6}$/.test(pathname))
+      && !pathname.startsWith('/api/auth/join/'))
+      return NextResponse.json({error:'This feature is unavailable for this membership.'},{status:403})
+  }
   if (pathname.startsWith('/api/') && requiredStaffPermission(pathname, req.method) === null) {
     const requestHeaders = new Headers(req.headers)
     requestHeaders.set('x-hiroma-request-path', pathname)

@@ -58,11 +58,11 @@ export default function ProductBinaryPoolPreview({ totalEarned }: { totalEarned:
 
   return (
     <section className="rounded-xl border border-slate-200 bg-white p-4 text-sm text-[#0D1B3E]">
-      <h2 className="font-semibold">{preview?.mode === 'weekly' ? 'Weekly Product Binary bonus' : 'Weekly Product Binary pool preview'}</h2>
+      <h2 className="font-semibold">{preview?.mode === 'weekly' ? 'Weekly Product Matching Rewards' : 'Weekly Product Matching Rewards pool preview'}</h2>
       <p className="mt-1 text-xs text-slate-600">{preview?.mode === 'weekly' ? 'The estimated bonus updates until weekly cutoff.' : 'Simulation only. Wallet credits still follow the current per-order rules.'}</p>
       <dl className="mt-4 grid gap-2 sm:grid-cols-2">
         <div className="rounded-lg bg-slate-50 p-3">
-          <dt className="text-xs text-slate-600">Total Product Binary earned</dt>
+          <dt className="text-xs text-slate-600">Total Product Matching Rewards earned</dt>
           <dd className="mt-1 text-lg font-semibold">{pesos.format(totalEarned)}</dd>
         </div>
         <div className="rounded-lg bg-slate-50 p-3">

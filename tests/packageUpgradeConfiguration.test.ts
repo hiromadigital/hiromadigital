@@ -255,32 +255,8 @@ test('issued upgrade points, acquisition tier, and retained income remain separa
   assert.match(pinPage, /eligiblePinRecipients/)
 })
 
-test('package editor and API only allow lower packages as upgrade sources', () => {
-  const page = readFileSync(new URL('../src/app/dashboard/admin/packages/page.tsx', import.meta.url), 'utf8')
-  const route = readFileSync(new URL('../src/app/api/admin/packages/[id]/route.ts', import.meta.url), 'utf8')
-  assert.match(page, /Number\(pkg\.pairing_bonus_value\) < Number\(form\.pairing_bonus_value/)
-  assert.match(page, /Number\(pkg\.price\) < Number\(form\.price/)
-  assert.match(page, /eligibleUpgradeSources\.length > 0/)
-  assert.match(page, /setUpgradePaths\(\(currentPaths\) =>/)
-  assert.match(page, /const nextSource = eligibleUpgradeSources\.find/)
-  assert.match(page, /if \(!nextSource\) return currentPaths/)
-  assert.match(route, /Number\(source\.pairing_bonus_value\) >= targetPoints/)
-  assert.match(route, /lower than the target package in both package value and points/)
-})
-
-test('admin package writes enforce registration and incremental upgrade funding', () => {
-  const collectionRoute = readFileSync(new URL('../src/app/api/admin/packages/route.ts', import.meta.url), 'utf8')
-  const packageRoute = readFileSync(new URL('../src/app/api/admin/packages/[id]/route.ts', import.meta.url), 'utf8')
-
-  assert.equal((collectionRoute.match(/assertRegistrationPinFunding\(/g) || []).length, 1)
-  assert.doesNotMatch(collectionRoute, /export async function PUT/)
-  assert.doesNotMatch(collectionRoute, /export async function PATCH/)
-  assert.match(packageRoute, /assertRegistrationPinFunding\(price, direct_referral_bonus, pairing_bonus_value\)/)
-  assert.match(packageRoute, /assertUpgradePinFunding\([\s\S]*path\.pin_price[\s\S]*source\.direct_referral_bonus[\s\S]*source\.pairing_bonus_value/)
-  assert.match(packageRoute, /pg_advisory_xact_lock\(hashtext\('package-upgrade-funding-configuration'\)\)/)
-  assert.match(packageRoute, /packageUpgradePath\.findMany\([\s\S]*from_package_id: id[\s\S]*assertUpgradePinFunding\([\s\S]*target\.direct_referral_bonus/)
-  assert.match(packageRoute, /PackageFundingConfigurationError/)
-})
+// Package tier creation/editing is retired. Behavioral coverage lives in
+// retiredPackageEditing.test.ts and the isolated retirement HTTP scenarios.
 
 test('database keeps every active upgrade path lower-to-higher and funded', () => {
   const migration = readFileSync(

@@ -114,7 +114,7 @@ export function buildRegistrationPinSnapshot(input: {
     : positiveMoney(input.configuredPinPrice, 'Configured PIN price')
   const directAllocation = positiveMoney(input.directAllocation, 'Direct referral allocation')
   const points = Number(input.points)
-  if (!Number.isInteger(points) || points <= 0) {
+  if (!Number.isInteger(points) || points < 0 || (points === 0 && (input.points == null || input.directAllocation == null || directAllocation !== 0 || products.length !== 1 || products[0].quantity !== 1 || Number(input.registration_customer_price) !== products[0].srp_snapshot || !(products[0].srp_snapshot>0)))) {
     throw new RegistrationPinSnapshotError('Package Binary points must be a positive whole number.')
   }
   const binaryAllocation = money(points * 0.5)
@@ -190,7 +190,7 @@ export function parseRegistrationPinSnapshot(value: unknown): RegistrationPinSna
   const productResellerValue = snapshot.products.reduce((sum, item) => sum + (item.outlet_line_total_snapshot ?? item.reseller_price_snapshot * item.quantity), 0)
   const productAcquisitionCost = snapshot.products.reduce((sum, item) => sum + item.unit_acquisition_cost_snapshot * item.quantity, 0)
   const units = snapshot.products.reduce((sum, item) => sum + item.quantity, 0)
-  if (!Number.isSafeInteger(snapshot.points) || snapshot.points <= 0
+  if (!Number.isSafeInteger(snapshot.points) || snapshot.points < 0 || (snapshot.points === 0 && (snapshot.units !== 1 || snapshot.customerPayment !== snapshot.products[0]?.srp_snapshot || !(snapshot.customerPayment>0) || snapshot.directAllocation !== 0))
     || !Number.isSafeInteger(snapshot.productLineCount) || snapshot.productLineCount !== snapshot.products.length
     || !Number.isInteger(snapshot.units) || snapshot.units !== units
     || invalidProduct
@@ -251,7 +251,7 @@ export function readIssuedRegistrationPinSnapshot(
   const expectedUnits = Number(pin.registration_units_snapshot)
   if (!packageName
     || !['admin', 'city', 'branch'].includes(String(acquisitionTier))
-    || !Number.isInteger(points) || points <= 0
+    || !Number.isInteger(points) || points < 0 || (points === 0 && (pin.registration_points_snapshot == null || pin.registration_direct_allocation_snapshot == null || Number(pin.registration_direct_allocation_snapshot) !== 0 || expectedUnits !== 1 || !(Number(pin.registration_customer_payment_snapshot)>0)))
     || !Number.isInteger(expectedProductLines) || expectedProductLines <= 0
     || !Number.isInteger(expectedUnits) || expectedUnits <= 0
     || pin.registration_product_snapshots.length === 0) {

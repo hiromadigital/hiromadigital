@@ -3,7 +3,7 @@ import { notFound } from 'next/navigation'
 const SCENARIOS: Record<string, string> = {
   'direct-referral': 'Direct Referral',
   'binary-commission': 'Binary Commission',
-  'product-binary': 'Product Binary',
+  'product-binary': 'Product Matching Rewards',
   'ranking-engine': 'Ranking Engine',
   'reserve-ledger': 'Reserve Ledger',
   'payout-ledger': 'Payout Ledger',
