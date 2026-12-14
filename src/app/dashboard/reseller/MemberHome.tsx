@@ -136,7 +136,7 @@ function Shop({price,name,mobile,remaining}:{price:number;name:string;mobile:str
     </div>
     <div className="flex flex-wrap items-center justify-between gap-3 border-t pt-4">
       <label>Quantity <select className="rounded-lg border p-2" value={qty} onChange={e=>{setQty(Number(e.target.value));setKey('')}}>
-        {Array.from({length:remaining?Math.min(remaining,selected.available):selected.available},(_,i)=><option key={i}>{i+1}</option>)}</select></label>
+        {Array.from({length:Math.min(remaining || 10,selected.available,10)},(_,i)=><option key={i}>{i+1}</option>)}</select></label>
       <div><strong>{store===2?'Subtotal':'Total'} · ₱{price} × {qty} = ₱{price*qty}</strong>
         <p className="text-xs text-slate-600">{outlets[store]}{store===2?' · Shipping fee pending':''}</p></div>
       <button disabled={store!==2&&!schedule} onClick={save} className={action}>{busy?'Placing order…':'Place Order'}</button>

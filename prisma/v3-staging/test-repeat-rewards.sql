@@ -7,6 +7,7 @@ DECLARE
  mid text; seq integer; b text; s text; rid uuid; last_id uuid; num integer;
 BEGIN
  IF current_database()<>'hiroma_v3_stage' THEN RAISE EXCEPTION 'Local only'; END IF;
+ UPDATE inventory SET quantity=101,reserved_quantity=1 WHERE owner_id='preview_sogod' AND product_id='preview_apollo';
  FOR i IN 1..14 LOOP
    b:='fixture_'||i;
    INSERT INTO member_id_sequences(year,last_sequence) VALUES(2024,1)

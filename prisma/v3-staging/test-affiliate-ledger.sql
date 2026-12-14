@@ -6,6 +6,7 @@ DECLARE
  before_count int;
 BEGIN
  IF current_database()<>'hiroma_v3_stage' THEN RAISE EXCEPTION 'Local only'; END IF;
+ UPDATE inventory SET quantity=101,reserved_quantity=1 WHERE owner_id='preview_sogod' AND product_id='preview_apollo';
  SELECT r.user_id,r.sponsor_id INTO STRICT b,s FROM v3_referrals r JOIN v3_memberships m ON m.user_id=r.user_id
  WHERE m.verified_bottles=0 AND NOT EXISTS (SELECT FROM v3_affiliate_events WHERE buyer_id=r.user_id) LIMIT 1;
  SELECT count(*) INTO before_count FROM wallet_ledger_entries;
@@ -24,6 +25,7 @@ BEGIN
   (SELECT sum(amount) FROM v3_affiliate_events WHERE buyer_id=b AND sponsor_id=s) IS DISTINCT FROM 200::bigint
  THEN RAISE EXCEPTION 'First four or replay failed'; END IF;
  INSERT INTO v3_preview_receipts(member_id,request_id,paid_at,completed_at) VALUES(b,c,now(),now());
+ IF NOT EXISTS (SELECT FROM inventory WHERE owner_id='preview_sogod' AND product_id='preview_apollo' AND quantity=96 AND reserved_quantity=2) THEN RAISE EXCEPTION 'Stock mismatch'; END IF;
  IF (SELECT verified_bottles FROM v3_memberships WHERE user_id=b)<>5 THEN RAISE EXCEPTION 'Activation failed'; END IF;
  INSERT INTO v3_preview_receipts(member_id,request_id,paid_at,completed_at) VALUES(b,d,now(),now());
  IF (SELECT sum(amount) FROM v3_affiliate_events WHERE buyer_id=b AND sponsor_id=s) IS DISTINCT FROM 250::bigint

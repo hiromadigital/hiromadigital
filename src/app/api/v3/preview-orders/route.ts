@@ -1,3 +1,4 @@
+import {Prisma} from '@prisma/client'
 import {getCurrentUser} from '@/app/lib/auth'
 import prisma from '@/app/lib/prisma'
 import {joinOrigin} from '@/app/lib/v3Join'
@@ -45,7 +46,7 @@ export async function POST(req: Request) {
   const {requestId, outlet, productId, quantity, price, destination, method, schedule,payment,name,mobile,notes} = await req.json().catch(()=>null) ?? {}
   const owner=ownerIds[outlets.indexOf(outlet)]
   if (typeof requestId !== 'string' || !/^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/i.test(requestId)
-    || !owner || typeof productId!=='string'|| !Number.isSafeInteger(quantity)||quantity<1|| !Number.isSafeInteger(price)) return new Response(null,{status:400})
+    || !owner || typeof productId!=='string'|| !Number.isSafeInteger(quantity)||quantity<1||quantity>10|| !Number.isSafeInteger(price)) return new Response(null,{status:400})
   const invalid=(error:string)=>Response.json({error},{status:400})
   const pickup=outlet!==outlets[2]
   if(method!==(pickup?'partner_pickup':'nationwide_delivery')||(!pickup&&schedule!==null))
@@ -65,7 +66,8 @@ export async function POST(req: Request) {
   let pickupAt=null
   try{if(pickup)pickupAt=parsePickupSchedule(schedule)}
   catch(e){if(e instanceof InvalidPickupScheduleError)return invalid(e.message);throw e}
-  await prisma.$executeRaw`
+  try {
+    await prisma.$executeRaw`
     INSERT INTO v3_preview_orders(member_id,request_id,product_id,scent,quantity,outlet,unit_price,delivery_address,pickup_scheduled_at,
       payment_method,recipient_name,recipient_mobile,fulfillment_notes)
     SELECT user_id,${requestId}::uuid,p.id,p.name,${quantity},${outlet},${price},${address},${pickupAt},
@@ -77,6 +79,12 @@ export async function POST(req: Request) {
     AND ${price}=CASE WHEN approved_tier='reseller' THEN ${proposedPrices.reseller}
       WHEN verified_bottles>=5 THEN ${proposedPrices.loyalty} ELSE ${proposedPrices.retail} END
     ON CONFLICT DO NOTHING`
+  } catch (error) {
+    if (error instanceof Prisma.PrismaClientKnownRequestError && error.meta?.code === 'P3011') {
+      return new Response(null,{status:409})
+    }
+    throw error
+  }
   const [saved] = await prisma.$queryRaw<{ok:boolean}[]>`
     SELECT true AS ok FROM v3_preview_orders WHERE member_id=${id} AND request_id=${requestId}::uuid
     AND product_id=${productId} AND outlet=${outlet} AND quantity=${quantity} AND unit_price=${price}
