@@ -1,12 +1,12 @@
 import {Resend} from 'resend'
-import {joinOrigin} from './v3Stage'
+import {previewOrigin} from './v3Stage'
 
 export async function sendJoinCode(email:string,code:string,id:string,env:NodeJS.ProcessEnv=process.env){
   const subject='Verify your HIROMA Digital account'
   const text=`Your HIROMA Digital verification code is ${code}. It expires in 10 minutes. Never share this code. If you didn't request it, ignore this email.`
   try {
     if(env.V3_EMAIL_TRANSPORT==='mailpit'){
-      if(!joinOrigin(env))return false
+      if(!previewOrigin(env))return false
       const response=await fetch('http://127.0.0.1:18025/api/v1/send',{
         method:'POST',headers:{'Content-Type':'application/json'},signal:AbortSignal.timeout(5000),
         body:JSON.stringify({From:{Email:'membership@hiroma.test'},To:[{Email:email}],Subject:subject,Text:text})

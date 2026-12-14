@@ -1,6 +1,9 @@
 import {findSponsor} from '@/app/lib/v3Join'
 import JoinForm from './JoinForm'
 
+export const dynamic='force-dynamic'
+export const metadata={robots:{index:false,follow:false}}
+
 export default async function Join({params}:{params:Promise<{sponsor:string}>}) {
   const sponsor=await findSponsor((await params).sponsor)
   return <main className="min-h-screen bg-[#070f2c] px-4 py-10 text-[#0d2046]">

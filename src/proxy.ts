@@ -1,4 +1,4 @@
-import {joinOrigin} from '@/app/lib/v3Stage'
+import {joinOrigin,previewOrigin} from '@/app/lib/v3Stage'
 import {retiredApi, retiredPage} from '@/app/lib/v3Retirement'
 import { NextRequest, NextResponse } from 'next/server'
 import { portalNotFoundHtml } from '@/app/lib/portalNotFound'
@@ -185,9 +185,15 @@ export async function proxy(req: NextRequest) {
     return NextResponse.redirect(url)
   }
 
+  if (/^\/join\/[a-z0-9_.-]{2,60}$/.test(pathname)) {
+    const origin=joinOrigin()
+    if(!origin)return new NextResponse(null,{status:404})
+    if (req.headers.get('host')!==new URL(origin).host) return NextResponse.redirect(new URL(pathname,origin))
+    return NextResponse.next({headers:{'Cache-Control':'private, no-store','Referrer-Policy':'no-referrer','X-Robots-Tag':'noindex, nofollow'}})
+  }
+
   // ── Allow public routes ──
-  if (pathname === MAINTENANCE_PAGE || PUBLIC_ROUTES.includes(pathname) || pathname.startsWith('/verify/') ||
-      (process.env.NODE_ENV === 'development' && /^\/join\/[a-z0-9_.-]{2,60}$/.test(pathname))) {
+  if (pathname === MAINTENANCE_PAGE || PUBLIC_ROUTES.includes(pathname) || pathname.startsWith('/verify/')) {
     const response = NextResponse.next()
     if (pathname === '/reset-password') {
       response.headers.set('Cache-Control', 'private, no-store')
@@ -198,7 +204,7 @@ export async function proxy(req: NextRequest) {
   }
 
   // ── Allow API routes to handle their own auth ──
-  if (joinOrigin()) {
+  if (previewOrigin()) {
     if (retiredApi(pathname, req.method)) {
       return NextResponse.json({error:'This workflow is retired in the V3 preview.'},{status:410})
     }

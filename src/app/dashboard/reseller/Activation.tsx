@@ -4,7 +4,7 @@ import Link from 'next/link'
 import AffiliateHistory from './AffiliateHistory'
 import AffiliateCard from './AffiliateCard'
 
-export type Progress = {bottles:number;goal:number;activated_at:string|null;v3?:{link:string;directs:number;retail:number;loyalty:number;tier?:string|null;reseller:number}}
+export type Progress = {bottles:number;goal:number;activated_at:string|null;v3?:{preview?:boolean;link:string;directs:number;retail:number;loyalty:number;tier?:string|null;reseller:number}}
 
 export default function Activation({name,progress}:{name:string;progress:Progress}) {
   const {bottles,goal,v3}=progress

@@ -191,7 +191,7 @@ export default function MemberCard() {
         <div>
           <span className={styles.eyebrow}>HIROMA MEMBER ACCOUNT</span>
           <h1>Digital ID</h1>
-          <p>{v3 ? 'Local preview · Member verification only. This card cannot be used for live purchases.' : pending ? 'Show your QR at checkout. Reseller benefits unlock at ' + pending.goal + ' verified bottles.' : 'Your official, permanent Hiroma member identity.'}</p>
+          <p>{v3 ? 'Member verification only. Purchase tracking is coming soon.' : pending ? 'Show your QR at checkout. Reseller benefits unlock at ' + pending.goal + ' verified bottles.' : 'Your official, permanent Hiroma member identity.'}</p>
         </div>
         <button
           type="button"

@@ -4,7 +4,7 @@ import { parseApplicant } from '../src/app/lib/v3JoinRules'
 
 const input = {
   first: 'Rito', middle: 'Santos', last: 'Cruz', birthday: '1995-03-14',
-  birthplace: 'Test City', document: 'TEST-AB1234', mobile: '+63 900 000 0012',
+  birthplace: 'Test City', documentType:'Postal ID', document: 'AB1234', mobile: '+63 900 000 0012',
   email: 'Demo@Example.test', password: 'Example-test-123', confirm: 'Example-test-123',
 }
 
@@ -18,7 +18,7 @@ test('free registration normalizes identity and ignores supplied privileges', ()
 
 test('reject invalid details before requesting a code', () => {
   for (const change of [{confirm: 'different'}, {mobile: '123'}, {birthday: '2001-02-29'},
-    {document: 'AB1234'}, {email: 'invalid'}, {password: 'short', confirm: 'short'}]) {
+    {document: 'TEST-AB1234'}, {documentType:'other'}, {email: 'invalid'}, {password: 'short', confirm: 'short'}]) {
     assert.throws(() => parseApplicant({...input, ...change}))
   }
 })

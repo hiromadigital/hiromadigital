@@ -39,7 +39,7 @@ export async function GET(req: NextRequest) {
         where: {
           member_id: memberId,
           ...(username?{username:{equals:username,mode:'insensitive' as const}}:{}),
-          role: 'reseller',
+          role: 'reseller', NOT: { id: { startsWith: 'v3_' } },
           status: 'active',
         },
         select: {
@@ -120,7 +120,7 @@ export async function POST(req: NextRequest) {
     }
     // Validate reseller belongs to this city distributor
     const reseller = reseller_id ? await prisma.user.findFirst({
-      where: { id: reseller_id, role: 'reseller', status: 'active' },
+      where: { id: reseller_id, role: 'reseller', NOT: { id: { startsWith: 'v3_' } }, status: 'active' },
       select: { id: true, full_name: true, username: true },
     }) : null
 

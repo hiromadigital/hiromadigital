@@ -13,9 +13,9 @@ export async function findSponsor(username:string, db:Pick<Prisma.TransactionCli
       EXISTS (SELECT FROM v3_memberships r WHERE r.user_id=u.id)
       OR EXISTS (SELECT FROM reseller_profiles p WHERE p.user_id=u.id)
     )`
-  if (sponsor && !sponsor.id.startsWith('v3_')) {
+  if(sponsor && !sponsor.id.startsWith('v3_')){
     const progress=await memberActivation(db,sponsor.id)
-    if (progress && !progress.activated_at) return null
+    if(progress && !progress.activated_at)return null
   }
   return sponsor ?? null
 }

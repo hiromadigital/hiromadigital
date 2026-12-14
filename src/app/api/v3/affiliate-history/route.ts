@@ -1,9 +1,9 @@
 import {getCurrentUser} from '@/app/lib/auth'
 import prisma from '@/app/lib/prisma'
-import {joinOrigin} from '@/app/lib/v3Join'
+import {previewOrigin} from '@/app/lib/v3Stage'
 
 export async function GET(req:Request){
-  const origin=joinOrigin()
+  const origin=previewOrigin()
   const user=origin && await getCurrentUser()
   if(!user || !user.id.startsWith('v3_') || user.role!=='reseller' || user.is_staff)
     return new Response(null,{status:403})

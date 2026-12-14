@@ -1,7 +1,7 @@
 import {Prisma} from '@prisma/client'
 import {getCurrentUser} from '@/app/lib/auth'
 import prisma from '@/app/lib/prisma'
-import {joinOrigin} from '@/app/lib/v3Join'
+import {previewOrigin} from '@/app/lib/v3Stage'
 import {proposedPrices} from '@/app/lib/v3Membership'
 import {outlets,ownerIds,type Stock, type PreviewOrder} from '@/app/lib/v3Shop'
 export {PUT} from './proof'
@@ -10,7 +10,7 @@ import {checkoutDetails} from '@/app/lib/v3Checkout'
 import {parsePickupSchedule,InvalidPickupScheduleError} from '@/app/lib/pickupSchedule'
 
 async function member() {
-  if (!joinOrigin()) return
+  if (!previewOrigin()) return
   const user = await getCurrentUser()
   if (user?.id.startsWith('v3_') && user.role === 'reseller' && !user.is_staff) return user.id
 }
@@ -42,7 +42,7 @@ export async function GET(req:Request) {
 
 export async function POST(req: Request) {
   const id = await member()
-  if (!id || req.headers.get('origin') !== joinOrigin()) return new Response(null,{status:403})
+  if (!id || req.headers.get('origin') !== previewOrigin()) return new Response(null,{status:403})
   const {requestId, outlet, productId, quantity, price, destination, method, schedule,payment,name,mobile,notes} = await req.json().catch(()=>null) ?? {}
   const owner=ownerIds[outlets.indexOf(outlet)]
   if (typeof requestId !== 'string' || !/^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/i.test(requestId)

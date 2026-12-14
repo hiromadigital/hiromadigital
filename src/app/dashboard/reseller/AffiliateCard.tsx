@@ -28,6 +28,6 @@ export default function AffiliateCard({link,directs}:{link:string;directs:number
     </div>
     <p role="status" className="text-xs">{message}</p>
     <p className="my-4 flex justify-between border-t pt-4">Direct referrals <strong>{directs}</strong></p>
-    <p className="text-xs text-slate-600">Local preview only. Registration earns no commission.</p>
+    <p className="text-xs text-slate-600">Free registration. Sharing a link or registering a member earns no commission.</p>
   </section>
 }

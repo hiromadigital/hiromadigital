@@ -22,6 +22,8 @@ export async function GET(req: NextRequest) {
       select: { id: true, full_name: true, username: true },
     })
 
+    if (referrer?.id.startsWith('v3_')) return NextResponse.json(
+      { error: "Use this member’s affiliate link for free registration." },{status:400})
     if (!referrer) {
       return NextResponse.json({ error: 'Referrer not found.' }, { status: 404 })
     }

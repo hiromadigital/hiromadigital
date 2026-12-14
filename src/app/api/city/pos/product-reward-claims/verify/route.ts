@@ -15,7 +15,7 @@ export async function POST(req: NextRequest) {
     const actorId = user.actor_id || user.id
     const result = await prisma.$transaction(async tx => {
       await assertRewardClaimShift(tx, user.id, actorId, body.terminal_id, body.shift_id)
-      const member = await tx.user.findFirst({ where: { member_id: body.member_id, role: 'reseller', status: 'active' },
+      const member = await tx.user.findFirst({ where: { member_id: body.member_id, role: 'reseller', NOT: { id: { startsWith: 'v3_' } }, status: 'active' },
         select: { id: true, member_id: true, full_name: true, username: true, two_factor_enabled: true, two_factor_pin_hash: true } })
       if (!member) throw new Error('Active reseller not found for this Member ID.')
       const products = await listClaimableRewardBottles(tx, member.id, user.id)

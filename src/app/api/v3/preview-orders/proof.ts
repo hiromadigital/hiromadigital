@@ -2,10 +2,10 @@ import {createHash} from 'node:crypto'
 import sharp from 'sharp'
 import {getCurrentUser} from '@/app/lib/auth'
 import prisma from '@/app/lib/prisma'
-import {joinOrigin} from '@/app/lib/v3Join'
+import {previewOrigin} from '@/app/lib/v3Stage'
 
 export async function PUT(req:Request){
-  const origin=joinOrigin()
+  const origin=previewOrigin()
   if(!origin||req.headers.get('origin')!==origin)return new Response(null,{status:403})
   const user=await getCurrentUser()
   if(!user?.id.startsWith('v3_')||user.role!=='reseller'||user.is_staff)return new Response(null,{status:403})

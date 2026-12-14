@@ -469,7 +469,7 @@ export async function POST(req: NextRequest) {
             : null;
         if (!acquisitionTier) throw new Error("POS_OUTLET_INVALID");
         if (
-          !referrer ||
+          !referrer || referrer.id.startsWith("v3_") ||
           referrer.status !== "active" ||
           (referrer.role !== "reseller" && referrer.username !== "hiroma")
         ) throw new Error("POS_REFERRER_INVALID");

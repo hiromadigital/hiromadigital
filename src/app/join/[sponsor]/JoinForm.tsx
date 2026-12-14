@@ -1,10 +1,11 @@
 'use client'
 import {useState,useEffect} from 'react'
+import {IDENTITY_DOCUMENT_TYPES} from '@/app/lib/identityDocumentInput'
 import {usernameBase} from '@/app/lib/v3JoinRules'
 
 const fields=[
   ['first','First name'],['middle','Middle name (optional)'],['last','Last name'],['suffix','Suffix (optional)'],
-  ['birthday','Date of birth','date'],['birthplace','Birthplace'],['document','Test ID · TEST-AB1234'],
+  ['birthday','Date of birth','date'],['birthplace','Birthplace'],['documentType','ID type'],['document','ID number'],
   ['mobile','Mobile number','tel'],['email','Email address','email'],['password','Create password','password'],
   ['confirm','Confirm password','password']
 ]
@@ -38,7 +39,7 @@ export default function JoinForm({sponsor}:{sponsor:string}) {
   return <form onSubmit={e=>{e.preventDefault();void submit()}} className="space-y-4">
     <h1 className="text-2xl font-bold">{id?'Verify your email':'Create your free account'}</h1>
     <p className="text-sm">Sponsored by <strong>@{sponsor}</strong> · No purchase or PIN required</p>
-    <p className="rounded-lg bg-amber-50 p-3 text-xs text-amber-900">Local preview · Use fictional details, a test password and a TEST- reference only.</p>
+    <p className="rounded-lg bg-amber-50 p-3 text-xs text-amber-900">Your sponsor is permanent. Check the username above before continuing. We use your ID number to check for duplicate accounts.</p>
     {id ? <>
       <p>Enter the six-digit code for {form.email}. It expires in 10 minutes.</p>
       {localInbox&&<a className="block text-blue-700 underline" href="http://127.0.0.1:18025" target="_blank" rel="noreferrer">Open local test inbox</a>}
@@ -49,10 +50,12 @@ export default function JoinForm({sponsor}:{sponsor:string}) {
     </>:<>
       <div className="grid gap-3 sm:grid-cols-2">{fields.map(([key,label,type])=>
         <label key={key} className={'text-xs font-medium '+(key==='email'?'sm:col-span-2':'')}>{label}
-          <input required={!['middle','suffix'].includes(key)} type={type||'text'} disabled={busy}
+          {key==='documentType'?<select required disabled={busy} className="mt-1 block w-full rounded-lg border p-2.5 text-sm" value={form.documentType||''} onChange={e=>setForm({...form,documentType:e.target.value})}>
+            <option value="">Select ID type</option>{IDENTITY_DOCUMENT_TYPES.map(t=><option key={t}>{t}</option>)}
+          </select>:<input required={!['middle','suffix'].includes(key)} type={type||'text'} disabled={busy}
             autoComplete={type==='password'?'new-password':'off'} minLength={type==='password'?10:undefined}
             value={form[key]||''} onChange={e=>setForm({...form,[key]:e.target.value})}
-            className="mt-1 block w-full rounded-lg border border-slate-300 bg-slate-50 p-2.5 text-sm"/>
+            className="mt-1 block w-full rounded-lg border border-slate-300 bg-slate-50 p-2.5 text-sm"/>}
         </label>)}</div>
       <p className="text-xs">Use at least 10 characters. Suggested username <b>{usernameBase(form.first||'',form.middle||'',form.last||'')||'—'}</b>. A number is added only if taken.</p>
     </>}

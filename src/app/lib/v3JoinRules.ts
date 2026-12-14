@@ -1,3 +1,4 @@
+import {validateIdentityDocument} from './identityDocumentInput'
 export function usernameBase(first:string, middle:string, last:string) {
   const clean = (s:string) => s.normalize('NFD').toLowerCase().replace(/[^a-z]/g,'')
   return clean(first).slice(0,20)+clean(middle).slice(0,1)+clean(last).slice(0,1)
@@ -24,6 +25,8 @@ export function parseApplicant(body:Record<string,unknown>) {
   if(!/^\d{4}-\d{2}-\d{2}$/.test(birthday) || !Number.isFinite(Date.parse(birthday)) ||
      new Date(birthday).toISOString().slice(0,10)!==birthday || Date.parse(birthday)>=Date.now() ||
      !birthplace || birthplace.length>120) throw Error('Check your birthday and birthplace.')
-  if(!/^TEST-[A-Z0-9]{4,30}$/.test(document)) throw Error('Use a fictitious test reference such as TEST-AB1234.')
-  return {first,middle,last,suffix,email,mobile,base,birthday,birthplace,document,password:body.password}
+  const documentType=field('documentType')
+  if(document.length>64 || /^TEST-/i.test(document)) throw Error('Enter your valid ID number.')
+  validateIdentityDocument(documentType,document)
+  return {first,middle,last,suffix,email,mobile,base,birthday,birthplace,document,documentType,password:body.password}
 }

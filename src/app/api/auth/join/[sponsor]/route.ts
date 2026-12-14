@@ -15,14 +15,15 @@ class RegistrationError extends Error {}
 
 export async function POST(req:NextRequest,{params}:{params:Promise<{sponsor:string}>}) {
   const origin=joinOrigin()
-  if(!origin || req.headers.get('origin')!==origin || !req.headers.get('content-type')?.startsWith('application/json'))
+  if(!origin || req.headers.get('host')!==new URL(origin).host || req.headers.get('origin')!==origin || !req.headers.get('content-type')?.startsWith('application/json'))
     return fail('Registration unavailable.',403)
+  if(Number(req.headers.get('content-length'))>8192)return fail('Registration details too long.',413)
   const {sponsor}=await params
   const body=await req.json().catch(()=>null)
   let applicant
   try {applicant=parseApplicant(body)} catch(e){return fail((e as Error).message)}
   const {first,middle,last,suffix,email,mobile,password,base,birthday,birthplace,document}=applicant
-  const identity=hashIdentityDocument('Postal ID',document)
+  const identity=hashIdentityDocument(applicant.documentType,document)
   const fullName=[first,middle,last,suffix].filter(Boolean).join(' ')
   const allowance=await consumeLoginAllowance(req.headers,'join:'+email)
   if(!allowance.allowed) return fail('Too many attempts. Please try again later.',429)
@@ -79,7 +80,7 @@ export async function POST(req:NextRequest,{params}:{params:Promise<{sponsor:str
         password_changed_at:new Date(),password_change_required:false,password_is_temporary:false,
       },select:{id:true,username:true,full_name:true}})
       await tx.$executeRaw`UPDATE users SET birthday=${birthday}::date,birthplace=${birthplace},
-        identity_document_type='Postal ID', identity_document_hash=${identity} WHERE id=${account.id}`
+        identity_document_type=${applicant.documentType}, identity_document_hash=${identity} WHERE id=${account.id}`
       await tx.$executeRaw`INSERT INTO v3_memberships(user_id) VALUES (${account.id})`
       await tx.$executeRaw`INSERT INTO v3_referrals(user_id,sponsor_id,verified_email,mobile)
         VALUES (${account.id},${ref.id},${email},${mobile})`
