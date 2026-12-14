@@ -478,6 +478,8 @@ export async function POST(req: NextRequest) {
         { error: "Parent node not found." },
         { status: 400 },
       );
+    if (referrer?.id.startsWith('v3_')) return NextResponse.json(
+      { error: "Use this member’s affiliate link for free registration. It cannot be used for a PIN registration." },{status:400})
     if (!referrer)
       return NextResponse.json(
         { error: "Referrer not found." },

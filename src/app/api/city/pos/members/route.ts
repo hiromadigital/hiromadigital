@@ -11,7 +11,7 @@ export async function GET(req: NextRequest) {
 
     const members = await prisma.user.findMany({
       where: {
-        role: 'reseller',
+        role: 'reseller', NOT: { id: { startsWith: 'v3_' } },
         status: 'active',
         OR: [
           { username: { contains: search, mode: 'insensitive' } },

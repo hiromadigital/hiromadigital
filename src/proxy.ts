@@ -1,3 +1,4 @@
+import {joinOrigin} from '@/app/lib/v3Stage'
 import { NextRequest, NextResponse } from 'next/server'
 import { portalNotFoundHtml } from '@/app/lib/portalNotFound'
 import { jwtVerify, type JWTPayload as JoseJWTPayload } from 'jose'
@@ -181,6 +182,13 @@ export async function proxy(req: NextRequest) {
     return NextResponse.redirect(url)
   }
 
+  if (/^\/join\/[a-z0-9_.-]{2,60}$/.test(pathname)) {
+    const origin=joinOrigin()
+    if(!origin)return new NextResponse(null,{status:404})
+    if (req.headers.get('host')!==new URL(origin).host) return NextResponse.redirect(new URL(pathname,origin))
+    return NextResponse.next({headers:{'Cache-Control':'private, no-store','Referrer-Policy':'no-referrer','X-Robots-Tag':'noindex, nofollow'}})
+  }
+
   // ── Allow public routes ──
   if (pathname === MAINTENANCE_PAGE || PUBLIC_ROUTES.includes(pathname) || pathname.startsWith('/verify/')) {
     const response = NextResponse.next()
@@ -190,6 +198,15 @@ export async function proxy(req: NextRequest) {
       response.headers.set('X-Robots-Tag', 'noindex, nofollow')
     }
     return response
+  }
+
+  if (typeof payload?.id==='string' && payload.id.startsWith('v3_')) {
+    if(pathname.startsWith('/dashboard/') && pathname!=='/dashboard/reseller')
+      return NextResponse.redirect(new URL('/dashboard/reseller',req.url))
+    if(pathname.startsWith('/api/') && !['/api/auth/me','/api/auth/logout','/api/auth/login'].includes(pathname)
+      && !(req.method==='GET' && /^\/api\/public\/member-verification\/HRM-\d{4}-\d{6}$/.test(pathname))
+      && !pathname.startsWith('/api/auth/join/'))
+      return NextResponse.json({error:'Available for registered members in a future release.'},{status:403})
   }
 
   // ── Allow API routes to handle their own auth ──

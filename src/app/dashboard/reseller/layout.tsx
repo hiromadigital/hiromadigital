@@ -1,5 +1,8 @@
 'use client'
 
+import Activation, {type Progress} from './Activation'
+import {MembershipContext} from './MembershipContext'
+import MemberCard from './digital-id/MemberCard'
 import { useState, useEffect, useRef } from 'react'
 import Link from 'next/link'
 import Image from 'next/image'
@@ -268,7 +271,9 @@ export default function ResellerLayout({ children }: { children: React.ReactNode
     return () => { document.removeEventListener('keydown', onKey); desktop.removeEventListener('change', closeOnDesktop); menuButtonRef.current?.focus() }
   }, [sidebarOpen])
   const [profileMenuOpen, setProfileMenuOpen] = useState(false)
+  const [showId,setShowId]=useState(false)
   const [user, setUser] = useState<{
+    activation?:Progress
     id: string
     full_name: string
     username: string
@@ -315,7 +320,7 @@ export default function ResellerLayout({ children }: { children: React.ReactNode
   useEffect(() => {
     fetch('/api/auth/me', { cache: 'no-store' })
       .then((res) => res.json())
-      .then((data) => { if (data.user) setUser(data.user) })
+      .then((data) => { if (data.user) setUser(data.user); else router.push("/login") })
       .catch(() => router.push('/login'))
 
     const syncProfilePhoto = (event: Event) => {
@@ -330,6 +335,17 @@ export default function ResellerLayout({ children }: { children: React.ReactNode
     await fetch('/api/auth/logout', { method: 'POST' })
     router.push('/login')
   }
+
+  if(!user)return <main className="p-8" role="status">Loading your account…</main>
+  if(user.activation?.v3) return <div className="min-h-screen bg-slate-100 text-[#0d2046]">
+    <header className="flex flex-wrap items-center gap-4 bg-[#070f2c] px-5 py-4 text-sm text-white">
+      <strong className="mr-auto tracking-widest">HIROMA DIGITAL</strong>
+      <span>@{user.username}</span>
+      <button className="text-amber-200" onClick={()=>setShowId(!showId)}>{showId?'My progress':'Digital ID'}</button>
+      <button onClick={handleLogout}>Sign out</button>
+    </header>
+    <main className="p-4 sm:p-8">{showId?<MembershipContext.Provider value={user.activation}><MemberCard/></MembershipContext.Provider>:<Activation name={user.full_name} progress={user.activation}/>}</main>
+  </div>
 
   const currentLabel =
     navItems

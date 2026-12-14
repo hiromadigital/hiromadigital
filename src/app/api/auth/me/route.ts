@@ -1,3 +1,4 @@
+import {memberOrigin} from '@/app/lib/v3Stage'
 import { NextResponse } from 'next/server'
 import { getCurrentUser } from '@/app/lib/auth'
 import prisma from '@/app/lib/prisma'
@@ -132,6 +133,20 @@ export async function GET() {
       user.password_change_required,
       user.password_prompt_due_at,
     )
+    if(user.id.startsWith('v3_')){
+      const origin=memberOrigin()
+      if(!origin) return NextResponse.json({error:'Membership unavailable.'},{status:403})
+      const [member]=await prisma.$queryRaw<{approved_tier:string|null;verified_bottles:number;directs:number;sponsor:string|null}[]>`
+        SELECT approved_tier,verified_bottles,(SELECT u.username FROM v3_referrals r JOIN users u ON u.id=r.sponsor_id WHERE r.user_id=${user.id}) AS sponsor,(SELECT count(*)::int FROM v3_referrals WHERE sponsor_id=${user.id}) AS directs
+        FROM v3_memberships WHERE user_id=${user.id}`
+      if(!member)return NextResponse.json({error:'Membership unavailable.'},{status:403})
+      return NextResponse.json({user:{id:user.id,username:user.username,full_name:user.full_name,
+        member_id:user.member_id,created_at:user.created_at,status:user.status,address:user.address,mobile:user.mobile,
+        sponsor_username:member.sponsor,role:user.role,guide_enabled:false,activation:{goal:5,bottles:Math.min(5,member.verified_bottles),activated_at:null,
+          v3:{link:origin+'/join/'+user.username,directs:member.directs,retail:249,loyalty:219,
+            tier:member.approved_tier,reseller:199}}}},
+        {headers:{'Cache-Control':'private, no-store'}})
+    }
     const response = NextResponse.json({
       user: {
         ...user,

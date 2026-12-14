@@ -419,7 +419,7 @@ export async function POST(req: NextRequest) {
         const member =
           customerType === 'member'
             ? await tx.user.findFirst({
-                where: { id: memberId, role: 'reseller', status: 'active' },
+                where: { id: memberId, role: 'reseller', NOT: { id: { startsWith: 'v3_' } }, status: 'active' },
                 select: { id: true, full_name: true, username: true },
               })
             : null
