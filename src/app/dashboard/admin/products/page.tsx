@@ -2,6 +2,7 @@
 
 import { useState, useEffect, useCallback } from 'react'
 import {launchPrices,pricingIssue} from '@/app/lib/catalogRules'
+import V3Pricing from './V3Pricing'
 import Pagination, { PaginationMeta } from "@/app/components/ui/Pagination"
 
 // ============================================================
@@ -34,6 +35,7 @@ interface Product {
 // ============================================================
 
 export default function ProductsPage() {
+  const [pricingProduct, setPricingProduct] = useState<Product | null>(null)
   const [products, setProducts] = useState<Product[]>([])
   const [loading, setLoading] = useState(true)
   const [search, setSearch] = useState('')
@@ -300,6 +302,10 @@ export default function ProductsPage() {
                 <p className="text-xs font-bold text-[#C9A84C]">₱{Number(p.price).toLocaleString()} <span className="text-[10px] font-normal text-gray-400">SRP</span></p>
                 <p className="text-[10px] text-gray-400">Cost: ₱{Number(p.cost_price).toLocaleString()}</p>
                 <p className="text-[10px] text-gray-400">Reseller: ₱{Number(p.reseller_price).toLocaleString()}</p>
+                {p.type === 'physical' && <button type="button" onClick={e=>{
+                  e.stopPropagation()
+                  setPricingProduct(p)
+                }} className="text-xs font-semibold text-blue-700 underline">V3 pricing</button>}
               </div>
               {/* PU & Binary */}
               <div className="space-y-1">
@@ -358,6 +364,8 @@ export default function ProductsPage() {
       </div>
 
       {/* Form Modal */}
+      {pricingProduct && <V3Pricing id={pricingProduct.id} name={pricingProduct.name}
+        close={()=>setPricingProduct(null)}/>}
       {showForm && (
         <div className="fixed inset-0 bg-black/50 z-50 flex items-center justify-center px-4 py-6">
           <div className="bg-white rounded-2xl w-full max-w-md shadow-2xl overflow-hidden flex flex-col max-h-full">
