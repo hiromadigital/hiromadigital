@@ -3,6 +3,7 @@
 import { useState, useEffect, useRef } from 'react'
 import { MembershipContext } from './MembershipContext'
 import Activation,{type Progress} from './Activation'
+import MemberHome from './MemberHome'
 import Link from 'next/link'
 import Image from 'next/image'
 import { usePathname, useRouter } from 'next/navigation'
@@ -286,6 +287,7 @@ export default function ResellerLayout({ children }: { children: React.ReactNode
   const [user, setUser] = useState<{
     id: string
     full_name: string
+    mobile?: string | null
     username: string
     profile_photo?: string | null
     activation?:Progress|null
@@ -367,6 +369,8 @@ export default function ResellerLayout({ children }: { children: React.ReactNode
           ? pathname === i.href
           : pathname.startsWith(i.href)
       )?.label || (pathname === '/dashboard/reseller/notifications' ? 'Notifications' : 'Dashboard')
+
+  if(user?.activation?.v3) return <MemberHome name={user.full_name} mobile={user.mobile??''} username={user.username} progress={user.activation} logout={handleLogout}/>
 
   return (
     <div
