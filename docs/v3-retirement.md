@@ -20,3 +20,9 @@ New preview orders reserve outlet stock once. Settlement consumes the hold atomi
 ## Merge blockers
 
 The V2 base at 077697a includes ten migrations from 20261213010000 through 20261213100000. Review dependencies before running any migration deployment. In particular, exclude obsolete five-level payouts and activation rules from the final execution plan. vercel.json still schedules legacy settlement. Local proxy guards have no effect in production.
+
+## Registration email
+
+Apply 13-email-otp.sql in isolated staging before testing registration. Set V3_EMAIL_TRANSPORT=mailpit for local tests. Explicit V3_EMAIL_TRANSPORT=resend uses RESEND_API_KEY and EMAIL_FROM for real delivery. Keep credentials in server environment variables. Production defaults to Resend once a separate registration release enables the route. This change does not open production registration.
+
+The six-digit challenge lasts ten minutes, with a one-minute resend cooldown per normalized email and five failed attempts per challenge. Resending replaces the prior challenge. Existing request throttles still apply.

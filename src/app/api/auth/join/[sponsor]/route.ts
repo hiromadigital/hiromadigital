@@ -1,3 +1,4 @@
+import {sendJoinCode} from '@/app/lib/v3Email'
 import {createHmac,randomInt,randomUUID} from 'node:crypto'
 import {NextRequest, NextResponse} from 'next/server'
 import {hashPassword,setAuthCookie,signToken} from '@/app/lib/auth'
@@ -30,27 +31,34 @@ export async function POST(req:NextRequest,{params}:{params:Promise<{sponsor:str
   const digest=(id:string,code:string)=>createHmac('sha256',process.env.JWT_SECRET!)
     .update(JSON.stringify(['v3-join',id,ref.id,applicant,code])).digest('hex')
   if(body.step==='request') {
-    const id=randomUUID(), code=String(randomInt(10000000,100000000))
+    const id=randomUUID(), code=String(randomInt(100000,1000000))
+    const key=createHmac('sha256',process.env.JWT_SECRET!).update('join-email:'+email).digest('hex')
     await prisma.$executeRaw`DELETE FROM v3_email_checks WHERE expires_at < now()`
-    await prisma.$executeRaw`INSERT INTO v3_email_checks(id,sponsor_id,digest,expires_at)
-      VALUES (${id},${ref.id},${digest(id,code)},now()+interval '10 minutes')`
-    // Local mail sink only. Never use production SMS or email credentials for staging.
-    const sent=await fetch('http://127.0.0.1:18025/api/v1/send',{method:'POST',
-      headers:{'Content-Type':'application/json'},signal:AbortSignal.timeout(5000),
-      body:JSON.stringify({From:{Email:'membership@hiroma.test'},To:[{Email:email}],
-        Subject:'Verify your HIROMA membership',Text:'Your HIROMA email verification code is '+code+'. It expires in 10 minutes. Never share it.'})
-    }).catch(()=>null)
-    if(!sent?.ok) return fail('Email verification unavailable. Try again later.',503)
-    return NextResponse.json({id})
+    const issued=await prisma.$executeRaw`INSERT INTO v3_email_checks(id,sponsor_id,digest,expires_at,email_key)
+      VALUES (${id},${ref.id},${digest(id,code)},now()+interval '10 minutes',${key})
+      ON CONFLICT(email_key) DO UPDATE SET id=excluded.id,sponsor_id=excluded.sponsor_id,
+        digest=excluded.digest,expires_at=excluded.expires_at,sent_at=now(),used_at=NULL,failures=0
+      WHERE v3_email_checks.sent_at<=now()-interval '60 seconds'`
+    if(!issued)return fail('Please wait a minute before requesting another code.',429)
+    if(!await sendJoinCode(email,code,id)){
+      await prisma.$executeRaw`UPDATE v3_email_checks SET used_at=now() WHERE id=${id}`
+      return fail('We could not send an email. Please try again in a minute.',503)
+    }
+    return NextResponse.json({id,localInbox:process.env.V3_EMAIL_TRANSPORT==='mailpit'})
   }
-  if(body.step!=='verify'||typeof body.id!=='string'||body.id.length!==36||typeof body.code!=='string'||!/^\d{8}$/.test(body.code))
-    return fail('Enter the eight-digit code from your email.')
+  if(body.step!=='verify'||typeof body.id!=='string'||body.id.length!==36||typeof body.code!=='string'||!/^\d{6}$/.test(body.code))
+    return fail('Enter the six-digit code from your email.')
   try {
     const user=await prisma.$transaction(async tx=>{
-      const used=await tx.$executeRaw`UPDATE v3_email_checks SET used_at=now()
-        WHERE id=${body.id} AND sponsor_id=${ref.id} AND digest=${digest(body.id,body.code)}
-        AND used_at IS NULL AND expires_at>now()`
-      if(!used) throw new RegistrationError('Code expired or incorrect. Check your email or request another code.')
+      const [check]=await tx.$queryRaw<{valid:boolean}[]>`
+        UPDATE v3_email_checks SET
+          used_at=CASE WHEN digest=${digest(body.id,body.code)} THEN now() ELSE NULL END,
+          failures=failures+CASE WHEN digest=${digest(body.id,body.code)} THEN 0 ELSE 1 END
+        WHERE id=${body.id} AND sponsor_id=${ref.id} AND failures<5
+          AND used_at IS NULL AND expires_at>clock_timestamp()
+        RETURNING used_at IS NOT NULL AS valid`
+      // Commit failed attempts even when registration cannot continue.
+      if(!check?.valid)return null
       await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext('v3-member-registration'))`
       const [active]=await tx.$queryRaw<{id:string}[]>`SELECT id FROM users WHERE id=${ref.id}
         AND username=${sponsor} AND status='active' AND role='reseller' AND NOT login_disabled FOR UPDATE`
@@ -80,6 +88,7 @@ export async function POST(req:NextRequest,{params}:{params:Promise<{sponsor:str
         metadata:{sponsor_id:ref.id},status:'completed',...getClientInfo(req)})
       return account
     },{timeout:15000})
+    if(!user)return fail("Incorrect, expired or unavailable code. Check your latest email or request a new code after five failed attempts.")
     await setAuthCookie(await signToken({...user,role:'reseller'}))
     return NextResponse.json({username:user.username})
   }catch(e){
