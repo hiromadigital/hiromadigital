@@ -1,4 +1,5 @@
 import {memberActivation} from '@/app/lib/memberActivation'
+import { guideEligible } from '@/app/lib/resellerGuide'
 import { NextResponse } from 'next/server'
 import { getCurrentUser } from '@/app/lib/auth'
 import prisma from '@/app/lib/prisma'
@@ -133,10 +134,12 @@ export async function GET() {
       user.password_change_required,
       user.password_prompt_due_at,
     )
+    const activation = user.role === 'reseller' ? await memberActivation(prisma, user.id) : null
     const response = NextResponse.json({
       user: {
         ...user,
-        activation: user.role==='reseller' ? await memberActivation(prisma,user.id) : null,
+        activation,
+        guide_enabled: user.role === 'reseller' && !currentUser.is_staff && guideEligible(user.reseller_profile, activation),
         pos_receipt_identity: posReceiptIdentity,
         password_change_required: passwordReviewDue,
         password_review_reason: getPasswordReviewReason(user.password_is_temporary, user.password_retention_stage),

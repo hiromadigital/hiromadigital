@@ -11,6 +11,7 @@ import NotificationBell from '@/app/components/ui/NotificationBell'
 import FirstLoginPasswordModal from '@/app/components/security/FirstLoginPasswordModal'
 import HiroFloatingChat from '@/app/components/hiro/HiroFloatingChat'
 import styles from './reseller-theme.module.css'
+import { Orientation } from './Guide'
 
 type ThemeName = 'default' | 'modern' | 'testing'
 
@@ -19,6 +20,7 @@ const navItems = [
     section: 'Main',
     items: [
       { label: 'Dashboard',     href: '/dashboard/reseller', icon: '📊' },
+      { label: 'How It Works', href: '/dashboard/reseller/how-it-works', icon: '▶' },
     ],
   },
   {
@@ -81,7 +83,7 @@ function Sidebar({
   onThemesToggle,
 }: {
   limited:boolean
-  user: { full_name: string; username: string; profile_photo?: string | null } | null
+  user: { full_name: string; username: string; profile_photo?: string | null; guide_enabled?: boolean } | null
   pathname: string
   onClose: () => void
   onLogout: () => void
@@ -121,7 +123,8 @@ function Sidebar({
             <p className="text-white/30 text-xs font-medium tracking-widest uppercase px-2 py-1">
               {group.section}
             </p>
-            {group.items.filter((item) => item.label !== 'Order History').map((item) => (
+            {group.items.filter((item) => item.label !== 'Order History' &&
+              (item.href !== '/dashboard/reseller/how-it-works' || user?.guide_enabled)).map((item) => (
               <Link
                 key={`${group.section}-${item.label}`}
                 href={item.href}
@@ -286,6 +289,7 @@ export default function ResellerLayout({ children }: { children: React.ReactNode
     username: string
     profile_photo?: string | null
     activation?:Progress|null
+    guide_enabled?: boolean
     password_change_required?: boolean
     password_review_reason?: 'temporary_first_login' | 'temporary_day_3' | 'temporary_day_7' | 'temporary_day_30' | 'quarterly'
   } | null>(null)
@@ -382,6 +386,7 @@ export default function ResellerLayout({ children }: { children: React.ReactNode
           ? { ...current, password_change_required: false }
           : current)}
       />
+      {user?.guide_enabled && !user.password_change_required && <Orientation key={user.id} />}
       {!limited && !sidebarOpen && <HiroFloatingChat />}
 
       {/* Inactivity warning */}
