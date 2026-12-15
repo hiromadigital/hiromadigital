@@ -2,6 +2,7 @@
 
 import { useState, useEffect, useCallback } from 'react'
 import {launchPrices,pricingIssue} from '@/app/lib/catalogRules'
+import PerfumePrices from './PerfumePrices'
 import V3Pricing from './V3Pricing'
 import Pagination, { PaginationMeta } from "@/app/components/ui/Pagination"
 
@@ -222,7 +223,7 @@ export default function ProductsPage() {
         ))}
       </div>
 
-      {/* Product Grid */}
+      <PerfumePrices reload={fetchProducts}/>
       <div className="bg-white rounded-2xl border border-[#0D1B3E]/8 overflow-hidden">
 
         {/* Search & Filter */}
