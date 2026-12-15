@@ -257,6 +257,8 @@ function Sidebar({
       >
         {navItems.map((group) => {
           const visibleItems = [
+              ...(user?.v3_preview && !user.is_staff && group.section === "Point of Sale" ? [{label:"Loyalty checkout",href:"/dashboard/city/loyalty-pos",icon:"🧾"}] : []),
+              ...(user?.v3_preview && user.id==='preview_tacloban' && !user.is_staff && group.section==="Point of Sale" ? [{label:"City load wallet",href:"/dashboard/city/loyalty-wallet",icon:"💳"}] : []),
               ...group.items.filter(item=>!user?.v3_preview || !retiredPage(item.href)).filter(item=>item.href!=="/dashboard/city/load" || (!user?.is_staff && user?.distributor_profile?.dist_level==="city")),
               ...(group.section === "Main" && !user?.is_staff
                 ? [staffNavItem]

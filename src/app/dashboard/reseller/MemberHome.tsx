@@ -161,14 +161,14 @@ function History(){
     <p className="my-3 text-sm">Up to 50 orders · Philippine time · Local preview</p>
     {failed?'Could not load orders.':!rows?'Loading…':!rows.length?'No test orders yet.':rows.map(r=>
       <article key={r.request_id} className="flex flex-wrap justify-between gap-4 border-t py-4">
-        <div><strong>{r.scent} × {r.quantity}</strong><p>{r.outlet} · {r.outlet===outlets[2]?'Door-to-door':'Pickup'}</p>
+        <div><strong>{r.scent} × {r.quantity}</strong><p>{r.outlet} · {r.fulfillment_notes==='In-store POS'?'In store':r.outlet===outlets[2]?'Door-to-door':'Pickup'}</p>
         <small>Ordered {new Date(r.created_at).toLocaleString('en-PH',{timeZone:'Asia/Manila'})}</small>
         {r.pickup_scheduled_at&&<p>Pickup scheduled for {new Date(r.pickup_scheduled_at).toLocaleString('en-PH',{timeZone:'Asia/Manila'})}</p>}
         {r.recipient_name&&<p>{r.recipient_name} · {r.recipient_mobile}</p>}
         {r.delivery_address&&r.outlet===outlets[2]&&<p className="break-words text-sm">Deliver to {r.delivery_address}</p>}
-        {r.payment_method&&<p className="text-sm">{paymentLabels[r.payment_method]}</p>}
+        {r.payment_method&&<p className="text-sm">{r.fulfillment_notes==='In-store POS'?'Cash · ₱'+r.unit_price*r.quantity:paymentLabels[r.payment_method]}</p>}
         <p className="text-sm font-semibold">{r.reversed?'Reversed':r.settled?'Verified purchase':'Awaiting payment or fulfillment verification'}</p>
-        {r.fulfillment_notes&&<p className="break-words text-sm">{r.fulfillment_notes}</p>}</div>
+        {r.fulfillment_notes&&r.fulfillment_notes!=='In-store POS'&&<p className="break-words text-sm">{r.fulfillment_notes}</p>}</div>
         <strong>₱{r.quantity*r.unit_price}</strong>
         <PaymentEvidence order={r}/>
       </article>)}
@@ -208,7 +208,7 @@ export default function MemberHome({name,mobile,username,progress,logout}:{name:
           {page==='guide'&&<section className={card}>{[
             ['How do I qualify for loyalty pricing?', 'Five verified bottles unlock ₱'+v.loyalty+' from bottle six. Payment and fulfillment must both be confirmed.'],
             ['When do I earn affiliate rewards?', 'Earn ₱50 for each of your direct referral’s first five verified ₱249 bottles, up to ₱250 per buyer. Your own purchases unlock your balance at five bottles.'],
-            ['What happens from bottle six?', 'Each qualifying repeat bottle earns the original sponsor ₱10 and adds ₱5 to the nationwide pool. A reseller upgrade preserves sponsorship. Wholesale orders are excluded pending review.'],
+            ['What happens from bottle six?', 'Each qualifying repeat bottle earns the original sponsor ₱10 and adds ₱10 to the nationwide pool. A reseller upgrade preserves sponsorship. Wholesale orders are excluded pending review.'],
             ['How do I order?', 'Choose a pickup partner or delivery from Hiroma Main. Select an available scent and quantity.'],
             ['Can I share my link now?', 'Yes. Your sponsor link is available immediately. Registration earns no commission.']
           ].map(([q,a])=><details key={q} className="border-b py-4"><summary className="cursor-pointer font-semibold">{q}</summary><p className="mt-3">{a}</p></details>)}</section>}

@@ -44,13 +44,13 @@ BEGIN
  INSERT INTO v3_pool_clearance(period,member_id,kyc_approved,good_standing)
  VALUES(p,'fixture_1',true,true),(p,'fixture_2',true,true),(p,'fixture_3',true,true);
  IF (SELECT sum(override_amount) FROM v3_affiliate_events WHERE sponsor_id='fixture_1') IS DISTINCT FROM 100::bigint
-  OR (SELECT sum(pool_amount) FROM v3_affiliate_events WHERE sponsor_id LIKE 'fixture_%') IS DISTINCT FROM 110::bigint
+  OR (SELECT sum(pool_amount) FROM v3_affiliate_events WHERE sponsor_id LIKE 'fixture_%') IS DISTINCT FROM 220::bigint
  THEN RAISE EXCEPTION 'Repeat allocation failed'; END IF;
  PERFORM v3_close_month(p);
  PERFORM v3_close_month(p);
  IF (SELECT count(*) FROM v3_pool_awards WHERE period=p)<>2
-  OR (SELECT centavos FROM v3_pool_awards WHERE period=p AND member_id='fixture_1') IS DISTINCT FROM 5238::bigint
-  OR (SELECT centavos FROM v3_pool_awards WHERE period=p AND member_id='fixture_2') IS DISTINCT FROM 5762::bigint
+  OR (SELECT centavos FROM v3_pool_awards WHERE period=p AND member_id='fixture_1') IS DISTINCT FROM 10476::bigint
+  OR (SELECT centavos FROM v3_pool_awards WHERE period=p AND member_id='fixture_2') IS DISTINCT FROM 11524::bigint
  THEN RAISE EXCEPTION 'Proportional settlement or replay failed'; END IF;
  BEGIN
   UPDATE v3_preview_receipts SET reversed_at=now() WHERE request_id=last_id;

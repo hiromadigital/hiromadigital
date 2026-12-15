@@ -68,7 +68,7 @@ export default function AffiliateHistory({summary=false}:{summary?:boolean}){
     </details>}
     {!summary&&<article id="transactions" className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
       <h2 className="text-lg font-bold">Direct purchase history</h2>
-      <p className="mb-4 text-sm text-slate-600">First five verified bottles earn ₱50 each. Each qualifying repeat bottle earns the sponsor ₱10 and funds the nationwide pool by ₱5. Philippine time.</p>
+      <p className="mb-4 text-sm text-slate-600">First five verified bottles earn ₱50 each. New qualifying repeat purchases earn the direct sponsor ₱10 per bottle and contribute ₱10 per bottle to the nationwide pool. Philippine time.</p>
       {!report.count?<p className="border-t py-6 text-center text-sm">No confirmed purchases from your direct referrals yet.</p>:
       report.rows.map((r,i)=><div key={i} className="flex flex-wrap justify-between gap-2 border-t border-slate-100 py-4 text-sm">
         <div><strong>@{r.username}</strong><p>{r.outlet} · {r.quantity} × ₱{r.unit_price}</p>

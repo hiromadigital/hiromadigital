@@ -1,0 +1,18 @@
+import {proposedPrices} from './v3Membership'
+
+export function posLookup(raw:string) {
+  const input=raw.trim()
+  const match=input.match(/^(?:https?:\/\/[^/]+\/verify\/member\/)?(HRM-\d{4}-\d{6})$/i)
+  if(match)return {member_id:match[1].toUpperCase()}
+  if(/^@?[a-z0-9_.-]{2,60}$/i.test(input))return {username:input.replace(/^@/,'').toLowerCase()}
+  return null
+}
+
+export function posTerms(count:number){
+  return {price:count<5?proposedPrices.retail:proposedPrices.loyalty,limit:count<5?5-count:10}
+}
+
+export type PosQuote={
+  balance?:number; username:string; member_id:string; count:number; price:number; limit:number; proof:string; outlet:string
+  stock:{id:string;name:string;available:number}[]
+}
