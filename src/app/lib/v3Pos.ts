@@ -12,7 +12,12 @@ export function posTerms(count:number){
   return {price:count<5?proposedPrices.retail:proposedPrices.loyalty,limit:count<5?5-count:10}
 }
 
+export function resellerTerms(){
+  return {price:proposedPrices.reseller,minimum:5,limit:10}
+}
+
 export type PosQuote={
+  minimum?:number; reserve?:number
   settlement?:boolean; balance?:number; username:string; member_id:string; count:number; price:number; limit:number; proof:string; outlet:string
   stock:{id:string;name:string;available:number}[]
 }

@@ -34,7 +34,7 @@ export async function POST(req:NextRequest){
    ||(approve&&(b.verified!==true||!Number.isSafeInteger(b.amount)||typeof b.reference!=='string')))
     return Response.json({error:'Check the payment and handover details.'},{status:400})
   try{
-   const n=await prisma.$executeRaw`UPDATE v3_sale_submissions SET approved=${approve},reviewer=${id}
+   const n=await prisma.$executeRaw`UPDATE v3_sale_submissions SET approved=${approve},reviewer=${id},retail_checked=${approve&&b.retailChecked===true}
     WHERE ticket=${b.ticket}::uuid AND approved IS NULL AND
     (NOT ${approve} OR (payment_ref=${approve?b.reference:''} AND units*price=${approve?b.amount:0}))`
    if(n===1)return Response.json({ok:true})

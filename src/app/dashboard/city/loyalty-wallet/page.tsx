@@ -22,6 +22,6 @@ export default async function Page(){
  {rows.map(r=><article className="rounded-xl bg-white p-4 shadow-sm" key={r.payment_ref}>
  <strong>{r.payment_ref} · {r.approved===null?'Pending review':r.approved?'Approved':'Rejected'}</strong>
  <p>{r.submitted_at.toLocaleString('en-PH',{timeZone:'Asia/Manila'})} · {r.units} × {r.name} · ₱{r.price*r.units}</p>
- {outlet.balance!==null&&r.approved!==false&&<p>City load {r.approved?'deducted':'held'} · ₱{r.units*(r.price-199)}</p>}
+ {outlet.balance!==null&&r.price!==199&&r.approved!==false&&<p>City load {r.approved?'deducted':'held'} · ₱{r.units*(r.price-199)}</p>}
  </article>)}</main>
 }

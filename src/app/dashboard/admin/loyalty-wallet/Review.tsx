@@ -21,7 +21,7 @@ export default function Review(){
   if(!data&&!confirm('Reject this receipt and release held stock and load?'))return
   setBusy(true)
   try{
-   await request(data?{ticket,step:'approve',verified:true,amount:Number(data.get('amount')),reference:String(data.get('ref')).trim().toUpperCase()}:{ticket,step:'reject'})
+   await request(data?{ticket,step:'approve',verified:true,retailChecked:data.has('retailChecked'),amount:Number(data.get('amount')),reference:String(data.get('ref')).trim().toUpperCase()}:{ticket,step:'reject'})
    setMessage(data?'Sale verified and rewards posted.':'Receipt rejected.')
    await refresh()
   }catch(e){setMessage(e instanceof Error?e.message:'Refresh to check status.')}
@@ -37,6 +37,7 @@ export default function Review(){
  <p>{new Date(r.submitted_at).toLocaleString()} · {r.method} · {r.payment_ref}</p>
  <input required name="ref" className="rounded border p-2" placeholder="Payment reference"/>
  <input required name="amount" type="number" min="1" className="rounded border p-2" placeholder="Amount received"/>
+ {r.price===199&&<label className="block"><input required type="checkbox" name="retailChecked"/> I verified the approved reseller’s retail sales evidence for this purchase.</label>}
  <label className="block"><input required type="checkbox"/> I verified payment and handover.</label>
  <button disabled={busy} className="rounded-lg bg-blue-950 px-4 py-2 text-white">Approve sale</button>
  <button type="button" disabled={busy} className="ml-4 text-red-700" onClick={()=>void decide(r.ticket)}>Reject</button>

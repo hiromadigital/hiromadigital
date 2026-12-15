@@ -14,11 +14,13 @@ export default function Checkout({initial:quote,onClose}:{initial:PosQuote;onClo
   const [amount,setAmount]=useState('')
   const [confirmed,setConfirmed]=useState(false)
   const [product,setProduct]=useState('')
-  const [quantity,setQuantity]=useState(1)
+  const minimum=quote.minimum??1
+  const [quantity,setQuantity]=useState(minimum)
   const [error,setError]=useState('')
   const [busy,setBusy]=useState(false)
   const [receipt,setReceipt]=useState('')
   const debit=quote?.balance===undefined?0:(quote.price-199)*quantity
+  const reserveShort=quote.reserve!==undefined&&quote.reserve<20*quantity
   const short=quote?.balance!==undefined&&quote.balance<debit
   const available=quote?.stock.find(s=>s.id===product)?.available??0
   async function send(){
@@ -48,22 +50,23 @@ export default function Checkout({initial:quote,onClose}:{initial:PosQuote;onClo
         {settlement&&<p className="text-sm">Scan valid for 5 minutes. Stock is held only after submission. If interrupted, check Sales &amp; load before retrying. Never charge twice.</p>}
         {quote.balance!==undefined&&<aside className="rounded-xl bg-slate-100 p-4">Available City load ₱{quote.balance} · Deduction ₱{debit}
           {short&&<p role="alert" className="text-red-700">Insufficient load. Request ₱{debit-quote.balance} more in City load wallet or reduce the quantity.</p>}</aside>}
+        {reserveShort&&<p role="alert">Insufficient company reserve. Reduce the quantity or contact HQ before collecting payment.</p>}
         <h2 className="text-xl font-bold">@{quote.username} · {quote.member_id}</h2>
-        <p>₱{quote.price} per bottle · {Math.min(quote.count,5)}/5 verified · {quote.count>=5?'Loyalty member':'Registered member'}</p>
-        {quote.stock.length?<label className="block">Scent<select className={input} disabled={busy} value={product} onChange={e=>{setConfirmed(false);setProduct(e.target.value);setQuantity(1)}}>
+        <p>₱{quote.price} per bottle · {Math.min(quote.count,5)}/5 verified · {minimum===5?'Business reseller · minimum 5 bottles':quote.count>=5?'Loyalty member':'Registered member'}</p>
+        {quote.stock.length?<label className="block">Scent<select className={input} disabled={busy} value={product} onChange={e=>{setConfirmed(false);setProduct(e.target.value);setQuantity(minimum)}}>
           <option value="">Select a scent</option>{quote.stock.map(s=><option value={s.id} key={s.id}>{s.name} · {s.available} available</option>)}</select></label>:<p>No eligible bottles in stock. Do not take payment.</p>}
         {product&&<label className="block">Bottles<select className={input} disabled={busy} value={quantity} onChange={e=>{setConfirmed(false);setQuantity(Number(e.target.value))}}>
-          {Array.from({length:Math.min(available,quote.limit)},(_,i)=><option key={i}>{i+1}</option>)}</select></label>}
+          {Array.from({length:Math.min(available,quote.limit)-minimum+1},(_,i)=><option key={i}>{i+minimum}</option>)}</select></label>}
         {quote.count<5&&<p className="text-sm">Up to {quote.limit} at ₱{quote.price}. Start a new receipt for bottles at the loyalty price.</p>}
         {product&&<p className="text-lg font-semibold">Total · ₱{quote.price*quantity}</p>}
         {settlement&&product&&<fieldset disabled={busy} className="space-y-3">
           <label>Payment method<select className={input} value={method} onChange={e=>{setMethod(e.target.value);setConfirmed(false)}}><option value="cash">Cash</option><option value="gcash">GCash</option></select></label>
           <label>Unique receipt or GCash reference<input className={input} value={reference} onChange={e=>{setReference(e.target.value);setConfirmed(false)}}/></label>
           <label>Amount received (₱)<input className={input} type="number" value={amount} onChange={e=>{setAmount(e.target.value);setConfirmed(false)}}/></label>
-          <label className="block"><input disabled={short||busy} type="checkbox" checked={confirmed} onChange={e=>setConfirmed(e.target.checked)}/> Payment received and bottles handed over</label>
+          <label className="block"><input disabled={short||reserveShort||busy} type="checkbox" checked={confirmed} onChange={e=>setConfirmed(e.target.checked)}/> Payment received and bottles handed over</label>
         </fieldset>}
         <div className="flex flex-wrap gap-3">
-        <button className={button} disabled={!product||busy||short||quantity>available||(settlement&&(!confirmed||Number(amount)!==quote.price*quantity||!/^[a-z0-9_-]{6,100}$/i.test(reference.trim())))} onClick={()=>void send()}>{settlement?'Submit for review':'Confirm test payment & handover'}</button></div>
+        <button className={button} disabled={!product||busy||short||reserveShort||quantity>available||(settlement&&(!confirmed||Number(amount)!==quote.price*quantity||!/^[a-z0-9_-]{6,100}$/i.test(reference.trim())))} onClick={()=>void send()}>{settlement?'Submit for review':'Confirm test payment & handover'}</button></div>
       </>}
       {error&&<p role="alert" className="text-red-700">{error}</p>}
     </section>

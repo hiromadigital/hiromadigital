@@ -1,5 +1,5 @@
 import prisma from '@/app/lib/prisma'
-import {posLookup,posTerms} from '@/app/lib/v3Pos'
+import {posLookup,posTerms,resellerTerms} from '@/app/lib/v3Pos'
 import {consumeWalkInScanProof,hashWalkInScanProof,issueWalkInScanProof} from '@/app/lib/walkInScanProof'
 
 const fail=(error:string)=>Response.json({error},{status:409})
@@ -10,31 +10,35 @@ export async function checkout(req:Request,owner:string,origin:string){
  const key=typeof raw==='string'&&posLookup(raw)
  if(!key|| (raw.includes('/')&&![origin,'https://portal.hiromadigital.com','https://hiromadigital.com'].some(host=>raw.startsWith(host+'/verify/member/'))))
    return fail('Scan a Hiroma Digital ID or enter the exact username.')
- const [outlet]=await prisma.$queryRaw<{username:string;channel:string;balance:number|null}[]>`
- SELECT username,channel,balance::float8 FROM v3_checkout_outlets WHERE id=${owner}`
+ const [outlet]=await prisma.$queryRaw<{username:string;channel:string;balance:number|null;reserve:number|null}[]>`
+ SELECT username,channel,balance::float8,company_available::float8 AS reserve FROM v3_checkout_outlets WHERE id=${owner}`
  if(!outlet)return fail('This outlet is not enabled for loyalty checkout.')
  const [m]=await prisma.$queryRaw<{id:string;username:string;member_id:string;count:number;tier:string|null}[]>`
- SELECT u.id,u.username,u.member_id,m.verified_bottles AS count,m.approved_tier AS tier FROM users u
+ SELECT u.id,u.username,u.member_id,m.verified_bottles AS count,CASE WHEN m.approved_tier='reseller' AND (m.approved_at IS NULL OR m.approved_at>clock_timestamp() OR m.verified_bottles<5) THEN 'invalid' ELSE m.approved_tier END AS tier FROM users u
  JOIN v3_memberships m ON m.user_id=u.id JOIN v3_referrals r ON r.user_id=u.id
  WHERE (u.username=${key.username??null} OR u.member_id=${key.member_id??null})
  AND EXISTS(SELECT FROM users sponsor WHERE sponsor.id=r.sponsor_id AND sponsor.role='reseller' AND sponsor.status='active' AND NOT sponsor.login_disabled)
  AND u.role='reseller' AND u.status='active' AND NOT u.login_disabled`
  if(!m)return fail('No eligible registered or loyalty member found.')
- if(m.tier)return fail('Approved '+m.tier+' recognized. V3 wholesale sales are not enabled. Do not collect payment.')
- const terms=posTerms(m.count)
+ if(m.tier!==null&&m.tier!=='reseller')return fail('This account is not eligible for outlet checkout. Do not collect payment.')
+ const reseller=m.tier==='reseller'
+ const terms=reseller?resellerTerms():posTerms(m.count)
+ const minimum=reseller?5:1
+ if(reseller&&outlet.channel==='city'&&(outlet.reserve??0)<minimum*20)
+   return fail('Business reseller recognized. Insufficient company reserve. Contact HQ before collecting payment.')
  if(lookup){
    const pending=await prisma.$queryRaw<unknown[]>`SELECT 1 FROM v3_sale_submissions WHERE buyer_id=${m.id} AND approved IS NULL`
    if(pending.length)return fail('This member has a receipt awaiting Admin review.')
-   const stock=await prisma.$queryRaw`SELECT id,name,available::int FROM v3_checkout_stock WHERE owner_id=${owner} AND available>0 ORDER BY name`
+   const stock=await prisma.$queryRaw`SELECT id,name,available::int FROM v3_checkout_stock WHERE owner_id=${owner} AND available>=${minimum} ORDER BY name`
    const proof=await issueWalkInScanProof(prisma,owner,m.id)
    return Response.json({settlement:true,username:m.username,member_id:m.member_id,count:m.count,...terms,stock,
-    balance:outlet.balance??undefined,outlet:outlet.username,proof:proof.token},{headers:{'Cache-Control':'no-store'}})
+    reserve:reseller?outlet.reserve??undefined:undefined,balance:reseller?undefined:outlet.balance??undefined,outlet:outlet.username,proof:proof.token},{headers:{'Cache-Control':'no-store'}})
  }
  const {product,quantity,price,proof,method,reference,amount}=b
  if(b.step!=='complete'||!key.member_id||b.paidAndHandedOver!==true||typeof proof!=='string'||!/^[\w-]{43}$/.test(proof)
  ||typeof product!=='string'||typeof reference!=='string'||!/^[A-Z0-9_-]{6,100}$/.test(reference)
- ||!['cash','gcash'].includes(method)||!Number.isSafeInteger(quantity)||quantity<1||quantity>terms.limit
- ||price!==terms.price||amount!==price*quantity)return fail('Check receipt, amount and bottle count. Split purchases after bottle five.')
+ ||!['cash','gcash'].includes(method)||!Number.isSafeInteger(quantity)||quantity<minimum||quantity>terms.limit
+ ||price!==terms.price||amount!==price*quantity)return fail(reseller?'Check the receipt and amount for 5 to 10 bottles.':'Check receipt, amount and bottle count. Split purchases after bottle five.')
  const hash=hashWalkInScanProof(proof)
  try{
    const result=await prisma.$transaction(async tx=>{
