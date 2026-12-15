@@ -208,7 +208,13 @@ function Sidebar({
       if (process.env.NODE_ENV !== 'development' || group.section !== 'Network') return group
       return { section: 'Network', items: [{
         label: 'Network Management', icon: '🔗',
-        children: [{ label: 'Sponsorship Network', href: '/dashboard/admin/network/connections' }],
+        children: [
+          { label: 'Sponsorship Network', href: '/dashboard/admin/network/connections' },
+          ...(!user?.is_staff && !user?.is_admin_delegate ? [
+            { label: 'Sponsorship Override', href: '/dashboard/admin/network/override' },
+            { label: 'Nationwide Pool', href: '/dashboard/admin/network/pool' },
+          ] : []),
+        ],
       }] }
     })
 
@@ -462,7 +468,9 @@ export default function AdminLayout({
     router.push('/login')
   }
 
-  const currentLabel = pathname === '/dashboard/admin/loyalty-wallet' ? 'Load Management' : pathname === '/dashboard/admin/network/connections' ? 'Sponsorship Network' :
+  const currentLabel = pathname === '/dashboard/admin/network/override' ? 'Sponsorship Override' :
+    pathname === '/dashboard/admin/network/pool' ? 'Nationwide Pool' :
+    pathname === '/dashboard/admin/loyalty-wallet' ? 'Load Management' : pathname === '/dashboard/admin/network/connections' ? 'Sponsorship Network' :
     navItems
       .flatMap((g) => g.items)
       .find((i) =>

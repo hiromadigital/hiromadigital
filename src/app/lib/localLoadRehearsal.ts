@@ -75,3 +75,13 @@ export async function demoPost(req:Request,admin:boolean){
     return Response.json({ok:true})
   }finally{db.close()}
 }
+
+// Keep practice decisions and their audit events on the same machine.
+export async function recordPracticeAudit(event:{user_id?:string|null;activity_type:string;metadata?:unknown}){
+  const db=await openDemo()
+  try{
+    db.exec('CREATE TABLE IF NOT EXISTS audit(actor TEXT NOT NULL,event TEXT NOT NULL,request_id TEXT NOT NULL,at TEXT DEFAULT CURRENT_TIMESTAMP)')
+    db.prepare('INSERT INTO audit(actor,event,request_id) VALUES(?,?,?)')
+      .run(String(event.user_id),event.activity_type,String((event.metadata as {audit_request_id:string}).audit_request_id))
+  }finally{db.close()}
+}
