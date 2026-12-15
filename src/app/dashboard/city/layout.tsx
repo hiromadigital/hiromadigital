@@ -186,6 +186,7 @@ function Sidebar({
     profile_photo?: string | null;
     distributor_profile?: { coverage_area: string; dist_level: string };
     v3_preview?: boolean
+    v3_settlement?: boolean
     is_staff?: boolean;
     permissions?: string[];
     password_change_required?: boolean;
@@ -257,8 +258,8 @@ function Sidebar({
       >
         {navItems.map((group) => {
           const visibleItems = [
-              ...(user?.v3_preview && !user.is_staff && group.section === "Point of Sale" ? [{label:"Loyalty checkout",href:"/dashboard/city/loyalty-pos",icon:"🧾"}] : []),
-              ...(user?.v3_preview && user.id==='preview_tacloban' && !user.is_staff && group.section==="Point of Sale" ? [{label:"City load wallet",href:"/dashboard/city/loyalty-wallet",icon:"💳"}] : []),
+              ...((user?.v3_preview||user?.v3_settlement) && !user.is_staff && group.section === "Point of Sale" ? [{label:"Loyalty checkout",href:"/dashboard/city/loyalty-pos",icon:"🧾"}] : []),
+              ...((user?.v3_preview||user?.v3_settlement) && (user.v3_settlement||user.id==='preview_tacloban') && !user.is_staff && group.section==="Point of Sale" ? [{label:user.v3_settlement?"Sales & load":"City load wallet",href:"/dashboard/city/loyalty-wallet",icon:"💳"}] : []),
               ...group.items.filter(item=>!user?.v3_preview || !retiredPage(item.href)).filter(item=>item.href!=="/dashboard/city/load" || (!user?.is_staff && user?.distributor_profile?.dist_level==="city")),
               ...(group.section === "Main" && !user?.is_staff
                 ? [staffNavItem]

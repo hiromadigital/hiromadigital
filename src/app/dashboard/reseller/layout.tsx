@@ -3,6 +3,7 @@
 import { useState, useEffect, useRef } from 'react'
 import { MembershipContext } from './MembershipContext'
 import Activation,{type Progress} from './Activation'
+import OutletReceipts from './OutletReceipts'
 import MemberHome from './MemberHome'
 import Link from 'next/link'
 import Image from 'next/image'
@@ -532,7 +533,8 @@ export default function ResellerLayout({ children }: { children: React.ReactNode
               <Link className="text-sm font-semibold text-blue-700" href="/dashboard/reseller/orders/history">View purchase history →</Link>
             </div>
           )}
-          {!user && loadError ? <button onClick={()=>window.location.reload()}>Unable to load your membership. Retry</button> : !user ? <p role="status">Loading your membership…</p> : showProgress && user.activation
+          {user&&pathname==='/dashboard/reseller'&&<OutletReceipts legacy/>}
+            {!user && loadError ? <button onClick={()=>window.location.reload()}>Unable to load your membership. Retry</button> : !user ? <p role="status">Loading your membership…</p> : showProgress && user.activation
             ? <Activation name={user.full_name} progress={user.activation}/> : <MembershipContext.Provider value={user.activation ?? null}>{children}</MembershipContext.Provider>}
         </main>
       </div>

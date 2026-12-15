@@ -1,4 +1,5 @@
 'use client'
+import OutletReceipts from './OutletReceipts'
 import ReferralProgress from './ReferralProgress'
 import {useState,useEffect,useSyncExternalStore} from 'react'
 import VerifiedBalances from './VerifiedBalances'
@@ -216,7 +217,7 @@ export default function MemberHome({name,mobile,username,progress,logout}:{name:
             </div>
           </section>}
           {!preview&&page==='shop'&&<section className={card}>Online ordering is not yet available. Contact your HIROMA outlet for product availability.</section>}
-          {!preview&&page==='purchases'&&<section className={card}>Verified bottles: {progress.bottles} of {progress.goal} toward loyalty pricing. Detailed order history is not yet available.</section>}
+          {!preview&&page==='purchases'&&<section className={card}><OutletReceipts/></section>}
           {!preview&&page==='wallet'&&<VerifiedBalances wallet/>}
           {preview&&page==='shop'&&(v.tier==='dealer'?<p>Dealer wholesale checkout is unavailable in this preview.</p>:<Shop key={progress.bottles+'-'+v.tier} remaining={Math.max(0,progress.goal-progress.bottles)} name={name} mobile={mobile} price={v.tier==='reseller'?v.reseller:active?v.loyalty:v.retail}/>)}
           {preview&&page==='purchases'&&<History/>}
@@ -232,7 +233,7 @@ export default function MemberHome({name,mobile,username,progress,logout}:{name:
             ['How do I order?', 'Choose a pickup partner or delivery from Hiroma Main. Select an available scent and quantity.'],
             ['Can I share my link now?', 'Yes. Your sponsor link is available immediately. Registration earns no commission.']
           ]:[
-            ['How does loyalty pricing work?', 'Your first five verified bottles count toward loyalty membership. The proposed loyalty price is ₱'+v.loyalty+' starting with bottle six.'],
+            ['How does loyalty pricing work?', 'Your first five verified bottles count toward loyalty membership. The loyalty price is ₱'+v.loyalty+' starting with bottle six.'],
             ['Which QR code should I use?', 'Show your Digital ID to verify membership. Share the QR code under My Affiliate Link for registration.'],
             ['Can I share my link now?', 'Yes. Check My Referrals for your direct registration count. Registration alone earns no commission.']
           ]).map(([q,a])=><details key={q} className="border-b py-4"><summary className="cursor-pointer font-semibold">{q}</summary><p className="mt-3">{a}</p></details>)}</section>}

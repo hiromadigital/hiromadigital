@@ -61,6 +61,7 @@ const navItems = [
     items: [
       { label: 'Orders', href: '/dashboard/admin/orders', icon: '🛒' },
       { label: 'Load Management', href: '/dashboard/admin/load', icon: '💳' },
+        { label: 'Loyalty payment review', href: '/dashboard/admin/loyalty-wallet', icon: '🧾' },
       { label: 'Payouts', href: '/dashboard/admin/payouts', icon: '💸' },
       {
         label: 'Payment Methods',
@@ -167,6 +168,7 @@ function Sidebar({
     is_admin_delegate?: boolean
     admin_access_role?: string
     v3_preview?: boolean
+    v3_settlement?: boolean
     is_staff?: boolean
     permissions?: string[]
   } | null
@@ -187,7 +189,7 @@ function Sidebar({
   const visibleNavItems = navItems
     .map((group) => ({
       ...group,
-      items: group.items.map(item=>user?.v3_preview && item.href==='/dashboard/admin/load'
+      items: group.items.filter(item=>item.href!=='/dashboard/admin/loyalty-wallet'||(user?.v3_settlement&&!user.v3_preview)).map(item=>user?.v3_preview && item.href==='/dashboard/admin/load'
         ? {...item,href:'/dashboard/admin/loyalty-wallet',label:'Load Management'} : item).filter((item) => {
         if (!user) return false
         if (user.v3_preview && (item.children?.some(child => retiredPage(child.href)) || (item.href && retiredPage(item.href)))) return false
@@ -395,6 +397,7 @@ export default function AdminLayout({
     is_admin_delegate?: boolean
     admin_access_role?: string
     v3_preview?: boolean
+    v3_settlement?: boolean
     is_staff?: boolean
     permissions?: string[]
   } | null>(null)

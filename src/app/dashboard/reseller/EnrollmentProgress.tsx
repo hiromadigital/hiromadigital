@@ -49,9 +49,9 @@ export default function EnrollmentProgress({name,username,progress}:{username:st
             })}
           </ol>
           <div className="text-base font-semibold">{v3&&!remaining?'Loyalty pricing unlocked':remaining+' more '+(remaining===1?'bottle':'bottles')+' to unlock '+('₱'+member+' loyalty pricing')}</div>
-          <p className="mt-1 text-xs leading-5 opacity-80">Purchase tracking is coming soon. Your Digital ID currently confirms membership only.</p>
+          <p className="mt-1 text-xs leading-5 opacity-80">Show your Digital ID at Loyalty checkout. Stamps post after payment and handover are verified.</p>
         </section>
-        <p className="text-sm text-slate-600">Proposed pricing from the sixth verified bottle. Shopping and rewards are not yet available.</p>
+        <p className="text-sm text-slate-600">Start a new receipt after bottle five for the loyalty price. Check My Purchases for receipt status.</p>
         <div className="grid grid-cols-2 gap-3">
           {[(v3&&!remaining)?'Regular price':'Current price','Loyalty price'].map((label,i)=><div key={label} className={`rounded-2xl ${styles.surface} ${styles.price} ${i?styles.gold:''}`}>
             <div className="text-xs font-medium">{label}</div>

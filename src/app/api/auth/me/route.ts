@@ -1,6 +1,6 @@
 import {memberActivation} from '@/app/lib/memberActivation'
 import { guideEligible } from '@/app/lib/resellerGuide'
-import {memberOrigin,previewOrigin} from '@/app/lib/v3Stage'
+import {memberOrigin,previewOrigin,settlementOrigin} from '@/app/lib/v3Stage'
 import {proposedPrices} from '@/app/lib/v3Membership'
 import { NextResponse } from 'next/server'
 import { getCurrentUser } from '@/app/lib/auth'
@@ -146,7 +146,7 @@ export async function GET() {
       return NextResponse.json({user:{id:user.id,username:user.username,full_name:user.full_name,
         member_id:user.member_id,created_at:user.created_at,status:user.status,address:user.address,mobile:user.mobile,
         sponsor_username:member.sponsor,role:user.role,guide_enabled:false,activation:{goal:5,bottles:Math.min(5,member.verified_bottles),activated_at:null,
-          v3:{preview:Boolean(previewOrigin()),link:origin+'/join/'+user.username,directs:member.directs,retail:proposedPrices.retail,loyalty:proposedPrices.loyalty,
+          v3:{preview:Boolean(previewOrigin())&&!settlementOrigin(),link:origin+'/join/'+user.username,directs:member.directs,retail:proposedPrices.retail,loyalty:proposedPrices.loyalty,
             tier:member.approved_tier,reseller:proposedPrices.reseller}}}},
         {headers:{'Cache-Control':'private, no-store'}})
     }
@@ -154,6 +154,7 @@ export async function GET() {
     const response = NextResponse.json({
       user: {
         ...user,
+        v3_settlement: Boolean(settlementOrigin()),
         v3_preview: Boolean(previewOrigin()),
         activation,
         guide_enabled: user.role === 'reseller' && !currentUser.is_staff && guideEligible(user.reseller_profile, activation),

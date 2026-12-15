@@ -1090,6 +1090,8 @@ export default function PointOfSalePage() {
                 </span>
               )}
               <PosInstallControl />
+              <a className="rounded-lg bg-amber-200 px-4 py-2 text-sm font-bold text-blue-950" href="/dashboard/city/loyalty-pos">V3 member? Use Loyalty checkout →</a>
+              <span className="max-w-xs text-xs">Regular POS sales do not earn V3 stamps. Use one checkout only.</span>
               <button type="button" disabled={!online || !data?.open_shift || queuedSales.length > 0 || submittingSale}
                 onClick={() => setShowRewardClaims(true)} className="rounded-lg border border-amber-300/50 bg-amber-300/15 px-4 py-2 text-sm font-semibold text-amber-100 disabled:cursor-not-allowed disabled:opacity-40"
                 title="Requires an online open shift with no pending offline sales">🎁 Claim Product Rewards</button>

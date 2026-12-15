@@ -1,7 +1,8 @@
 import {randomUUID} from 'node:crypto'
 import {getCurrentUser} from '@/app/lib/auth'
 import prisma from '@/app/lib/prisma'
-import {previewOrigin} from '@/app/lib/v3Stage'
+import {checkout} from './checkout'
+import {previewOrigin,settlementOrigin} from '@/app/lib/v3Stage'
 import {ownerIds,outlets} from '@/app/lib/v3Shop'
 import {posLookup,posTerms} from '@/app/lib/v3Pos'
 import {hashWalkInScanProof,issueWalkInScanProof,consumeWalkInScanProof} from '@/app/lib/walkInScanProof'
@@ -10,10 +11,14 @@ const fail=(error:string,status=409)=>Response.json({error},{status})
 class Conflict extends Error {}
 
 export async function POST(req:Request){
-  const origin=previewOrigin()
+  const origin=settlementOrigin()||previewOrigin()
   if(!origin||req.headers.get('origin')!==origin||req.headers.get('host')!==new URL(origin).host)
     return new Response(null,{status:403})
   const user=await getCurrentUser()
+  if(settlementOrigin()){
+    if(!user||user.role!=='city'||user.is_staff||user.actor_id||user.is_admin_delegate)return new Response(null,{status:403})
+    return checkout(req,user.id,origin)
+  }
   if(!user||user.role!=='city'||user.is_staff||!ownerIds.slice(0,2).includes(user.id))
     return new Response(null,{status:403})
   const owner=user.id,outlet=outlets[ownerIds.indexOf(owner)]

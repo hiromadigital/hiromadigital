@@ -9,6 +9,12 @@ export function previewOrigin(env:NodeJS.ProcessEnv=process.env) {
   }catch{return null}
 }
 
+export function settlementOrigin(env:NodeJS.ProcessEnv=process.env,admin=false){
+  if(env.NODE_ENV==='production'&&env.VERCEL_ENV==='production'&&env.V3_RETAIL_DISABLED!=='true')
+    return admin?'https://admin.hiromadigital.com':'https://distributor.hiromadigital.com'
+  return env.V3_SETTLEMENT_REHEARSAL==='true'?previewOrigin(env):null
+}
+
 export function memberOrigin(env:NodeJS.ProcessEnv=process.env){
   if(env.NODE_ENV==='development')return previewOrigin(env)
   if(env.NODE_ENV!=='production'||env.VERCEL_ENV!=='production')return null

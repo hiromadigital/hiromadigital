@@ -4,13 +4,26 @@ import {memberOrigin,previewOrigin} from '@/app/lib/v3Stage'
 
 export async function GET(req:Request){
   const view=new URL(req.url).searchParams.get('view')
-  const verified=view==='verified'||view==='progress'
+  if(view==='legacy'&&memberOrigin()){
+    const sponsor=await getCurrentUser()
+    if(!sponsor||sponsor.role!=='reseller'||sponsor.is_staff||sponsor.actor_id||sponsor.id.startsWith('v3_'))return new Response(null,{status:403})
+    const [summary]=await prisma.$queryRaw<object[]>`SELECT coalesce(sum(amount),0)::text earned FROM v3_reward_credits
+      WHERE beneficiary=${sponsor.id} AND bucket IN ('affiliate','override')`
+    return Response.json(summary,{headers:{'Cache-Control':'private, no-store'}})
+  }
+  const verified=view==='verified'||view==='progress'||view==='receipts'
   const origin=verified?memberOrigin():previewOrigin()
   const user=origin && await getCurrentUser()
   if(!user || !user.id.startsWith('v3_') || user.role!=='reseller' || user.is_staff)
     return new Response(null,{status:403})
   if(verified){
     try{
+      if(view==='receipts'){
+        const rows=await prisma.$queryRaw`SELECT p.name,s.units,s.price,s.submitted_at,s.approved
+          FROM v3_sale_submissions s JOIN products p ON p.id=s.product_id WHERE s.buyer_id=${user.id}
+          ORDER BY s.submitted_at DESC LIMIT 50`
+        return Response.json(rows,{headers:{'Cache-Control':'private, no-store'}})
+      }
       if(view==='progress'){
         // Return at most six groups, scoped to direct referrals of this member.
         const groups=await prisma.$queryRaw<{stage:number;members:number}[]>`

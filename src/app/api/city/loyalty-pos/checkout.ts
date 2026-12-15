@@ -1,0 +1,50 @@
+import prisma from '@/app/lib/prisma'
+import {posLookup,posTerms} from '@/app/lib/v3Pos'
+import {consumeWalkInScanProof,hashWalkInScanProof,issueWalkInScanProof} from '@/app/lib/walkInScanProof'
+
+const fail=(error:string)=>Response.json({error},{status:409})
+export async function checkout(req:Request,owner:string,origin:string){
+ const b=await req.json().catch(()=>null)
+ const lookup=b?.step==='lookup'
+ const raw=lookup?b.lookup:b?.memberId
+ const key=typeof raw==='string'&&posLookup(raw)
+ if(!key|| (raw.includes('/')&&![origin,'https://portal.hiromadigital.com','https://hiromadigital.com'].some(host=>raw.startsWith(host+'/verify/member/'))))
+   return fail('Scan a Hiroma Digital ID or enter the exact username.')
+ const [outlet]=await prisma.$queryRaw<{username:string;channel:string;balance:number|null}[]>`
+ SELECT username,channel,balance::float8 FROM v3_checkout_outlets WHERE id=${owner}`
+ if(!outlet)return fail('This outlet is not enabled for loyalty checkout.')
+ const [m]=await prisma.$queryRaw<{id:string;username:string;member_id:string;count:number}[]>`
+ SELECT u.id,u.username,u.member_id,m.verified_bottles AS count FROM users u
+ JOIN v3_memberships m ON m.user_id=u.id JOIN v3_referrals r ON r.user_id=u.id
+ WHERE (u.username=${key.username??null} OR u.member_id=${key.member_id??null})
+ AND EXISTS(SELECT FROM users sponsor WHERE sponsor.id=r.sponsor_id AND sponsor.role='reseller' AND sponsor.status='active' AND NOT sponsor.login_disabled)
+ AND u.role='reseller' AND u.status='active' AND NOT u.login_disabled AND m.approved_tier IS NULL`
+ if(!m)return fail('No eligible registered or loyalty member found.')
+ const terms=posTerms(m.count)
+ if(lookup){
+   const pending=await prisma.$queryRaw<unknown[]>`SELECT 1 FROM v3_sale_submissions WHERE buyer_id=${m.id} AND approved IS NULL`
+   if(pending.length)return fail('This member has a receipt awaiting Admin review.')
+   const stock=await prisma.$queryRaw`SELECT id,name,available::int FROM v3_checkout_stock WHERE owner_id=${owner} AND available>0 ORDER BY name`
+   const proof=await issueWalkInScanProof(prisma,owner,m.id)
+   return Response.json({username:m.username,member_id:m.member_id,count:m.count,...terms,stock,
+    balance:outlet.balance??undefined,outlet:outlet.username,proof:proof.token},{headers:{'Cache-Control':'no-store'}})
+ }
+ const {product,quantity,price,proof,method,reference,amount}=b
+ if(b.step!=='complete'||!key.member_id||b.paidAndHandedOver!==true||typeof proof!=='string'||!/^[\w-]{43}$/.test(proof)
+ ||typeof product!=='string'||typeof reference!=='string'||!/^[A-Z0-9_-]{6,100}$/.test(reference)
+ ||!['cash','gcash'].includes(method)||!Number.isSafeInteger(quantity)||quantity<1||quantity>terms.limit
+ ||price!==terms.price||amount!==price*quantity)return fail('Check receipt, amount and bottle count. Split purchases after bottle five.')
+ const hash=hashWalkInScanProof(proof)
+ try{
+   const result=await prisma.$transaction(async tx=>{
+     await consumeWalkInScanProof(tx,proof,owner,m.id)
+     return tx.$queryRaw<{receipt:string}[]>`INSERT INTO v3_sale_submissions
+     (proof_hash,payment_ref,method,outlet_id,buyer_id,product_id,units,price,channel)
+     VALUES(${hash},${reference},${method},${owner},${m.id},${product},${quantity},${price},${outlet.channel}) RETURNING ticket::text AS receipt`
+   })
+   return Response.json(result[0])
+ }catch(e){
+   if(e instanceof Error&&e.message.includes('Insufficient city_load'))return fail('Insufficient City load. Request more load before continuing.')
+   return fail('Check the receipt history before retrying. Scan again to refresh stock and pricing.')
+ }
+}
