@@ -6,7 +6,8 @@ import AffiliateCard from './AffiliateCard'
 
 export type Progress = {bottles:number;goal:number;activated_at:string|null;v3?:{preview?:boolean;link:string;directs:number;retail:number;loyalty:number;tier?:string|null;reseller:number}}
 
-export default function Activation({name,progress}:{name:string;progress:Progress}) {
+import UsernameBadge from '@/app/components/UsernameBadge'
+export default function Activation({name,username,progress}:{username?:string;name:string;progress:Progress}) {
   const {bottles,goal,v3}=progress
   const [catalog,setPrices]=useState<{price:number;reseller_price:number}|null>(null)
   const prices=v3?{price:v3.retail,reseller_price:v3.loyalty}:catalog
@@ -32,7 +33,7 @@ const benefits = [
 
   return <div className="mx-auto max-w-6xl space-y-5 py-2">
     <header className="flex flex-wrap items-center justify-between gap-2">
-      <h1 className="text-2xl font-bold tracking-tight">Welcome, {name.split(' ')[0]}!</h1>
+      <div><h1 className="text-2xl font-bold tracking-tight">Welcome, {name.split(' ')[0]}!</h1>{username&&<UsernameBadge username={username}/>}</div>
       <span className="rounded-full bg-amber-100 px-3 py-1 text-xs font-semibold text-amber-900">{v3?.tier==='reseller'?'Business Reseller':v3?.tier==='dealer'?'Authorized Dealer':v3?(remaining?'Registered Member':'Loyalty Member'):'Activation in progress'}</span>
     </header>
     {v3&&<AffiliateHistory summary/>}

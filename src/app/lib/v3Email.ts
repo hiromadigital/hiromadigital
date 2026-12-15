@@ -4,6 +4,19 @@ import {previewOrigin} from './v3Stage'
 export async function sendJoinCode(email:string,code:string,id:string,env:NodeJS.ProcessEnv=process.env){
   const subject='Verify your HIROMA Digital account'
   const text=`Your HIROMA Digital verification code is ${code}. It expires in 10 minutes. Never share this code. If you didn't request it, ignore this email.`
+  return deliver(email,subject,text,'join-'+id,code,env)
+}
+
+export async function sendUsername(email:string,username:string,kind:'welcome'|'reminder',id:string,env:NodeJS.ProcessEnv=process.env){
+  if(!/^[a-z0-9_.-]+$/i.test(username))return false
+  const subject=kind==='welcome'?'Welcome to HIROMA Digital':'Your HIROMA Digital username'
+  const text=subject+'\n\nYour username is '+username+'.\n\nSign in with your username or verified email and your password at https://portal.hiromadigital.com/login/member.\nNever share your password or verification codes.'
+  const sent=await deliver(email,subject,text,kind+'-'+id,null,env)
+  if(!sent)console.error('HIROMA username email unavailable',kind)
+  return sent
+}
+
+async function deliver(email:string,subject:string,text:string,keyId:string,code:string|null,env:NodeJS.ProcessEnv){
   try {
     if(env.V3_EMAIL_TRANSPORT==='mailpit'){
       if(!previewOrigin(env))return false
@@ -18,13 +31,13 @@ export async function sendJoinCode(email:string,code:string,id:string,env:NodeJS
     if(!key||!from|| (env.V3_EMAIL_TRANSPORT && env.V3_EMAIL_TRANSPORT!=='resend'))return false
     const {data,error}=await new Resend(key).emails.send({
       from,to:[email],subject,text,
-      html:`<div style="max-width:480px;margin:auto;font-family:Arial,sans-serif;color:#0d2046">
+      html:code?`<div style="max-width:480px;margin:auto;font-family:Arial,sans-serif;color:#0d2046">
         <div style="background:#070f2c;color:white;padding:22px;letter-spacing:4px">HIROMA DIGITAL</div>
         <h2>Verify your email</h2><p>Enter this code to complete your registration.</p>
         <div style="font-size:32px;letter-spacing:6px;font-weight:bold">${code}</div>
         <p>This code expires in 10 minutes. Never share it with anyone.</p>
-        <p>If you didn't request this code, you can ignore this email.</p></div>`
-    },{idempotencyKey:'join-'+id})
+        <p>If you didn't request this code, you can ignore this email.</p></div>`:undefined
+    },{idempotencyKey:keyId})
     return !error && Boolean(data?.id)
   } catch {return false}
 }

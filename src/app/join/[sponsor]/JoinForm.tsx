@@ -1,6 +1,7 @@
 'use client'
 import {useState,useEffect} from 'react'
 import {IDENTITY_DOCUMENT_TYPES} from '@/app/lib/identityDocumentInput'
+import UsernameBadge from '@/app/components/UsernameBadge'
 import {usernameBase} from '@/app/lib/v3JoinRules'
 
 const fields=[
@@ -10,6 +11,7 @@ const fields=[
   ['confirm','Confirm password','password']
 ]
 export default function JoinForm({sponsor}:{sponsor:string}) {
+  const [created,setCreated]=useState('')
   const [form,setForm]=useState<Record<string,string>>({})
   const [id,setId]=useState('')
   const [code,setCode]=useState('')
@@ -32,22 +34,35 @@ export default function JoinForm({sponsor}:{sponsor:string}) {
       const data=await response.json()
       if(!response.ok) setError(data.error)
       else if(data.id){setId(data.id);setLocalInbox(data.localInbox);setWait(60);setCode("")}
-      else {window.location.replace('/dashboard/reseller');return}
+      else if(data.username){setCreated(data.username);setForm({});setCode('')}
     }catch{setError('Unable to connect. Please try again.')}
     setBusy(false)
   }
+  if(created)return <dialog open aria-labelledby="success" className="static w-full space-y-5 text-center text-[#0d2046]">
+    <h1 id="success" className="text-2xl font-bold">Welcome to HIROMA!</h1>
+    <p>Your account is ready. Save your username for next time.</p>
+    <UsernameBadge username={created}/>
+    <p className="text-sm">You can also sign in with your verified email address.</p>
+    <button autoFocus onClick={()=>window.location.replace('/dashboard/reseller')} className="w-full rounded-xl bg-[#ebcb77] p-3 font-semibold">Continue to dashboard</button>
+  </dialog>
   return <form onSubmit={e=>{e.preventDefault();void submit()}} className="space-y-4">
-    <h1 className="text-2xl font-bold">{id?'Verify your email':'Create your free account'}</h1>
-    <p className="text-sm">Sponsored by <strong>@{sponsor}</strong> · No purchase or PIN required</p>
-    <p className="rounded-lg bg-amber-50 p-3 text-xs text-amber-900">Your sponsor is permanent. Check the username above before continuing. We use your ID number to check for duplicate accounts.</p>
     {id ? <>
-      <p>Enter the six-digit code for {form.email}. It expires in 10 minutes.</p>
+      <header className="space-y-3 text-center">
+        <div className="mx-auto grid size-14 place-items-center rounded-2xl bg-[#f0f2f8]">
+          <svg aria-hidden="true" width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6"><rect x="2" y="5" width="20" height="14" rx="3"/><path d="m3 7 9 6 9-6"/></svg>
+        </div>
+        <h1 className="text-2xl font-bold">Verify your email</h1>
+        <p className="text-sm text-slate-600">Enter the 6-digit code we sent to <strong className="block break-all text-[#0d2046]">{form.email}</strong></p>
+      </header>
       {localInbox&&<a className="block text-blue-700 underline" href="http://127.0.0.1:18025" target="_blank" rel="noreferrer">Open local test inbox</a>}
-      <label className="block">Email code<input autoComplete="one-time-code" inputMode="numeric" required pattern="[0-9]{6}" maxLength={6} value={code}
-        onChange={e=>setCode(e.target.value)} className="mt-1 block w-full rounded-lg border p-3"/></label>
-      <button type="button" className="block text-blue-800 disabled:text-slate-500" disabled={busy||wait>0} onClick={()=>void submit(true)}>{wait?'Resend code in '+wait+'s':'Resend code'}</button>
-      <button type="button" disabled={busy} onClick={()=>{setId('');setCode('');setError('')}}>Edit details</button>
+      <label className="block text-center text-sm">Verification code<input autoFocus autoComplete="one-time-code" inputMode="numeric" required pattern="[0-9]{6}" maxLength={6} value={code}
+        onChange={e=>setCode(e.target.value.replace(/\D/g,''))} className="mt-2 block w-full rounded-xl border border-slate-300 bg-slate-50 py-3 pl-[0.4em] text-center text-2xl font-semibold tracking-[0.4em]"/></label>
+      <p className="text-center text-xs text-slate-500">The code expires in 10 minutes.</p>
     </>:<>
+      <header className="space-y-1">
+        <h1 className="text-2xl font-bold">Create your free account</h1>
+        <p className="text-sm text-slate-600">Sponsored by <strong className="text-[#0d2046]">@{sponsor}</strong></p>
+      </header>
       <div className="grid gap-3 sm:grid-cols-2">{fields.map(([key,label,type])=>
         <label key={key} className={'text-xs font-medium '+(key==='email'?'sm:col-span-2':'')}>{label}
           {key==='documentType'?<select required disabled={busy} className="mt-1 block w-full rounded-lg border p-2.5 text-sm" value={form.documentType||''} onChange={e=>setForm({...form,documentType:e.target.value})}>
@@ -60,6 +75,7 @@ export default function JoinForm({sponsor}:{sponsor:string}) {
       <p className="text-xs">Use at least 10 characters. Suggested username <b>{usernameBase(form.first||'',form.middle||'',form.last||'')||'—'}</b>. A number is added only if taken.</p>
     </>}
     {error&&<p role="alert" className="text-sm text-red-700">{error}</p>}
-    <button disabled={busy} className="w-full rounded-xl bg-[#ebcb77] p-3 font-semibold">{busy?'Please wait…':id?'Verify & open my dashboard':'Send email code'}</button>
+    <button disabled={busy} className="w-full rounded-xl bg-[#ebcb77] p-3 font-semibold">{busy?'Please wait…':id?'Verify email':'Register'}</button>
+    {id&&<button type="button" className="block w-full text-center text-sm text-blue-800 disabled:text-slate-500" disabled={busy||wait>0} onClick={()=>void submit(true)}>{wait?'Resend code in '+wait+'s':'Resend code'}</button>}
   </form>
 }

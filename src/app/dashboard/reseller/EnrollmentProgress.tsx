@@ -1,16 +1,17 @@
 'use client'
+import UsernameBadge from '@/app/components/UsernameBadge'
 import AffiliateCard from './AffiliateCard'
 
 export type Progress = {bottles:number;goal:number;activated_at:string|null;v3:{link:string;directs:number;retail:number;loyalty:number;tier?:string|null;reseller:number}}
 
-export default function EnrollmentProgress({name,progress}:{name:string;progress:Progress}) {
+export default function EnrollmentProgress({name,username,progress}:{username:string;name:string;progress:Progress}) {
   const {bottles,goal,v3}=progress
   const srp=v3.retail
   const member=v3.loyalty
   const remaining=goal-bottles
   return <div className="mx-auto max-w-6xl space-y-5 py-2">
     <header className="flex flex-wrap items-center justify-between gap-2">
-      <h1 className="text-2xl font-bold tracking-tight">Welcome, {name.split(' ')[0]}!</h1>
+      <div><h1 className="text-2xl font-bold tracking-tight">Welcome, {name.split(' ')[0]}!</h1><UsernameBadge username={username}/></div>
       <span className="rounded-full bg-amber-100 px-3 py-1 text-xs font-semibold text-amber-900">{v3?.tier==='reseller'?'Business Reseller':v3?.tier==='dealer'?'Authorized Dealer':v3?(remaining?'Registered Member':'Loyalty Member'):'Activation in progress'}</span>
     </header>
     {v3?.tier==='reseller'&&<p>Approved reseller price · ₱{v3.reseller} per bottle</p>}
