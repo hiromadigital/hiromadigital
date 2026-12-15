@@ -5,7 +5,12 @@ export type RewardRow={
   affiliate:number; direct:number; pool:number; reversed:boolean
 }
 export type PoolMember={username:string;bottles:number;directs:number;shares:number;centavos:number}
+export type MonthlyReserve={
+  sold:number;affiliate_units:number;override_units:number;pool_units:number
+  affiliate:number;direct:number;pool:number;commissions:number;reserved:number
+}
 export type RewardReport={
+  monthly:MonthlyReserve
   members?:PoolMember[];qualified?:number;participants?:number;accumulated?:number
   entries:RewardRow[]; bottles:number; affiliate:number; direct:number; pool:number
   reversals:number; count:number; awarded:number; closed:boolean; shares:number
@@ -63,11 +68,21 @@ export function rewardQuery(stage:boolean,pool:boolean,month:string,page:number,
       Prisma.sql`SELECT false closed,0 awarded,0 shares`
   return Prisma.sql`
     WITH period AS (SELECT ${month+'-01'}::date start_day), source AS (${source}),
-    filtered AS (
+    monthly_sales AS (
       SELECT src.* FROM source src CROSS JOIN period
       WHERE occurred>=start_day::timestamp AT TIME ZONE 'Asia/Manila'
         AND occurred<(start_day+interval '1 month') AT TIME ZONE 'Asia/Manila'
-        AND ${pool?Prisma.sql`pool>0`:Prisma.sql`direct+affiliate>0`}
+    ), monthly AS (
+      SELECT coalesce(sum(units),0) sold,
+        coalesce(sum(units) FILTER(WHERE affiliate>0),0) affiliate_units,
+        coalesce(sum(units) FILTER(WHERE direct>0),0) override_units,
+        coalesce(sum(units) FILTER(WHERE pool>0),0) pool_units,
+        coalesce(sum(affiliate),0) affiliate,coalesce(sum(direct),0) direct,coalesce(sum(pool),0) pool,
+        coalesce(sum(affiliate+direct),0) commissions,
+        coalesce(sum(affiliate+direct+pool),0) reserved
+      FROM monthly_sales WHERE NOT reversed
+    ), filtered AS (
+      SELECT * FROM monthly_sales WHERE ${pool?Prisma.sql`pool>0`:Prisma.sql`direct+affiliate>0`}
     ), totals AS (
       SELECT count(*) count,count(*) FILTER(WHERE reversed) reversals,
         coalesce(sum(units) FILTER(WHERE NOT reversed),0) bottles,
@@ -81,6 +96,6 @@ export function rewardQuery(stage:boolean,pool:boolean,month:string,page:number,
       FROM filtered f JOIN users s ON s.id=f.sponsor_id JOIN users b ON b.id=f.buyer_id
       ORDER BY occurred DESC,ref DESC LIMIT 20 OFFSET ${(page-1)*20}
     )
-    SELECT to_jsonb(totals)||to_jsonb(awards)||jsonb_build_object('entries',coalesce(
-      (SELECT jsonb_agg(entries ORDER BY occurred DESC,ref DESC) FROM entries),'[]'::jsonb)) report FROM totals,awards`
+    SELECT to_jsonb(totals)||to_jsonb(awards)||jsonb_build_object('monthly',to_jsonb(monthly),'entries',coalesce(
+      (SELECT jsonb_agg(entries ORDER BY occurred DESC,ref DESC) FROM entries),'[]'::jsonb)) report FROM totals,awards,monthly`
 }

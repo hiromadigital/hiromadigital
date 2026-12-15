@@ -4,7 +4,7 @@ import prisma from '@/app/lib/prisma'
 import {getCurrentUser} from '@/app/lib/auth'
 import Refresh from './Refresh'
 import {previewOrigin,settlementOrigin} from '@/app/lib/v3Stage'
-import {rewardQuery,type RewardReport} from '@/app/lib/v3RewardReport'
+import {rewardQuery,type MonthlyReserve,type RewardReport} from '@/app/lib/v3RewardReport'
 
 export type Filters=Promise<{month?:string;page?:string;members?:string}>
 const pesos=(n:number)=>n.toLocaleString('en-PH',{style:'currency',currency:'PHP'})
@@ -27,10 +27,7 @@ export default async function Rewards({pool,searchParams}:{pool:boolean;searchPa
   const report=ready.journal||simulation?(await prisma.$queryRaw<{report:RewardReport}[]>(rewardQuery(simulation,pool,month,page,live,memberPage)))[0].report:null
   const path='/dashboard/admin/network/'+(pool?'pool':'override')
   const link=(n:number,m=memberPage)=>path+'?month='+month+'&page='+n+'&members='+m
-  const cards=live&&pool?[
-    ['Monthly contributions',report?.pool],['All-time contributions',report?.accumulated],
-    ['Estimated value per share',report?.shares?report.pool/report.shares:undefined]
-  ] as const:pool?[
+  const cards=pool?[
     ['Net contributions',report?.pool],['Allocated to members',simulation?report?.awarded:undefined],
     [simulation?'Unallocated pool':'Reserved for monthly review',report?report.pool-report.awarded:undefined]
   ] as const:[
@@ -44,11 +41,11 @@ export default async function Rewards({pool,searchParams}:{pool:boolean;searchPa
         <button className="rounded-lg bg-[#0d2046] px-4 text-sm font-semibold text-white">Show</button></form>
     </header>
     {live&&<Refresh/>}
-    <section className="grid gap-3 sm:grid-cols-3">
+    {live&&report?<ReserveSummary data={report.monthly}/>:<section className="grid gap-3 sm:grid-cols-3">
       {cards.map(([title,value],i)=><div key={title} className={'rounded-2xl p-5 shadow-sm '+(i?'border border-slate-200 bg-white':'bg-[#0d2046] text-white')}>
         <p className="text-sm">{title}</p><strong className="mt-2 block text-2xl">{value===undefined?'—':pesos(value)}</strong>
       </div>)}
-    </section>
+    </section>}
     {!report?<div role="status" className="rounded-xl bg-amber-50 p-4 text-sm">V3 settlement records are unavailable on this database. No live funds are shown.</div>:<>
       <div className="rounded-xl border border-blue-100 bg-blue-50 p-4 text-sm">
         {pool?<><b>{!simulation?'Monthly payouts disabled':report.closed?'Month closed':'Month open'}</b> · {simulation?report.shares+' qualified shares · ':''}New qualifying repeat bottles contribute ₱10 each. Unallocated funds are reserved for the pool.</>:
@@ -58,6 +55,10 @@ export default async function Rewards({pool,searchParams}:{pool:boolean;searchPa
       {live&&pool&&<section className="rounded-2xl border border-slate-200 bg-white shadow-sm">
         <div className="space-y-2 p-5">
           <h2 className="text-lg font-bold">Projected monthly distribution</h2>
+          <div className="flex flex-wrap gap-x-6 gap-y-2 text-sm">
+            <span>All-time contributions <b>{pesos(report.accumulated??0)}</b></span>
+            <span>Estimated value per share <b>{report.shares?pesos(report.pool/report.shares):'—'}</b></span>
+          </div>
           <p className="text-sm">{report.qualified} of {report.participants} active resellers qualified · {report.shares} total shares</p>
           <p className="text-sm text-slate-600">The first 10 verified bottles from direct referrals qualify an approved reseller each month. Each additional bottle earns one projected share. Only purchases verified after approval count. Estimates use current account status.</p>
           {!report.shares&&<p className="text-sm font-semibold text-amber-800">No shares yet. The full monthly amount remains reserved.</p>}
@@ -76,14 +77,15 @@ export default async function Rewards({pool,searchParams}:{pool:boolean;searchPa
       </section>}
       <section className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
         <div className="flex flex-wrap justify-between gap-2 p-5"><h2 className="font-bold">Transaction history</h2>
-          <span className="text-sm text-slate-600">{report.bottles} net bottles · {report.count} receipts · {report.reversals} reversed</span></div>
+          <span className="text-sm text-slate-600">{report.bottles} {pool?'pool-eligible':'credited'} bottles · {report.count} receipts · {report.reversals} reversed</span></div>
         <div className="overflow-auto"><table className="w-full text-left text-sm">
-          <thead className="bg-slate-50 text-xs text-slate-600"><tr>{['Receipt · PHT','Outlet','Buyer','Direct sponsor','Bottles',pool?'Contribution':'Credit','Status'].map(h=><th className="whitespace-nowrap p-4" key={h}>{h}</th>)}</tr></thead>
+          <thead className="bg-slate-50 text-xs text-slate-600"><tr>{['Receipt · PHT','Outlet','Buyer','Direct sponsor','Bottles',pool?'Contribution':'Credit',...(live?['Total reserved']:[]),'Status'].map(h=><th className="whitespace-nowrap p-4" key={h}>{h}</th>)}</tr></thead>
           <tbody>{report.entries.map(r=><tr key={r.ref} className="border-t border-slate-100">
             <td className="p-4"><details><summary className="cursor-pointer whitespace-nowrap">{r.stamp}</summary><code className="text-xs">{r.ref}</code></details></td>
             <td className="p-4">{r.outlet}</td><td className="p-4">@{r.buyer}</td><td className="p-4">@{r.sponsor}</td><td className="p-4">{r.units}</td>
             <td className="p-4"><strong className={r.reversed?'line-through':''}>{pesos(pool?r.pool:r.direct+r.affiliate)}</strong>
-              <small className="block">{pool?'Pool':r.affiliate?'Affiliate':'Override'}</small></td>
+              <small className="block whitespace-nowrap">{pool?'Pool':r.affiliate?'Affiliate':'Override'} · {r.units} × {pesos((pool?r.pool:r.direct+r.affiliate)/r.units)}</small></td>
+            {live&&<td className="p-4 font-semibold">{pesos(r.affiliate+r.direct+r.pool)}</td>}
             <td className="p-4"><span className={r.reversed?'text-red-700':'text-emerald-700'}>{r.reversed?'Reversed':pool?'Funded':'Credited'}</span></td>
           </tr>)}</tbody></table></div>
         {!report.entries.length&&<p className="p-8 text-center text-sm text-slate-500">No transactions on this page.</p>}
@@ -92,4 +94,34 @@ export default async function Rewards({pool,searchParams}:{pool:boolean;searchPa
       </section>
     </>}
   </main>
+}
+
+function ReserveSummary({data:m}:{data:MonthlyReserve}){
+  const count=(n:number)=>n.toLocaleString('en-PH')
+  const lines=[
+    ['Affiliate credits',m.affiliate_units,50,m.affiliate],
+    ['Sponsorship overrides',m.override_units,10,m.direct],
+    ['Nationwide pool',m.pool_units,10,m.pool],
+  ] as const
+  return <section aria-label="Monthly bottle sales and reserves" className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
+    <div className="grid gap-5 bg-[#0d2046] p-5 text-white sm:grid-cols-3">
+      {[
+        ['Verified bottles sold',count(m.sold),'V3 member sales this month'],
+        ['Expected commissions',pesos(m.commissions),'Affiliate credits + overrides'],
+        ['Total reserved',pesos(m.reserved),'Commissions + nationwide pool'],
+      ].map(([label,value,detail])=><div key={label}>
+        <p className="text-sm">{label}</p>
+        <strong className="my-1 block break-words text-2xl tabular-nums">{value}</strong>
+        <p className="text-xs text-blue-100">{detail}</p>
+      </div>)}
+    </div>
+    <div className="grid divide-y divide-slate-200 sm:grid-cols-3 sm:divide-x sm:divide-y-0">
+      {lines.map(([label,units,rate,amount])=><div key={label} className="p-5">
+        <h2 className="text-sm font-semibold">{label}</h2>
+        <p className="mt-1 text-sm text-slate-600">{count(units)} {units===1?'bottle':'bottles'} × ₱{rate}</p>
+        <strong className="mt-1 block text-xl tabular-nums">{pesos(amount)}</strong>
+      </div>)}
+    </div>
+    <p className="border-t border-slate-100 px-5 py-3 text-xs text-slate-600">Each qualifying repeat bottle counts once in sales and reserves ₱20 in total, split equally between the sponsor and the pool. These figures show allocations before payouts.</p>
+  </section>
 }
