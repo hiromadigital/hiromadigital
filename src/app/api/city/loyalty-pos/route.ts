@@ -31,9 +31,10 @@ export async function POST(req:Request){
       FROM inventory i JOIN products p ON p.id=i.product_id WHERE owner_id=${owner}
       AND i.quantity>i.reserved_quantity AND p.is_active AND p.type='physical'
       AND p.id IN ('preview_apollo','preview_hades','preview_circe','preview_athena') ORDER BY p.name`
+    const [wallet]=owner==='preview_tacloban'?await prisma.$queryRaw<{balance:number}[]>`SELECT pesos::float8 balance FROM v3_city_balance WHERE owner_id=${owner}`:[]
     const proof=await issueWalkInScanProof(prisma,owner,member.id)
     return Response.json({username:member.username,member_id:member.member_id,count:member.count,
-      ...posTerms(member.count),stock,proof:proof.token,outlet},{headers:{'Cache-Control':'no-store'}})
+      balance:wallet?.balance,...posTerms(member.count),stock,proof:proof.token,outlet},{headers:{'Cache-Control':'no-store'}})
   }
   const {proof,product,quantity,price,memberId}=body??{}
   if(body?.step!=='complete'||body.paidAndHandedOver!==true||typeof proof!=='string'||!/^[\w-]{43}$/.test(proof)
@@ -77,6 +78,7 @@ export async function POST(req:Request){
     })
     return Response.json(result)
   }catch(e){
+    if(e instanceof Error&&e.message.includes('V3_INSUFFICIENT_LOAD'))return fail('Insufficient City load. Request load before completing this sale.')
     if(e instanceof Conflict)return fail(e.message)
     return fail('Check purchase history and current stock before retrying. Your scan may have expired.')
   }

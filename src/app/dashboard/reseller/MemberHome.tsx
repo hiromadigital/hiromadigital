@@ -208,7 +208,7 @@ export default function MemberHome({name,mobile,username,progress,logout}:{name:
           {page==='guide'&&<section className={card}>{[
             ['How do I qualify for loyalty pricing?', 'Five verified bottles unlock ₱'+v.loyalty+' from bottle six. Payment and fulfillment must both be confirmed.'],
             ['When do I earn affiliate rewards?', 'Earn ₱50 for each of your direct referral’s first five verified ₱249 bottles, up to ₱250 per buyer. Your own purchases unlock your balance at five bottles.'],
-            ['What happens from bottle six?', 'Each qualifying repeat bottle earns the original sponsor ₱10 and adds ₱5 to the nationwide pool. A reseller upgrade preserves sponsorship. Wholesale orders are excluded pending review.'],
+            ['What happens from bottle six?', 'Each qualifying repeat bottle earns the original sponsor ₱10 and adds ₱10 to the nationwide pool. A reseller upgrade preserves sponsorship. Wholesale orders are excluded pending review.'],
             ['How do I order?', 'Choose a pickup partner or delivery from Hiroma Main. Select an available scent and quantity.'],
             ['Can I share my link now?', 'Yes. Your sponsor link is available immediately. Registration earns no commission.']
           ].map(([q,a])=><details key={q} className="border-b py-4"><summary className="cursor-pointer font-semibold">{q}</summary><p className="mt-3">{a}</p></details>)}</section>}

@@ -13,6 +13,6 @@ export function posTerms(count:number){
 }
 
 export type PosQuote={
-  username:string; member_id:string; count:number; price:number; limit:number; proof:string; outlet:string
+  balance?:number; username:string; member_id:string; count:number; price:number; limit:number; proof:string; outlet:string
   stock:{id:string;name:string;available:number}[]
 }

@@ -187,10 +187,11 @@ function Sidebar({
   const visibleNavItems = navItems
     .map((group) => ({
       ...group,
-      items: group.items.filter((item) => {
+      items: group.items.map(item=>user?.v3_preview && item.href==='/dashboard/admin/load'
+        ? {...item,href:'/dashboard/admin/loyalty-wallet',label:'Load Management'} : item).filter((item) => {
         if (!user) return false
         if (user.v3_preview && (item.children?.some(child => retiredPage(child.href)) || (item.href && retiredPage(item.href)))) return false
-        if (item.href==='/dashboard/admin/load') return !user.is_staff && !user.is_admin_delegate
+        if (item.href==='/dashboard/admin/load'||item.href==='/dashboard/admin/loyalty-wallet') return !user.is_staff && !user.is_admin_delegate
         if (!user.is_staff && !user.is_admin_delegate) return true
         if ('children' in item) return false
         if (user.is_admin_delegate) return canDelegateAccess(item.href, 'GET')
@@ -203,6 +204,13 @@ function Sidebar({
       }),
     }))
     .filter((group) => group.items.length > 0)
+    .map(group => {
+      if (process.env.NODE_ENV !== 'development' || group.section !== 'Network') return group
+      return { section: 'Network', items: [{
+        label: 'Network Management', icon: '🔗',
+        children: [{ label: 'Sponsorship Network', href: '/dashboard/admin/network/connections' }],
+      }] }
+    })
 
   return (
     <div
@@ -238,9 +246,9 @@ function Sidebar({
       >
         {visibleNavItems.map((group) => (
           <div key={group.section} className="mb-3">
-            <p className="text-white/30 text-xs font-medium tracking-widest uppercase px-2 py-1">
+            {!(process.env.NODE_ENV === "development" && group.section === "Network") && <p className="text-white/30 text-xs font-medium tracking-widest uppercase px-2 py-1">
               {group.section}
-            </p>
+            </p>}
             {group.items.map((item) => {
               if ('children' in item) {
                 const active = item.children.some((child) => isActive(child.href))
@@ -259,7 +267,7 @@ function Sidebar({
                       }`}
                     >
                       <span className="text-base">{item.icon}</span>
-                      <span className="flex-1">{item.label}</span>
+                      <span className={item.label==="Network Management"?"flex-1 text-xs":"flex-1"}>{item.label}</span>
                       <span
                         className={`text-xs transition-transform ${expanded ? 'rotate-180' : ''}`}
                       >
@@ -454,7 +462,7 @@ export default function AdminLayout({
     router.push('/login')
   }
 
-  const currentLabel =
+  const currentLabel = pathname === '/dashboard/admin/loyalty-wallet' ? 'Load Management' : pathname === '/dashboard/admin/network/connections' ? 'Sponsorship Network' :
     navItems
       .flatMap((g) => g.items)
       .find((i) =>

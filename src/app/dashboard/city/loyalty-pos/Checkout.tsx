@@ -34,6 +34,8 @@ export default function Checkout(){
   const [error,setError]=useState('')
   const [busy,setBusy]=useState(false)
   const [receipt,setReceipt]=useState('')
+  const debit=quote?.balance===undefined?0:(quote.price-199)*quantity
+  const short=quote?.balance!==undefined&&quote.balance<debit
   const available=quote?.stock.find(s=>s.id===product)?.available??0
   async function send(complete=false){
     if(busy)return
@@ -64,6 +66,8 @@ export default function Checkout(){
         <button className={button} disabled={busy||camera||!lookup.trim()}>Verify member</button></div>
       </form>:<>
         <p className="text-sm">{quote.outlet}</p>
+        {quote.balance!==undefined&&<aside className="rounded-xl bg-slate-100 p-4">Test load ₱{quote.balance} · Deduction ₱{debit}
+          {short&&<p role="alert" className="text-red-700">Insufficient load. Request ₱{debit-quote.balance} more in City load wallet or reduce the quantity.</p>}</aside>}
         <h2 className="text-xl font-bold">@{quote.username} · {quote.member_id}</h2>
         <p>{Math.min(quote.count,5)}/5 verified · {quote.count>=5?'Loyalty member':'Registered member'}</p>
         {quote.stock.length?<label className="block">Scent<select className={input} disabled={busy} value={product} onChange={e=>{setProduct(e.target.value);setQuantity(1)}}>
@@ -73,7 +77,7 @@ export default function Checkout(){
         {quote.count<5&&<p className="text-sm">Up to {quote.limit} at ₱{quote.price}. Start a new receipt for bottles at the loyalty price.</p>}
         {product&&<p className="text-lg font-semibold">Total · ₱{quote.price*quantity}</p>}
         <div className="flex flex-wrap gap-3"><button disabled={busy} onClick={()=>{setQuote(undefined);setError('')}}>Back</button>
-        <button className={button} disabled={!product||busy} onClick={()=>void send(true)}>Confirm test payment & handover</button></div>
+        <button className={button} disabled={!product||busy||short} onClick={()=>void send(true)}>Confirm test payment & handover</button></div>
       </>}
       {error&&<p role="alert" className="text-red-700">{error}</p>}
     </section>
