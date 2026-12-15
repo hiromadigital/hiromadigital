@@ -1,6 +1,6 @@
 import {createHash} from 'node:crypto'
 import type {Prisma} from '@prisma/client'
-import {launchPrices} from '@/app/lib/catalogRules'
+import {perfumes,perfumeTarget as target} from '@/app/lib/catalogRules'
 import { NextRequest, NextResponse } from 'next/server'
 import { latestDraft as latest } from '@/app/lib/v3MembershipStore'
 import { getCurrentUser } from '@/app/lib/auth'
@@ -69,8 +69,6 @@ export async function POST(req:NextRequest) {
   })
 }
 
-const perfumes=['APHRODITE','APOLLO','ATHENA','CALLIOPE','CIRCE','CLIO','CRONUS','HADES','HERMES','KRATOS','POSEDION','TYPHON','VESTA','VICTORIA','ZEPHYRUS']
-const target={...launchPrices,branch_price:launchPrices.cost_price}
 async function catalog(tx:Pick<Prisma.TransactionClient,'product'>){
   const rows=await tx.product.findMany({
     where:{name:{in:perfumes},type:'physical',is_active:true},

@@ -1,7 +1,8 @@
 'use client'
 
 import { useState, useEffect, useCallback } from 'react'
-import {launchPrices,pricingIssue} from '@/app/lib/catalogRules'
+import {proposedPrices} from '@/app/lib/v3Membership'
+import {isV3Perfume,matchesPerfumePrices,launchPrices,pricingIssue} from '@/app/lib/catalogRules'
 import PerfumePrices from './PerfumePrices'
 import V3Pricing from './V3Pricing'
 import Pagination, { PaginationMeta } from "@/app/components/ui/Pagination"
@@ -101,19 +102,25 @@ export default function ProductsPage() {
   const linked=editProduct?.starter_ids || []
   const prices={price:Number(form.srp),reseller_price:Number(form.reseller_price),city_price:Number(form.city_price),cost_price:Number(form.cost_price)}
   const changing=!!editProduct && (Object.entries(prices).some(([k,v])=>Number(editProduct[k as keyof Product])!==v) || Number(editProduct.branch_price)!==Number(form.branch_price))
+  const perfume=!!editProduct && isV3Perfume(editProduct)
+  const [usePreset,setUsePreset]=useState(false)
   const issue=linked.length ? pricingIssue(prices) : null
   const openCreate = () => {
     setSecurityPin(''); setConfirmed(false)
     setEditProduct(null)
+    setUsePreset(false)
     setForm({ name: '', barcode: '', description: '', type: 'physical', srp: String(launchPrices.price), cost_price: String(launchPrices.cost_price), regional_price: '', provincial_price: '', city_price: String(launchPrices.city_price), branch_price: String(launchPrices.cost_price), reseller_price: String(launchPrices.reseller_price), image_url: '', pu_value: '1', binary_eligible: true })
     setFormError('')
     setFormSuccess('')
     setShowForm(true)
   }
 
+  const v3Fields={srp:String(proposedPrices.retail),reseller_price:String(proposedPrices.reseller),
+    city_price:String(proposedPrices.city),cost_price:String(proposedPrices.cost),branch_price:String(proposedPrices.cost)}
   const openEdit = (p: Product) => {
     setSecurityPin(''); setConfirmed(false)
     setEditProduct(p)
+    setUsePreset(isV3Perfume(p))
     setForm({
       name:             p.name,
       barcode:          p.barcode || '',
@@ -129,6 +136,7 @@ export default function ProductsPage() {
       pu_value:         String(p.pu_value || 0),
       binary_eligible:  p.binary_eligible ?? true,
       image_url:        p.image_url         || '',
+      ...(isV3Perfume(p)?v3Fields:{}),
     })
     setFormError('')
     setFormSuccess('')
@@ -151,11 +159,19 @@ export default function ProductsPage() {
     const url    = '/api/admin/products'
     const method = editProduct ? 'PATCH' : 'POST'
 
+    const changes=usePreset&&editProduct ? Object.fromEntries(Object.entries(form).filter(([key,value])=>{
+      if(key==='srp'||key in v3Fields)return true
+      const saved=editProduct[key as keyof Product]
+      if(key==='regional_price'||key==='provincial_price')return false
+      if(key==='pu_value')return Number(saved??0)!==Number(value)
+      return (saved??'')!==value
+    })) : {...form,pu_value:form.binary_eligible?'1':form.pu_value}
+    if(usePreset&&editProduct&&form.binary_eligible&&!editProduct.binary_eligible)changes.pu_value='1'
     const res = await fetch(url, {
       method,
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ ...(editProduct && { id: editProduct.id, securityPin, starterIdsConfirmed:linked,
-        expectedPrices:{price:editProduct.price,city_price:editProduct.city_price,cost_price:editProduct.cost_price,reseller_price:editProduct.reseller_price,branch_price:editProduct.branch_price} }), ...form, pu_value: form.binary_eligible ? '1' : form.pu_value }),
+        expectedPrices:{price:editProduct.price,city_price:editProduct.city_price,cost_price:editProduct.cost_price,reseller_price:editProduct.reseller_price,branch_price:editProduct.branch_price} }), ...changes }),
     })
     setSecurityPin('')
     const data = await res.json()
@@ -305,8 +321,9 @@ export default function ProductsPage() {
                 <p className="text-[10px] text-gray-400">Reseller: ₱{Number(p.reseller_price).toLocaleString()}</p>
                 {p.type === 'physical' && <button type="button" onClick={e=>{
                   e.stopPropagation()
-                  setPricingProduct(p)
-                }} className="text-xs font-semibold text-blue-700 underline">V3 pricing</button>}
+                  if(isV3Perfume(p))openEdit(p)
+                  else setPricingProduct(p)
+                }} className="text-xs font-semibold text-blue-700 underline">{isV3Perfume(p)&&matchesPerfumePrices(p)?'V3 prices applied':'V3 pricing'}</button>}
               </div>
               {/* PU & Binary */}
               <div className="space-y-1">
@@ -423,15 +440,45 @@ export default function ProductsPage() {
                 </select>
               </div>
 
-              {/* Price points */}
               <div className="bg-[#F0F2F8] rounded-xl p-3 space-y-3">
+                {perfume&&editProduct&&<div className="space-y-3">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <h3 className="font-bold text-[#0d2046]">V3 membership pricing</h3>
+                    <button type="button" className="text-xs font-semibold underline" onClick={()=>{
+                      setSecurityPin('');setConfirmed(false)
+                      setForm({...form,...(usePreset?{srp:String(editProduct.price),reseller_price:String(editProduct.reseller_price),
+                        cost_price:String(editProduct.cost_price),branch_price:String(editProduct.branch_price),city_price:String(editProduct.city_price)}:v3Fields)})
+                      setUsePreset(!usePreset)
+                    }}>{usePreset?'Keep saved prices':'Use V3 prices'}</button>
+                  </div>
+                  {usePreset&&<>
+                    <p className="rounded-lg bg-[#0d2046] p-3 text-xs text-white">{changing?'V3 prices are ready to apply. Enter your Admin Security PIN and update this product to save.':'The catalog matches V3 pricing.'}</p>
+                    <div className="grid grid-cols-2 gap-3">
+                      {([
+                        ['Walk-in & registered',proposedPrices.retail,editProduct.price],
+                        ['Loyalty member',proposedPrices.loyalty,null],
+                        ['Business reseller',proposedPrices.reseller,editProduct.reseller_price],
+                        ['Authorized dealer',proposedPrices.dealer,null],
+                        ['City distributor',proposedPrices.city,editProduct.city_price],
+                        ['HQ & branch cost',proposedPrices.cost,editProduct.cost_price],
+                      ] as const).map(([label,value,current])=><div key={label} className="rounded-lg bg-white p-3">
+                        <p className="text-xs font-medium text-slate-700">{label}</p>
+                        <strong className="text-lg text-[#0d2046]">₱{value}</strong>
+                        <p className="text-xs text-slate-600">{current===null?'V3 checkout rule':Number(current)===value?'Saved':'Saved ₱'+Number(current)}</p>
+                      </div>)}
+                    </div>
+                    {Number(editProduct.branch_price)!==Number(editProduct.cost_price)&&<p className="text-xs">Saved Branch price ₱{Number(editProduct.branch_price)} → ₱{proposedPrices.cost}</p>}
+                    <p className="text-xs leading-5">Loyalty starts at bottle six. Dealer pricing requires approval. These two rates require V3 checkout. Regional and provincial prices stay unchanged.</p>
+                  </>}
+                </div>}
+                {!usePreset&&<>
                 <div className="flex items-center justify-between">
                   <p className="text-xs font-medium text-[#0D1B3E]">Price Points</p>
                   {form.type==='physical' && <button type="button" className="text-xs font-semibold underline" onClick={()=>{
                     setConfirmed(false)
                     setForm({...form,srp:String(launchPrices.price),reseller_price:String(launchPrices.reseller_price),
                       city_price:String(launchPrices.city_price),cost_price:String(launchPrices.cost_price),branch_price:String(launchPrices.cost_price)})
-                  }}>Use V2 launch prices</button>}
+                  }}>Use launch prices</button>}
                 </div>
                 <div className="grid grid-cols-2 gap-3">
                   {[
@@ -465,6 +512,7 @@ export default function ProductsPage() {
                     </div>
                   ))}
                 </div>
+                </>}
                 {!!linked.length && <div className="mt-3 space-y-1 rounded-xl bg-slate-100 p-3 text-sm">
                   <strong>Starter · {linked.length} linked scents</strong>
                   {issue ? <p role="alert">{issue}</p> : <>
@@ -553,7 +601,7 @@ export default function ProductsPage() {
                   disabled={formLoading}
                   className="flex-1 bg-[#C9A84C] text-[#0D1B3E] font-semibold text-sm rounded-lg py-2.5 hover:bg-[#E8C96A] transition-colors disabled:opacity-60"
                 >
-                  {formLoading ? 'Saving...' : editProduct ? 'Update product' : 'Add product'}
+                  {formLoading ? 'Saving...' : editProduct ? (usePreset&&changing?'Apply V3 prices & update':'Update product') : 'Add product'}
                 </button>
               </div>
 

@@ -28,7 +28,7 @@ export default function PerfumePrices({reload}:{reload:()=>void}){
   {!review&&<button className="rounded-lg bg-[#0d2046] px-4 py-3 font-semibold text-white" disabled={busy} onClick={()=>void request()}>Review V3 perfume prices</button>}
   {review&&<form onSubmit={e=>{e.preventDefault();void request(e.currentTarget)}}>
    <h2 className="text-lg font-bold">V3 perfume prices · {review.rows.length} products</h2>
-   <p className="my-2">This changes catalog prices across all outlets. Stock and previous receipts stay unchanged. Loyalty pricing of ₱{proposedPrices.loyalty} from bottle six requires V3 checkout.</p>
+   <p className="my-2">This changes catalog prices across all outlets. Stock and previous receipts stay unchanged. Loyalty member ₱{proposedPrices.loyalty} from bottle six and authorized dealer ₱{proposedPrices.dealer} require V3 checkout.</p>
    <div className="overflow-auto"><table className="w-full text-right text-xs">
     <thead><tr>{['Perfume','Retail','Reseller','City','Cost','Branch'].map(label=><th className="p-2 first:text-left" key={label}>{label}</th>)}</tr></thead>
     <tbody>{review.rows.map(row=><tr key={row.id} className="border-t"><th className="p-2 text-left">{row.name}</th>{keys.map(k=><td key={k} className="whitespace-nowrap p-2">{Number(row[k])!==review.target[k]&&<span className="text-slate-500">₱{Number(row[k])} → </span>}₱{review.target[k]}</td>)}</tr>)}</tbody>

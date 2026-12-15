@@ -1,4 +1,14 @@
-export const launchPrices = {price:249,reseller_price:199,city_price:179,cost_price:110}
+import {proposedPrices as v3} from './v3Membership'
+
+export const perfumes=['APHRODITE','APOLLO','ATHENA','CALLIOPE','CIRCE','CLIO','CRONUS','HADES','HERMES','KRATOS','POSEDION','TYPHON','VESTA','VICTORIA','ZEPHYRUS']
+export const launchPrices = {price:v3.retail,reseller_price:v3.reseller,city_price:v3.city,cost_price:v3.cost}
+export const perfumeTarget = {...launchPrices,branch_price:v3.cost}
+export function isV3Perfume(p:{type:string;name:string}){
+  return p.type==='physical' && perfumes.includes(p.name)
+}
+export function matchesPerfumePrices(p:typeof perfumeTarget){
+  return (Object.keys(perfumeTarget) as (keyof typeof perfumeTarget)[]).every(key=>Number(p[key])===perfumeTarget[key])
+}
 
 export function pricingIssue(p:typeof launchPrices) {
   if (Object.values(p).some(v=>!Number.isSafeInteger(v)||v<1||v>1000000))
