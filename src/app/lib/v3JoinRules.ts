@@ -9,6 +9,10 @@ export function mobileNumber(input:string) {
   return /^09\d{9}$/.test(local) ? local : ''
 }
 
+export function validJoinEmail(email:string) {
+  return email.length<=254 && /^[^@\s<>,;]+@[^@\s<>,;]+\.[^@\s<>,;]+$/.test(email)
+}
+
 export function parseApplicant(body:Record<string,unknown>) {
   const field=(k:string)=>typeof body?.[k]==='string' ? body[k].trim().replace(/\s+/g,' ') : ''
   const first=field('first'), middle=field('middle'), last=field('last'), suffix=field('suffix')
@@ -17,7 +21,7 @@ export function parseApplicant(body:Record<string,unknown>) {
     throw Error('Enter your first and last name.')
   const base=usernameBase(first,middle,last)
   if (base.length<2) throw Error('Use at least two letters from A to Z in your name.')
-  if (!mobile || email.length>254 || !/^[^@\s<>,;]+@[^@\s<>,;]+\.[^@\s<>,;]+$/.test(email))
+  if (!mobile || !validJoinEmail(email))
     throw Error('Enter a valid email and Philippine mobile number.')
   if (typeof body.password!=='string' || body.password.trim().length<10 || Buffer.byteLength(body.password)>72 ||
       body.password!==body.confirm) throw Error('Use matching passwords with at least 10 characters and at most 72 bytes.')

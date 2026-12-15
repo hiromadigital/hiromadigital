@@ -3,8 +3,6 @@
 import { useState, useEffect, useRef } from 'react'
 import { MembershipContext } from './MembershipContext'
 import Activation,{type Progress} from './Activation'
-import MemberCard from './digital-id/MemberCard'
-import EnrollmentProgress from './EnrollmentProgress'
 import MemberHome from './MemberHome'
 import Link from 'next/link'
 import Image from 'next/image'
@@ -333,7 +331,6 @@ export default function ResellerLayout({ children }: { children: React.ReactNode
 
   const themedDashboard = theme !== 'default'
 
-  const [showId,setShowId]=useState(false)
   const [loadError,setLoadError]=useState(false)
   const pending=!!user?.activation && !user.activation.activated_at
   const limited=!user || pending
@@ -373,15 +370,7 @@ export default function ResellerLayout({ children }: { children: React.ReactNode
           : pathname.startsWith(i.href)
       )?.label || (pathname === '/dashboard/reseller/notifications' ? 'Notifications' : 'Dashboard')
 
-  if(user?.activation?.v3 && !user.activation.v3.preview) return <div className="min-h-screen bg-slate-100 text-[#0d2046]">
-    <header className="flex flex-wrap items-center gap-4 bg-[#070f2c] px-5 py-4 text-sm text-white">
-      <strong className="mr-auto tracking-widest">HIROMA DIGITAL</strong>
-      <span>@{user.username}</span>
-      <button className="text-amber-200" onClick={()=>setShowId(!showId)}>{showId?'My progress':'Digital ID'}</button>
-      <button onClick={handleLogout}>Sign out</button>
-    </header>
-    <main className="p-4 sm:p-8">{showId?<MembershipContext.Provider value={user.activation}><MemberCard/></MembershipContext.Provider>:<EnrollmentProgress username={user.username} name={user.full_name} progress={{...user.activation,v3:user.activation.v3}}/>}</main>
-  </div>
+
 
   if(user?.activation?.v3) return <MemberHome name={user.full_name} mobile={user.mobile??''} username={user.username} progress={user.activation} logout={handleLogout}/>
 

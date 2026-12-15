@@ -4,15 +4,23 @@ import {createHmac,randomInt,randomUUID} from 'node:crypto'
 import {NextRequest, NextResponse} from 'next/server'
 import {hashPassword,setAuthCookie,signToken} from '@/app/lib/auth'
 import {createRequiredAuditLog,getClientInfo} from '@/app/lib/auditLog'
-import {consumeLoginAllowance} from '@/app/lib/loginRateLimit'
+import {consumeLoginAllowance,allowRegistrationLookup} from '@/app/lib/loginRateLimit'
 import {generateMemberId} from '@/app/lib/memberId'
 import prisma from '@/app/lib/prisma'
 import {joinOrigin,findSponsor} from '@/app/lib/v3Join'
-import {parseApplicant} from '@/app/lib/v3JoinRules'
+import {parseApplicant,validJoinEmail} from '@/app/lib/v3JoinRules'
 import {hashIdentityDocument} from '@/app/lib/identityDocument'
 
 const fail=(error:string,status=400)=>NextResponse.json({error},{status})
 class RegistrationError extends Error {}
+
+async function emailTaken(email:string) {
+  const [row]=await prisma.$queryRaw<{taken:boolean}[]>`
+    SELECT EXISTS(SELECT FROM users WHERE lower(trim(email))=${email})
+      OR EXISTS(SELECT FROM v3_referrals WHERE verified_email=${email}) AS taken`
+  return row.taken
+}
+const emailConflict=()=>NextResponse.json({field:'email',error:'Email is already in use.'},{status:409})
 
 export async function POST(req:NextRequest,{params}:{params:Promise<{sponsor:string}>}) {
   const origin=joinOrigin()
@@ -21,6 +29,13 @@ export async function POST(req:NextRequest,{params}:{params:Promise<{sponsor:str
   if(Number(req.headers.get('content-length'))>8192)return fail('Registration details too long.',413)
   const {sponsor}=await params
   const body=await req.json().catch(()=>null)
+  if(body?.step==='check-email'){
+    const email=typeof body.email==='string'?body.email.trim().toLowerCase():''
+    if(!validJoinEmail(email))return fail('Enter a valid email address.')
+    if(!await allowRegistrationLookup(req.headers))return fail('Please try again later.',429)
+    if(!await findSponsor(sponsor))return fail('This sponsor link is no longer available.',404)
+    return await emailTaken(email)?emailConflict():NextResponse.json({ok:true})
+  }
   let applicant
   try {applicant=parseApplicant(body)} catch(e){return fail((e as Error).message)}
   const {first,middle,last,suffix,email,mobile,password,base,birthday,birthplace,document}=applicant
@@ -33,6 +48,12 @@ export async function POST(req:NextRequest,{params}:{params:Promise<{sponsor:str
   const digest=(id:string,code:string)=>createHmac('sha256',process.env.JWT_SECRET!)
     .update(JSON.stringify(['v3-join',id,ref.id,applicant,code])).digest('hex')
   if(body.step==='request') {
+    if(await emailTaken(email))return emailConflict()
+    const [duplicate]=await prisma.$queryRaw<{id:string}[]>`SELECT id FROM users WHERE
+      right(regexp_replace(mobile,'[^0-9]','','g'),10)=${mobile.slice(1)}
+      OR identity_document_hash=${identity}
+      OR (birthday=${birthday}::date AND person_account_key(full_name,birthday)=person_account_key(${fullName},${birthday}::date)) LIMIT 1`
+    if(duplicate)return fail('These details match an existing account. Sign in or contact support.',409)
     const id=randomUUID(), code=String(randomInt(100000,1000000))
     const key=createHmac('sha256',process.env.JWT_SECRET!).update('join-email:'+email).digest('hex')
     await prisma.$executeRaw`DELETE FROM v3_email_checks WHERE expires_at < now()`

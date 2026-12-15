@@ -1,5 +1,6 @@
 'use client'
 import {useState,useEffect,useSyncExternalStore} from 'react'
+import EnrollmentProgress from './EnrollmentProgress'
 import Activation,{type Progress} from './Activation'
 import AffiliateHistory from './AffiliateHistory'
 import ShopAddress,{type Destination} from './ShopAddress'
@@ -181,12 +182,13 @@ export default function MemberHome({name,mobile,username,progress,logout}:{name:
   const hash=useSyncExternalStore(watch,()=>location.hash.slice(1),()=> 'progress')
   const [open,setOpen]=useState(false)
   const v=progress.v3!
+  const preview=v.preview===true
   const [page,title]=sections.flatMap(([, ...items])=>items).find(([id])=>id===hash)??sections[0][1]
   const active=progress.bottles>=progress.goal
   return <div className="min-h-screen bg-[#f0f2f8] text-[#0d2046]">
     <header className="flex items-center justify-between bg-[#010521] px-5 py-4 text-sm text-white">
       <button onClick={()=>setOpen(!open)} aria-expanded={open} className="md:hidden">☰ Menu</button>
-      <strong className="tracking-widest">HIROMA</strong><button onClick={logout}>Sign out</button>
+      <strong className="tracking-widest">HIROMA</strong><a className="text-amber-200 md:hidden" href="#id" onClick={()=>setOpen(false)}>Digital ID</a><button onClick={logout}>Sign out</button>
     </header>
     <div className="md:flex">
       <nav className={(open?'block':'hidden')+' bg-[#010521] px-3 pb-8 text-sm text-slate-300 md:block md:min-h-[95vh] md:w-56 md:shrink-0'}>
@@ -197,24 +199,31 @@ export default function MemberHome({name,mobile,username,progress,logout}:{name:
         </div>)}
       </nav>
       <div className="min-w-0 flex-1 p-4 sm:p-8">
-        {page==='id'?<MembershipContext.Provider value={progress}><MemberCard/></MembershipContext.Provider>:page==='progress'?<Activation username={username} name={name} progress={progress}/>:<div className="mx-auto max-w-4xl space-y-5">
-          <p className="text-xs font-semibold uppercase tracking-widest text-slate-500">V3 local preview</p><UsernameBadge username={username}/>
+        {page==='id'?<MembershipContext.Provider value={progress}><MemberCard/></MembershipContext.Provider>:page==='progress'?(preview?<Activation username={username} name={name} progress={progress}/>:<EnrollmentProgress name={name} username={username} progress={{...progress,v3:v}}/>):<div className="mx-auto max-w-4xl space-y-5">
+          <p className="text-xs font-semibold uppercase tracking-widest text-slate-500">{preview?'V3 local preview':'HIROMA DIGITAL'}</p><UsernameBadge username={username}/>
           <h1 className="text-2xl font-bold">{title}</h1>
-          {page==='shop'&&(v.tier==='dealer'?<p>Dealer wholesale checkout is unavailable in this preview.</p>:<Shop key={progress.bottles+'-'+v.tier} remaining={Math.max(0,progress.goal-progress.bottles)} name={name} mobile={mobile} price={v.tier==='reseller'?v.reseller:active?v.loyalty:v.retail}/>)}
-          {page==='purchases'&&<History/>}
+          {!preview&&page==='shop'&&<section className={card}>Online ordering is not yet available. Contact your HIROMA outlet for product availability.</section>}
+          {!preview&&page==='purchases'&&<section className={card}>Verified bottles: {progress.bottles} of {progress.goal} toward loyalty pricing. Detailed order history is not yet available.</section>}
+          {!preview&&page==='wallet'&&<section className={card}>Wallet balances and withdrawals are not yet available. Registration alone does not earn rewards.</section>}
+          {preview&&page==='shop'&&(v.tier==='dealer'?<p>Dealer wholesale checkout is unavailable in this preview.</p>:<Shop key={progress.bottles+'-'+v.tier} remaining={Math.max(0,progress.goal-progress.bottles)} name={name} mobile={mobile} price={v.tier==='reseller'?v.reseller:active?v.loyalty:v.retail}/>)}
+          {preview&&page==='purchases'&&<History/>}
           {page==='affiliate'&&<AffiliateCard {...v}/>}
 
           {page==='referrals'&&<section className={card}><strong className="block text-4xl">{v.directs}</strong>Direct registrations<p className="mt-4"><a href="#affiliate">Share my affiliate link →</a></p></section>}
-          {(page==='referrals'||page==='wallet')&&<AffiliateHistory/>}
-          {page==='guide'&&<section className={card}>{[
+          {preview&&(page==='referrals'||page==='wallet')&&<AffiliateHistory/>}
+          {page==='guide'&&<section className={card}>{(preview?[
             ['How do I qualify for loyalty pricing?', 'Five verified bottles unlock ₱'+v.loyalty+' from bottle six. Payment and fulfillment must both be confirmed.'],
             ['When do I earn affiliate rewards?', 'Earn ₱50 for each of your direct referral’s first five verified ₱249 bottles, up to ₱250 per buyer. Your own purchases unlock your balance at five bottles.'],
             ['What happens from bottle six?', 'Each qualifying repeat bottle earns the original sponsor ₱10 and adds ₱10 to the nationwide pool. A reseller upgrade preserves sponsorship. Wholesale orders are excluded pending review.'],
             ['How do I order?', 'Choose a pickup partner or delivery from Hiroma Main. Select an available scent and quantity.'],
             ['Can I share my link now?', 'Yes. Your sponsor link is available immediately. Registration earns no commission.']
-          ].map(([q,a])=><details key={q} className="border-b py-4"><summary className="cursor-pointer font-semibold">{q}</summary><p className="mt-3">{a}</p></details>)}</section>}
-          {page==='help'&&<section className={card}>Missing a stamp? Check that payment and delivery are confirmed. Keep your receipt and contact the selling outlet. Never share your password.<p className="mt-5"><a href="#purchases">View purchase history →</a></p></section>}
-          {page==='settings'&&<section className={card}><strong>{name}</strong><p>@{username} · {active?'Loyalty':'Registered'} Member</p><p className="my-4">Profile changes are disabled in this preview.</p><button onClick={logout} className={action}>Sign out</button></section>}
+          ]:[
+            ['How does loyalty pricing work?', 'Your first five verified bottles count toward loyalty membership. The proposed loyalty price is ₱'+v.loyalty+' starting with bottle six.'],
+            ['Which QR code should I use?', 'Show your Digital ID to verify membership. Share the QR code under My Affiliate Link for registration.'],
+            ['Can I share my link now?', 'Yes. Check My Referrals for your direct registration count. Registration alone earns no commission.']
+          ]).map(([q,a])=><details key={q} className="border-b py-4"><summary className="cursor-pointer font-semibold">{q}</summary><p className="mt-3">{a}</p></details>)}</section>}
+          {page==='help'&&<section className={card}>Missing a stamp? Check that payment and delivery are confirmed. Keep your receipt and contact the selling outlet. Never share your password.<p className="mt-5">{preview?<a href="#purchases">View purchase history →</a>:<a className="underline" href="/support">Contact support →</a>}</p></section>}
+          {page==='settings'&&<section className={card}><strong>{name}</strong><p>@{username} · {active?'Loyalty':'Registered'} Member</p><p className="my-4">{preview?'Profile changes are disabled in this preview.':'Contact support if your account details need updating.'}</p><button onClick={logout} className={action}>Sign out</button></section>}
         </div>}
       </div>
     </div>
