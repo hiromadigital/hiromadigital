@@ -1,5 +1,8 @@
 -- Phase 1 only. Run after registration.sql on an isolated clone. No HTTP grants or production cutover.
 BEGIN;
+DO $$ BEGIN
+ IF current_database()<>'hiroma_v3_stage' THEN RAISE EXCEPTION 'Isolated rehearsal only'; END IF;
+END $$;
 SET LOCAL lock_timeout='3s';
 CREATE TABLE public.v3_bottle_catalog(
  product_id text PRIMARY KEY REFERENCES public.products(id),
@@ -48,15 +51,10 @@ CREATE TRIGGER immutable BEFORE UPDATE OR DELETE ON public.v3_funding_ledger FOR
 CREATE TRIGGER immutable BEFORE UPDATE OR DELETE ON public.v3_bottle_orders FOR EACH ROW EXECUTE FUNCTION public.v3_lock_journal();
 
 -- Immutable V3 subledger. No legacy wallet or payout is touched.
-CREATE TABLE public.v3_reward_credits(
- order_id uuid NOT NULL REFERENCES public.v3_bottle_orders(id),
- bucket text NOT NULL CHECK(bucket IN ('affiliate','override','pool')),
- beneficiary text REFERENCES public.users(id),
- amount integer NOT NULL CHECK(amount>0),
- PRIMARY KEY(order_id,bucket),
- CHECK((bucket='pool')=(beneficiary IS NULL))
-);
-CREATE INDEX v3_credit_owner ON public.v3_reward_credits(beneficiary,bucket);
+-- On the isolated clone only, attach the verified order before allowing any credit.
+ALTER TABLE public.v3_reward_credits
+ ADD FOREIGN KEY(order_id) REFERENCES public.v3_bottle_orders(id),
+ DROP CONSTRAINT v3_credit_writes_disabled;
 CREATE TRIGGER immutable BEFORE UPDATE OR DELETE ON public.v3_reward_credits FOR EACH ROW EXECUTE FUNCTION public.v3_lock_journal();
 CREATE FUNCTION public.v3_record_rewards() RETURNS trigger LANGUAGE plpgsql
  SECURITY INVOKER SET search_path=pg_catalog,public AS $$
@@ -119,6 +117,8 @@ BEGIN
  AND r.sponsor_id<>buyer AND r.verified_at<=clock_timestamp() FOR SHARE OF r,u;
  SELECT * INTO STRICT p FROM products WHERE id=sku AND type='physical' AND is_active FOR SHARE;
  SELECT loyalty_price INTO STRICT loyalty FROM v3_bottle_catalog WHERE product_id=sku AND enabled FOR SHARE;
+ IF p.price IS DISTINCT FROM 249 OR loyalty IS DISTINCT FROM 219 OR p.reseller_price IS DISTINCT FROM 199
+   THEN RAISE EXCEPTION 'Review V3 launch pricing'; END IF;
  IF NOT (p.price>loyalty AND loyalty>p.reseller_price AND p.reseller_price>p.city_price AND p.city_price>p.cost_price AND p.cost_price>0)
  THEN RAISE EXCEPTION 'Review catalog prices'; END IF;
  IF m.approved_tier='dealer' THEN RAISE EXCEPTION 'Wholesale excluded'; END IF;
@@ -179,7 +179,7 @@ CREATE TRIGGER post_after_handover AFTER INSERT ON public.v3_handover_evidence
 REVOKE ALL ON FUNCTION public.v3_on_handover() FROM PUBLIC;
 REVOKE ALL ON FUNCTION public.v3_post_bottle_order(uuid,text,text,text,integer,numeric,text) FROM PUBLIC;
 DO $$ DECLARE t text; r text; BEGIN
- FOREACH t IN ARRAY ARRAY['v3_reward_credits','v3_pilot_outlets','v3_handover_evidence','v3_bottle_catalog','v3_funding_ledger','v3_bottle_orders'] LOOP
+ FOREACH t IN ARRAY ARRAY['v3_pilot_outlets','v3_handover_evidence','v3_bottle_catalog','v3_funding_ledger','v3_bottle_orders'] LOOP
   EXECUTE format('ALTER TABLE public.%I ENABLE ROW LEVEL SECURITY',t);
   EXECUTE format('REVOKE ALL ON public.%I FROM PUBLIC',t);
   FOR r IN SELECT rolname FROM pg_roles WHERE rolname IN ('anon','authenticated','service_role','hiroma_app_runtime') LOOP

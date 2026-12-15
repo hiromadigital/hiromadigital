@@ -2,30 +2,7 @@
 import UsernameBadge from '@/app/components/UsernameBadge'
 import AffiliateCard from './AffiliateCard'
 
-// Registration-only release. Missing ledger data must never look like a zero balance.
-function BalanceCards({remaining,goal}:{remaining:number;goal:number}) {
-  const cards = [
-    {label:'Total rewards', status:'Not yet available', note:'Registration alone earns no rewards.', color:'border-t-blue-700'},
-    {label:'Pending balance', status:'Not yet available', note:'Verified rewards will appear here before they unlock.', color:'border-t-amber-500'},
-    {label:'Available balance', status:'Withdrawals locked', note:remaining>0
-      ? `Complete ${goal} verified bottles to meet the purchase requirement.`
-      : 'Purchase requirement met. Payouts are not yet enabled.', color:'border-t-emerald-600'},
-  ]
-  return <section aria-label="Rewards and balances" className="space-y-3">
-    <div className="flex items-center justify-between gap-2">
-      <h2 className="text-sm font-semibold">Rewards and balances</h2>
-      <a className="text-sm font-semibold text-blue-800 hover:underline" href="#wallet">My Wallet →</a>
-    </div>
-    <div className="grid gap-3 sm:grid-cols-3">
-      {cards.map(({label,status,note,color})=>
-        <a key={label} href="#wallet" className={`rounded-2xl border border-slate-200 border-t-4 bg-white p-4 shadow-sm transition-shadow hover:shadow-md focus-visible:outline-2 focus-visible:outline-blue-700 ${color}`}>
-          <span className="text-sm font-medium text-slate-600">{label}</span>
-          <strong className="my-1 block text-lg tracking-tight">{status}</strong>
-          <span className="block text-xs leading-5 text-slate-600">{note}</span>
-        </a>)}
-    </div>
-  </section>
-}
+import VerifiedBalances from './VerifiedBalances'
 
 export type Progress = {bottles:number;goal:number;activated_at:string|null;v3:{link:string;directs:number;retail:number;loyalty:number;tier?:string|null;reseller:number}}
 
@@ -39,7 +16,7 @@ export default function EnrollmentProgress({name,username,progress}:{username:st
       <div><h1 className="text-2xl font-bold tracking-tight">Welcome, {name.split(' ')[0]}!</h1><UsernameBadge username={username}/></div>
       <span className="rounded-full bg-amber-100 px-3 py-1 text-xs font-semibold text-amber-900">{v3?.tier==='reseller'?'Business Reseller':v3?.tier==='dealer'?'Authorized Dealer':v3?(remaining?'Registered Member':'Loyalty Member'):'Activation in progress'}</span>
     </header>
-    <BalanceCards remaining={remaining} goal={goal}/>
+    <VerifiedBalances/>
     {v3?.tier==='reseller'&&<p>Approved reseller price · ₱{v3.reseller} per bottle</p>}
     <div className="grid gap-5 lg:grid-cols-[1.45fr_1fr]">
       <div className="space-y-4">

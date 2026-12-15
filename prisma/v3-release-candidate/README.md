@@ -6,6 +6,10 @@ The migration creates only v3_memberships, v3_referrals and v3_email_checks. It 
 
 To pause enrollment, keep the application route disabled. Preserve any new membership and sponsor records. Do not drop populated tables. This schema does not enable production routes, test IDs, checkout or payouts.
 
+## Read-only rewards release
+
+Apply rewards-readonly.sql once after registration.sql. It creates an empty credit journal and the member balance view. The runtime has read-only access to individual rewards. A database constraint blocks all credit inserts until a separate sales release. There are no sales, simulated credits, funds or withdrawal grants. The available amount means earned credits unlocked at five bottles. Before enabling any holds or withdrawals, deduct reservations, payments and reversals in the same balance snapshot.
+
 ## POS Phase 1 candidate
 
 The enrollment schema above remains the live baseline. Do not apply pos-phase1.sql to production. No live route, outlet, SKU or payment writer is enabled. Never apply the numbered staging migrations to a populated deployment.
@@ -19,6 +23,6 @@ Before a pilot, reconcile actual catalog prices, funding sources, City load appr
 To run the fixture on the isolated hiroma-pos-local14 Docker clone, use PowerShell from the repository root. The script rolls back even the candidate DDL. The clone requires the seeded demo owners, no existing outlet profiles and an unused V3 membership.
 
 ```powershell
-$sql = (Get-Content prisma/v3-release-candidate/pos-phase1.sql -Raw).Replace('COMMIT;', '') + (Get-Content prisma/v3-release-candidate/test-pos-phase1.sql -Raw)
+$sql = (Get-Content prisma/v3-release-candidate/rewards-readonly.sql -Raw).Replace('COMMIT;', '') + (Get-Content prisma/v3-release-candidate/pos-phase1.sql -Raw).Replace('BEGIN;', '').Replace('COMMIT;', '') + (Get-Content prisma/v3-release-candidate/test-pos-phase1.sql -Raw)
 $sql | docker exec -i hiroma-pos-local14 psql -U postgres -d hiroma_v3_stage -v ON_ERROR_STOP=1
 ```

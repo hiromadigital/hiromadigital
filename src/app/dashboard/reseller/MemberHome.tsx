@@ -1,5 +1,6 @@
 'use client'
 import {useState,useEffect,useSyncExternalStore} from 'react'
+import VerifiedBalances from './VerifiedBalances'
 import EnrollmentProgress from './EnrollmentProgress'
 import Activation,{type Progress} from './Activation'
 import AffiliateHistory from './AffiliateHistory'
@@ -204,7 +205,7 @@ export default function MemberHome({name,mobile,username,progress,logout}:{name:
           <h1 className="text-2xl font-bold">{title}</h1>
           {!preview&&page==='shop'&&<section className={card}>Online ordering is not yet available. Contact your HIROMA outlet for product availability.</section>}
           {!preview&&page==='purchases'&&<section className={card}>Verified bottles: {progress.bottles} of {progress.goal} toward loyalty pricing. Detailed order history is not yet available.</section>}
-          {!preview&&page==='wallet'&&<section className={card}>Wallet balances and withdrawals are not yet available. Registration alone does not earn rewards.</section>}
+          {!preview&&page==='wallet'&&<VerifiedBalances wallet/>}
           {preview&&page==='shop'&&(v.tier==='dealer'?<p>Dealer wholesale checkout is unavailable in this preview.</p>:<Shop key={progress.bottles+'-'+v.tier} remaining={Math.max(0,progress.goal-progress.bottles)} name={name} mobile={mobile} price={v.tier==='reseller'?v.reseller:active?v.loyalty:v.retail}/>)}
           {preview&&page==='purchases'&&<History/>}
           {page==='affiliate'&&<AffiliateCard {...v}/>}
