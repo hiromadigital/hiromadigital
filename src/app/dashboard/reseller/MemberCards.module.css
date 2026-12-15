@@ -45,3 +45,4 @@
   a.balance {transition:transform .18s,box-shadow .18s}
   a.balance:hover {transform:translateY(-2px);box-shadow:0 8px 18px #10244826}
 }
+.violet {background:linear-gradient(115deg,#482e70,#67449a)}

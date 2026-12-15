@@ -1,4 +1,5 @@
 'use client'
+import ReferralProgress from './ReferralProgress'
 import styles from './MemberCards.module.css'
 import {useEffect,useState} from 'react'
 
@@ -45,7 +46,7 @@ export default function VerifiedBalances({wallet=false}:{wallet?:boolean}){
       <h2 className="text-sm font-semibold">Rewards and balances</h2>
       {!wallet&&<a className="text-sm font-semibold text-blue-800 hover:underline" href="#wallet">My Wallet →</a>}
     </div>
-    <div className="grid gap-3 sm:grid-cols-3">
+    <div className={wallet?"grid gap-3 sm:grid-cols-3":"grid gap-3 sm:grid-cols-2 xl:grid-cols-4"}>
       {cards.map(([label,value,note,color],index)=>
         <Card key={label} href={wallet?undefined:'#wallet'} className={`${styles.surface} ${styles.balance} ${color}`}>
           <span className={styles.label}>
@@ -60,6 +61,7 @@ export default function VerifiedBalances({wallet=false}:{wallet?:boolean}){
           <strong className={styles.amount}>{value!==undefined?money.format(Number(value)):failed?'—':'…'}</strong>
           <span className={styles.note}>{note}</span>
         </Card>)}
+      {!wallet&&<ReferralProgress/>}
     </div>
     {failed&&<p role="alert" className="text-sm">Could not load your balances. <button className="underline" onClick={()=>setRetry(n=>n+1)}>Retry</button></p>}
     {wallet&&<article className="space-y-3 rounded-2xl bg-white p-5 text-sm">

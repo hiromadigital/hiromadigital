@@ -1,4 +1,5 @@
 'use client'
+import ReferralProgress from './ReferralProgress'
 import {useState,useEffect,useSyncExternalStore} from 'react'
 import VerifiedBalances from './VerifiedBalances'
 import EnrollmentProgress from './EnrollmentProgress'
@@ -221,7 +222,8 @@ export default function MemberHome({name,mobile,username,progress,logout}:{name:
           {preview&&page==='purchases'&&<History/>}
           {page==='affiliate'&&<AffiliateCard {...v}/>}
 
-          {page==='referrals'&&<section className={card}><strong className="block text-4xl">{v.directs}</strong>Direct registrations<p className="mt-4"><a href="#affiliate">Share my affiliate link →</a></p></section>}
+          {!preview&&page==='referrals'&&<ReferralProgress details/>}
+          {preview&&page==='referrals'&&<section className={card}><strong className="block text-4xl">{v.directs}</strong>Direct registrations<p className="mt-4"><a href="#affiliate">Share my affiliate link →</a></p></section>}
           {preview&&(page==='referrals'||page==='wallet')&&<AffiliateHistory/>}
           {page==='guide'&&<section className={card}>{(preview?[
             ['How do I qualify for loyalty pricing?', 'Five verified bottles unlock ₱'+v.loyalty+' from bottle six. Payment and fulfillment must both be confirmed.'],

@@ -3,13 +3,23 @@ import prisma from '@/app/lib/prisma'
 import {memberOrigin,previewOrigin} from '@/app/lib/v3Stage'
 
 export async function GET(req:Request){
-  const verified=new URL(req.url).searchParams.get('view')==='verified'
+  const view=new URL(req.url).searchParams.get('view')
+  const verified=view==='verified'||view==='progress'
   const origin=verified?memberOrigin():previewOrigin()
   const user=origin && await getCurrentUser()
   if(!user || !user.id.startsWith('v3_') || user.role!=='reseller' || user.is_staff)
     return new Response(null,{status:403})
   if(verified){
     try{
+      if(view==='progress'){
+        // Return at most six groups, scoped to direct referrals of this member.
+        const groups=await prisma.$queryRaw<{stage:number;members:number}[]>`
+          SELECT least(m.verified_bottles,5) AS stage,count(*)::int AS members
+          FROM public.v3_referrals r JOIN public.v3_memberships m USING(user_id)
+          WHERE r.sponsor_id=${user.id}
+          GROUP BY 1`
+        return Response.json(groups,{headers:{'Cache-Control':'private, no-store'}})
+      }
       const [balance]=await prisma.$queryRaw<object[]>`
         SELECT b.earned::text,b.pending::text,b.available::text,b.verified_bottles,
           coalesce((SELECT json_agg(c) FROM (
