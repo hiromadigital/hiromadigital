@@ -24,8 +24,18 @@ test('V3 reports reconcile funded credits after replay and failed settlement',{s
   await client.connect()
   try{
     const read=(file:string)=>readFileSync('prisma/v3-release-candidate/'+file,'utf8')
-    await client.query(read('pos-phase1.sql').replace(/COMMIT;\s*$/,''))
+    await client.query(read('rewards-readonly.sql').replace(/COMMIT;\s*$/,''))
+    await client.query("SET LOCAL ROLE hiroma_app_runtime")
+    const before=await client.query('SELECT earned,pending,available FROM v3_member_balances')
+    assert.ok(before.rowCount && before.rows.every(b=>b.earned==='0'&&b.pending==='0'&&b.available==='0'))
+    assert.equal((await client.query("SELECT has_table_privilege(current_user,'v3_reward_credits','INSERT') writable")).rows[0].writable,false)
+    await client.query('RESET ROLE')
+    await client.query(read('pos-phase1.sql').replace('BEGIN;','').replace(/COMMIT;\s*$/,''))
     await client.query(read('test-pos-phase1.sql').replace(/ROLLBACK;\s*$/,''))
+    await client.query('SET LOCAL ROLE hiroma_app_runtime')
+    assert.equal((await client.query("SELECT count(*) FROM v3_member_balances WHERE earned=280 AND available=280 AND pending=0")).rows[0].count,'1')
+    assert.equal((await client.query("SELECT count(amount) FROM v3_reward_credits WHERE bucket='pool'")).rows[0].count,'0')
+    await client.query('RESET ROLE')
     const month=(await client.query("select to_char(settled_at at time zone 'Asia/Manila','YYYY-MM') m from v3_bottle_orders limit 1")).rows[0].m
     for(const pool of [false,true]){
       const q=rewardQuery(false,pool,month,1)

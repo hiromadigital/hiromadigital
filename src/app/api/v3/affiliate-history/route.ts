@@ -1,12 +1,27 @@
 import {getCurrentUser} from '@/app/lib/auth'
 import prisma from '@/app/lib/prisma'
-import {previewOrigin} from '@/app/lib/v3Stage'
+import {memberOrigin,previewOrigin} from '@/app/lib/v3Stage'
 
 export async function GET(req:Request){
-  const origin=previewOrigin()
+  const verified=new URL(req.url).searchParams.get('view')==='verified'
+  const origin=verified?memberOrigin():previewOrigin()
   const user=origin && await getCurrentUser()
   if(!user || !user.id.startsWith('v3_') || user.role!=='reseller' || user.is_staff)
     return new Response(null,{status:403})
+  if(verified){
+    try{
+      const [balance]=await prisma.$queryRaw<object[]>`
+        SELECT b.earned::text,b.pending::text,b.available::text,b.verified_bottles,
+          coalesce((SELECT json_agg(c) FROM (
+            SELECT bucket,amount,credited_at FROM public.v3_reward_credits
+            WHERE beneficiary=b.user_id AND bucket IN ('affiliate','override')
+            ORDER BY credited_at DESC,bucket LIMIT 30
+          ) c),'[]'::json) AS history
+        FROM public.v3_member_balances b WHERE b.user_id=${user.id}`
+      if(!balance)return new Response(null,{status:403})
+      return Response.json(balance,{headers:{'Cache-Control':'private, no-store'}})
+    }catch{return new Response(null,{status:503})}
+  }
   const page=Number(new URL(req.url).searchParams.get('page')??1)
   if(!Number.isSafeInteger(page)||page<1||page>1000000) return new Response(null,{status:400})
   // One snapshot for summary and details. Never post simulated amounts to wallets.

@@ -16,6 +16,7 @@ BEGIN
   PERFORM v3_post_bottle_order(gen_random_uuid(),city,buyer,sku,1,249,'TEST01');
   RAISE EXCEPTION 'Pilot default open';
  EXCEPTION WHEN raise_exception THEN IF SQLERRM<>'Outlet not enabled' THEN RAISE; END IF; END;
+ UPDATE v3_memberships SET verified_bottles=0 WHERE user_id=(SELECT sponsor_id FROM v3_referrals WHERE user_id=buyer);
  INSERT INTO v3_pilot_outlets VALUES(city,true),(branch,true);
  FOR step IN 1..4 LOOP
   request:=gen_random_uuid();ref:='MOCK00'||step;
@@ -30,13 +31,22 @@ BEGIN
    RAISE EXCEPTION 'Missing proof accepted';
   EXCEPTION WHEN raise_exception THEN IF SQLERRM<>'Missing verified payment or handover' THEN RAISE; END IF; END;
 
-  IF step IN (1,4) THEN
+  IF step IN (1,2,4) THEN
+   IF step=1 THEN
+    INSERT INTO v3_funding_ledger(account,owner_id,reference,actor_id,delta)
+    VALUES('city_load',city,'credit:short','preview_main',249);
+   END IF;
    BEGIN
     INSERT INTO v3_handover_evidence VALUES(request,ref,seller,buyer,sku,qty,price*qty,'preview_main',clock_timestamp(),clock_timestamp(),step=4);
     RAISE EXCEPTION 'No funding';
    EXCEPTION WHEN raise_exception THEN IF SQLERRM NOT IN ('Insufficient city_load','Insufficient company_reserve') THEN RAISE; END IF; END;
+   IF EXISTS(SELECT FROM v3_handover_evidence WHERE ticket=request)
+     OR EXISTS(SELECT FROM v3_reward_credits WHERE order_id=request)
+     OR EXISTS(SELECT FROM v3_funding_ledger WHERE reference='sale:'||request)
+     OR (SELECT quantity FROM inventory WHERE product_id=sku AND owner_id=city)<>(CASE WHEN step=1 THEN 8 WHEN step=2 THEN 3 ELSE 2 END)
+     THEN RAISE EXCEPTION 'Failed sale left side effects'; END IF;
    INSERT INTO v3_funding_ledger(account,owner_id,reference,actor_id,delta)
-   VALUES(CASE WHEN step=1 THEN 'city_load' ELSE 'company_reserve' END,city,'credit:'||ref,'preview_main',CASE WHEN step=1 THEN 270 ELSE 20 END);
+   VALUES(CASE WHEN step IN (1,2) THEN 'city_load' ELSE 'company_reserve' END,city,'credit:'||ref,'preview_main',CASE WHEN step=1 THEN 1 ELSE 20 END);
   END IF;
   IF step=2 THEN
    UPDATE inventory SET reserved_quantity=quantity WHERE owner_id=city AND product_id=sku;
@@ -52,7 +62,13 @@ BEGIN
    PERFORM v3_post_bottle_order(request,seller,buyer,sku,qty,price*qty+1,ref);
    RAISE EXCEPTION 'Bad replay';
   EXCEPTION WHEN raise_exception THEN IF SQLERRM<>'Conflicting replay' THEN RAISE; END IF; END;
+  IF step=1 AND NOT EXISTS(SELECT FROM v3_member_balances WHERE user_id=(SELECT sponsor_id FROM v3_referrals WHERE user_id=buyer)
+     AND verified_bottles=0 AND earned=250 AND pending=250 AND available=0)
+    THEN RAISE EXCEPTION 'Pending affiliate credits mismatch'; END IF;
  END LOOP;
+ UPDATE v3_memberships SET verified_bottles=5 WHERE user_id=(SELECT sponsor_id FROM v3_referrals WHERE user_id=buyer);
+ IF NOT EXISTS(SELECT FROM v3_member_balances WHERE user_id=(SELECT sponsor_id FROM v3_referrals WHERE user_id=buyer)
+      AND earned=280 AND pending=0 AND available=280) THEN RAISE EXCEPTION 'Unlock mismatch'; END IF;
  IF (SELECT verified_bottles FROM v3_memberships WHERE user_id=buyer)<>8
  OR (SELECT count(*) FROM v3_reward_credits)<>7
  OR (SELECT sum(amount) FROM v3_reward_credits WHERE beneficiary IS NULL)<>30
