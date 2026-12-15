@@ -183,7 +183,7 @@ function Sidebar({
     if (href === '/dashboard/admin' || href === '/dashboard/admin/resellers' || href === '/dashboard/admin/bonuses') {
       return pathname === href
     }
-    return pathname === href || pathname.startsWith(href + '/')
+    return pathname === href || (href!=='/dashboard/admin/network' && pathname.startsWith(href + '/'))
   }
 
   const visibleNavItems = navItems
@@ -207,8 +207,10 @@ function Sidebar({
     }))
     .filter((group) => group.items.length > 0)
     .map(group => {
-      if (process.env.NODE_ENV !== 'development' || group.section !== 'Network') return group
-      return { section: 'Network', items: [{
+      if (group.section !== 'Network') return group
+      const liveOwner=user?.v3_settlement&&!user.is_staff&&!user.is_admin_delegate
+      if (process.env.NODE_ENV !== 'development' && !liveOwner) return group
+      return { section: 'Network', items: [...(process.env.NODE_ENV==='production'?group.items:[]),{
         label: 'Network Management', icon: '🔗',
         children: [
           { label: 'Sponsorship Network', href: '/dashboard/admin/network/connections' },
@@ -260,7 +262,7 @@ function Sidebar({
             {group.items.map((item) => {
               if ('children' in item) {
                 const active = item.children.some((child) => isActive(child.href))
-                const expanded = expandedGroups[item.label] ?? active
+                const expanded = expandedGroups[item.label] ?? (active || item.label==='Network Management')
 
                 return (
                   <div key={item.label} className="mb-0.5">

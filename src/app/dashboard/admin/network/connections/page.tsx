@@ -1,3 +1,4 @@
+import {settlementOrigin} from '@/app/lib/v3Stage'
 import Link from 'next/link'
 import {notFound} from 'next/navigation'
 import {getCurrentUser} from '@/app/lib/auth'
@@ -9,7 +10,9 @@ const path='/dashboard/admin/network/connections'
 type Connection={id:string;username:string;full_name:string;member_id:string|null;sponsor:string|null;directs:number}
 
 export default async function Connections({searchParams}:{searchParams:Promise<Record<string,string|string[]|undefined>>}){
-  if(process.env.NODE_ENV!=='development'||!canReadSponsorView(await getCurrentUser(),true))notFound()
+  const user=await getCurrentUser()
+  if(!user||!canReadSponsorView(user,true))notFound()
+  if(process.env.NODE_ENV!=='development'&&(!settlementOrigin(process.env,true)||user.is_staff||user.is_admin_delegate||user.actor_id))notFound()
   const [schema]=await prisma.$queryRaw<{available:boolean}[]>`
     SELECT coalesce(has_table_privilege(to_regclass('public.v3_referrals'),'SELECT'),false) AS available`
   if(!schema.available)return <main className="mx-auto max-w-5xl p-5">
