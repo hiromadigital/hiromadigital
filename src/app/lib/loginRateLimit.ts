@@ -56,6 +56,11 @@ export async function consumeLoginAllowance(headers: Headers, username: string) 
   return loginRateLimitDecision(ipCount, accountCount)
 }
 
+export async function allowRegistrationLookup(headers: Headers) {
+  const key = bucketKey('ip', 'join-check:' + getSupportClientAddress(headers))
+  return await consumeBucket(key, 5) <= 15
+}
+
 export async function allowUsernameReminder(headers: Headers, email: string) {
   const ip = bucketKey('ip', 'reminder:' + getSupportClientAddress(headers))
   if (await consumeBucket(ip, 15) > 15) return false

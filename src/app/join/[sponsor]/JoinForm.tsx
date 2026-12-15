@@ -2,7 +2,7 @@
 import {useState,useEffect} from 'react'
 import {IDENTITY_DOCUMENT_TYPES} from '@/app/lib/identityDocumentInput'
 import UsernameBadge from '@/app/components/UsernameBadge'
-import {usernameBase} from '@/app/lib/v3JoinRules'
+import {usernameBase,validJoinEmail} from '@/app/lib/v3JoinRules'
 
 const fields=[
   ['first','First name'],['middle','Middle name (optional)'],['last','Last name'],['suffix','Suffix (optional)'],
@@ -18,6 +18,23 @@ export default function JoinForm({sponsor}:{sponsor:string}) {
   const [error,setError]=useState('')
   const [busy,setBusy]=useState(false)
   const [localInbox,setLocalInbox]=useState(false)
+  const [taken,setTaken]=useState('')
+  const email=(form.email||'').trim().toLowerCase()
+  const duplicate=!!email && taken===email
+  useEffect(()=>{
+    if(id||created||!validJoinEmail(email))return
+    const controller=new AbortController()
+    const timer=setTimeout(async()=>{
+      try{
+        const response=await fetch('/api/auth/join/'+encodeURIComponent(sponsor),{
+          method:'POST',headers:{'Content-Type':'application/json'},signal:controller.signal,
+          body:JSON.stringify({step:'check-email',email})
+        })
+        if(!controller.signal.aborted && response.status===409)setTaken(email)
+      }catch{ /* Register checks again before issuing a code. */ }
+    },550)
+    return ()=>{clearTimeout(timer);controller.abort()}
+  },[email,sponsor,id,created])
   const [wait,setWait]=useState(0)
   useEffect(()=>{
     if(wait<=0)return
@@ -26,13 +43,14 @@ export default function JoinForm({sponsor}:{sponsor:string}) {
   },[wait])
   async function submit(resend=false){
 
-    if(busy)return
+    if(busy||(!id&&duplicate))return
     setBusy(true);setError('')
     try{
       const response=await fetch('/api/auth/join/'+encodeURIComponent(sponsor),{method:'POST',
         headers:{'Content-Type':'application/json'},body:JSON.stringify({...form,step:id&&!resend?'verify':'request',id,code})})
       const data=await response.json()
-      if(!response.ok) setError(data.error)
+      if(!response.ok && data.field==='email'){setTaken(email);setId('');setCode('')}
+      else if(!response.ok) setError(data.error)
       else if(data.id){setId(data.id);setLocalInbox(data.localInbox);setWait(60);setCode("")}
       else if(data.username){setCreated(data.username);setForm({});setCode('')}
     }catch{setError('Unable to connect. Please try again.')}
@@ -69,13 +87,15 @@ export default function JoinForm({sponsor}:{sponsor:string}) {
             <option value="">Select ID type</option>{IDENTITY_DOCUMENT_TYPES.map(t=><option key={t}>{t}</option>)}
           </select>:<input required={!['middle','suffix'].includes(key)} type={type||'text'} disabled={busy}
             autoComplete={type==='password'?'new-password':'off'} minLength={type==='password'?10:undefined}
-            value={form[key]||''} onChange={e=>setForm({...form,[key]:e.target.value})}
-            className="mt-1 block w-full rounded-lg border border-slate-300 bg-slate-50 p-2.5 text-sm"/>}
+            aria-invalid={key==='email'&&duplicate} aria-describedby={key==='email'&&duplicate?'email-error':undefined}
+            value={form[key]||''} onChange={e=>{setError('');setForm({...form,[key]:e.target.value})}}
+            className="mt-1 block w-full rounded-lg border border-slate-300 bg-slate-50 p-2.5 text-sm aria-invalid:border-red-500"/>}
+          {key==='email'&&duplicate&&<span id="email-error" role="alert" className="mt-1 block text-sm text-red-700">Email is already in use. <a className="font-semibold underline" href="/login/member">Sign in</a></span>}
         </label>)}</div>
       <p className="text-xs">Use at least 10 characters. Suggested username <b>{usernameBase(form.first||'',form.middle||'',form.last||'')||'—'}</b>. A number is added only if taken.</p>
     </>}
     {error&&<p role="alert" className="text-sm text-red-700">{error}</p>}
-    <button disabled={busy} className="w-full rounded-xl bg-[#ebcb77] p-3 font-semibold">{busy?'Please wait…':id?'Verify email':'Register'}</button>
+    <button disabled={busy||(!id&&duplicate)} className="w-full rounded-xl bg-[#ebcb77] p-3 font-semibold disabled:opacity-50">{busy?'Please wait…':id?'Verify email':'Register'}</button>
     {id&&<button type="button" className="block w-full text-center text-sm text-blue-800 disabled:text-slate-500" disabled={busy||wait>0} onClick={()=>void submit(true)}>{wait?'Resend code in '+wait+'s':'Resend code'}</button>}
   </form>
 }
