@@ -1,4 +1,5 @@
 'use client'
+import styles from './MemberCards.module.css'
 import UsernameBadge from '@/app/components/UsernameBadge'
 import AffiliateCard from './AffiliateCard'
 
@@ -23,7 +24,7 @@ export default function EnrollmentProgress({name,username,progress}:{username:st
     {v3?.tier==='reseller'&&<p>Approved reseller price · ₱{v3.reseller} per bottle</p>}
     <div className="grid gap-5 lg:grid-cols-[1.45fr_1fr]">
       <div className="space-y-4">
-        <section className="rounded-3xl p-5 shadow-lg sm:p-7" style={{background:'radial-gradient(ellipse at 90% 0%,#234779,#0d2046 45%,#060e29)',color:'white'}}>
+        <section className={`rounded-3xl p-5 sm:p-7 ${styles.surface} ${styles.progress}`}>
           <div className="flex items-center justify-between text-xs font-bold tracking-widest" style={{color:'#efd389'}}>
             <span>{'LOYALTY PROGRESS'}</span><span>{Math.floor(bottles*100/goal)}%</span>
           </div>
@@ -52,10 +53,10 @@ export default function EnrollmentProgress({name,username,progress}:{username:st
         </section>
         <p className="text-sm text-slate-600">Proposed pricing from the sixth verified bottle. Shopping and rewards are not yet available.</p>
         <div className="grid grid-cols-2 gap-3">
-          {[(v3&&!remaining)?'Regular price':'Current price','Loyalty price'].map((label,i)=><div key={label} className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
-            <div className="text-xs font-medium text-slate-500">{label}</div>
-            <strong className={'block py-1 text-2xl '+(i?'text-emerald-700':'text-[#0d2046]')}>{'₱'+(i?member:srp)}</strong>
-            <div className="text-xs text-slate-500">{i?`Save ₱${srp-member} per bottle`:'Per eligible bottle'}</div>
+          {[(v3&&!remaining)?'Regular price':'Current price','Loyalty price'].map((label,i)=><div key={label} className={`rounded-2xl ${styles.surface} ${styles.price} ${i?styles.gold:''}`}>
+            <div className="text-xs font-medium">{label}</div>
+            <strong className="block py-1 text-2xl">{'₱'+(i?member:srp)}</strong>
+            <div className="text-xs">{i?`Save ₱${srp-member} per bottle`:'Per eligible bottle'}</div>
           </div>)}
         </div>
       </div>

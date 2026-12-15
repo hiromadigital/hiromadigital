@@ -1,4 +1,5 @@
 'use client'
+import styles from './MemberCards.module.css'
 import {useEffect,useState} from 'react'
 
 type Report = {
@@ -34,9 +35,9 @@ export default function VerifiedBalances({wallet=false}:{wallet?:boolean}){
     return ()=>{controller.abort();clearInterval(timer);document.removeEventListener('visibilitychange',refresh)}
   },[retry])
   const cards=[
-    ['Total rewards',report?.earned,'Verified affiliate and sponsorship credits','border-t-blue-700'],
-    ['Pending balance',report?.pending,'Unlocks after your first 5 verified bottles','border-t-amber-500'],
-    ['Available balance',report?.available,'Withdrawals are not yet enabled','border-t-emerald-600']
+    ['Total rewards',report?.earned,'Verified affiliate and sponsorship credits',styles.sapphire],
+    ['Pending balance',report?.pending,'Unlocks after your first 5 verified bottles',styles.bronze],
+    ['Available balance',report?.available,'Withdrawals are not yet enabled',styles.emerald]
   ] as const
   const Card=wallet?'div':'a'
   return <section aria-label="Rewards and balances" className="space-y-3">
@@ -45,11 +46,19 @@ export default function VerifiedBalances({wallet=false}:{wallet?:boolean}){
       {!wallet&&<a className="text-sm font-semibold text-blue-800 hover:underline" href="#wallet">My Wallet →</a>}
     </div>
     <div className="grid gap-3 sm:grid-cols-3">
-      {cards.map(([label,value,note,color])=>
-        <Card key={label} href={wallet?undefined:'#wallet'} className={`rounded-2xl border border-slate-200 border-t-4 bg-white p-4 shadow-sm ${color}`}>
-          <span className="text-sm font-medium text-slate-600">{label}</span>
-          <strong className="my-1 block break-words text-2xl tabular-nums">{value!==undefined?money.format(Number(value)):failed?'—':'…'}</strong>
-          <span className="block text-xs leading-5 text-slate-600">{note}</span>
+      {cards.map(([label,value,note,color],index)=>
+        <Card key={label} href={wallet?undefined:'#wallet'} className={`${styles.surface} ${styles.balance} ${color}`}>
+          <span className={styles.label}>
+            <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round">
+              <path d={[
+                'M8 3h8v6a4 4 0 0 1-8 0z M8 5H3q0 6 5 6 M16 5h5q0 6-5 6 M12 13v6 M7 21h10 M10 19h4',
+                'M21 12a9 9 0 1 1-18 0 9 9 0 1 1 18 0 M12 6v6l4 2',
+                'M20 8H5a2 2 0 0 1 0-4h13v4 M3 6v12q0 2 2 2h15V8 M21 12h-5a2 2 0 0 0 0 4h5z'
+              ][index]}/>
+            </svg>
+            {label}</span>
+          <strong className={styles.amount}>{value!==undefined?money.format(Number(value)):failed?'—':'…'}</strong>
+          <span className={styles.note}>{note}</span>
         </Card>)}
     </div>
     {failed&&<p role="alert" className="text-sm">Could not load your balances. <button className="underline" onClick={()=>setRetry(n=>n+1)}>Retry</button></p>}
