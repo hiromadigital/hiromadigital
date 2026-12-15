@@ -85,6 +85,7 @@ function maintenanceApiResponse(message: string) {
 }
 
 function isStaticAssetPath(pathname: string): boolean {
+  if (pathname === '/loyalty-guide.mp4' || pathname === '/loyalty-guide.vtt') return true
   if (pathname.startsWith('/_next/') || pathname.startsWith('/favicon')) return true
   // Never let a dotted dynamic API/dashboard segment masquerade as a static
   // file and bypass the maintenance or authorization gates.

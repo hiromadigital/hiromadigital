@@ -203,6 +203,17 @@ export default function MemberHome({name,mobile,username,progress,logout}:{name:
         {page==='id'?<MembershipContext.Provider value={progress}><MemberCard/></MembershipContext.Provider>:page==='progress'?(preview?<Activation username={username} name={name} progress={progress}/>:<EnrollmentProgress name={name} username={username} progress={{...progress,v3:v}}/>):<div className="mx-auto max-w-4xl space-y-5">
           <p className="text-xs font-semibold uppercase tracking-widest text-slate-500">{preview?'V3 local preview':'HIROMA DIGITAL'}</p><UsernameBadge username={username}/>
           <h1 className="text-2xl font-bold">{title}</h1>
+          {page==='guide'&&<section className="overflow-hidden rounded-3xl bg-[#091934] text-white shadow-lg">
+            <video className="aspect-video w-full bg-black" controls playsInline preload="none"
+              aria-label="HIROMA loyalty member guide" poster="/loyalty-guide.jpg" src="/loyalty-guide.mp4">
+              <track kind="captions" srcLang="en" label="English" src="/loyalty-guide.vtt"/>
+            </video>
+            <div className="space-y-2 p-5 text-sm">
+              <a className="font-semibold text-amber-200 underline" href="/loyalty-guide.mp4">Open video in full window</a> · English · 4:32
+              <p className="text-slate-200">The video shows sample orders and proposed rewards. Earnings are not guaranteed. Check My Wallet for actual credits.</p>
+              {!preview&&<p>Online ordering is not yet available. Contact your HIROMA outlet to buy.</p>}
+            </div>
+          </section>}
           {!preview&&page==='shop'&&<section className={card}>Online ordering is not yet available. Contact your HIROMA outlet for product availability.</section>}
           {!preview&&page==='purchases'&&<section className={card}>Verified bottles: {progress.bottles} of {progress.goal} toward loyalty pricing. Detailed order history is not yet available.</section>}
           {!preview&&page==='wallet'&&<VerifiedBalances wallet/>}

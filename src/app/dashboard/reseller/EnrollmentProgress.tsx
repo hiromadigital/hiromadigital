@@ -16,6 +16,9 @@ export default function EnrollmentProgress({name,username,progress}:{username:st
       <div><h1 className="text-2xl font-bold tracking-tight">Welcome, {name.split(' ')[0]}!</h1><UsernameBadge username={username}/></div>
       <span className="rounded-full bg-amber-100 px-3 py-1 text-xs font-semibold text-amber-900">{v3?.tier==='reseller'?'Business Reseller':v3?.tier==='dealer'?'Authorized Dealer':v3?(remaining?'Registered Member':'Loyalty Member'):'Activation in progress'}</span>
     </header>
+    <a href="#guide" className="inline-flex items-center gap-2 rounded-full bg-[#0d2046] px-5 py-3 text-sm font-semibold text-white">
+      <span aria-hidden="true" className="text-amber-200">▶</span> How It Works · 4:32
+    </a>
     <VerifiedBalances/>
     {v3?.tier==='reseller'&&<p>Approved reseller price · ₱{v3.reseller} per bottle</p>}
     <div className="grid gap-5 lg:grid-cols-[1.45fr_1fr]">
