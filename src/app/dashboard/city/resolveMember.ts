@@ -1,0 +1,26 @@
+import type {PosQuote} from '@/app/lib/v3Pos'
+
+export async function resolveMember(memberId:string,username?:string){
+  const id=memberId.trim().toUpperCase()
+  const params=new URLSearchParams({member_id:id})
+  if(username)params.set('username',username)
+  const existing=await fetch('/api/city/orders/reseller-orders?'+params,{cache:'no-store'})
+  if(existing.status!==404){
+    const data=await existing.json()
+    if(!existing.ok||!data.reseller||!data.scan_proof)
+      throw new Error(data.error||'Member verification failed.')
+    return {kind:'reseller' as const,data}
+  }
+
+  // Only a missing legacy account may proceed to the verified purchase service.
+  const response=await fetch('/api/city/loyalty-pos',{
+    method:'POST',headers:{'Content-Type':'application/json'},
+    body:JSON.stringify({step:'lookup',lookup:id})
+  })
+  if(response.status===403)throw new Error('An authorized outlet owner must verify this Digital ID.')
+  const quote=await response.json()
+  if(!response.ok)throw new Error(quote.error||'Member verification failed.')
+  if(!quote.proof||quote.member_id!==id||(username&&quote.username.toLowerCase()!==username.toLowerCase()))
+    throw new Error('Check the Member ID and username.')
+  return {kind:'member' as const,quote:quote as PosQuote}
+}

@@ -1,5 +1,9 @@
 "use client";
 
+import {startMemberScanner} from '../startMemberScanner'
+import {resolveMember} from '../resolveMember'
+import Checkout from '../loyalty-pos/Checkout'
+import type {PosQuote} from '@/app/lib/v3Pos'
 import { useEffect, useId, useMemo, useRef, useState } from "react";
 import PosInstallControl from "@/app/components/pos/PosInstallControl";
 import PosCloseShiftModal from "@/app/components/pos/PosCloseShiftModal";
@@ -90,9 +94,11 @@ function extractMemberIdFromQr(value: string) {
 
 function PosMemberQrScanner({
   onClose,
+  onMember,
   onVerified,
 }: {
   onClose: () => void;
+  onMember: (quote:PosQuote)=>void;
   onVerified: (member: Member, scanProof: string) => void;
 }) {
   const scannerElementId = `pos-member-qr-${useId().replace(/:/g, "-")}`;
@@ -110,17 +116,10 @@ function PosMemberQrScanner({
         return false;
       }
       try {
-        const response = await fetch(
-          `/api/city/orders/reseller-orders?member_id=${encodeURIComponent(memberId)}`,
-          { cache: "no-store" },
-        );
-        const result = await response.json();
-        if (!response.ok || !result.reseller || !result.scan_proof) {
-          throw new Error(
-            result.error || "The reseller could not be verified.",
-          );
-        }
-        onVerified(result.reseller as Member, String(result.scan_proof));
+        const result = await resolveMember(memberId);
+        if (disposed) return false;
+        if (result.kind === 'member') onMember(result.quote);
+        else onVerified(result.data.reseller as Member, String(result.data.scan_proof));
         return true;
       } catch (reason) {
         setScannerError(
@@ -137,17 +136,13 @@ function PosMemberQrScanner({
         const { Html5Qrcode } = await import("html5-qrcode");
         if (disposed) return;
         scanner = new Html5Qrcode(scannerElementId);
-        await scanner.start(
-          { facingMode: "environment" },
-          { fps: 10, qrbox: { width: 240, height: 240 }, aspectRatio: 1 },
-          async (decodedText) => {
-            if (detectionLocked.current) return;
+        await startMemberScanner(scanner, scannerElementId, async (decodedText) => {
+            if (disposed || detectionLocked.current) return;
             detectionLocked.current = true;
             setScannerError("");
             const accepted = await verifyMember(decodedText);
             if (!accepted) detectionLocked.current = false;
           },
-          () => undefined,
         );
       } catch {
         if (!disposed)
@@ -167,7 +162,7 @@ function PosMemberQrScanner({
           .catch(() => undefined);
       else scanner?.clear();
     };
-  }, [onVerified, scannerElementId]);
+  }, [onMember, onVerified, scannerElementId]);
 
   return (
     <div
@@ -502,6 +497,7 @@ export default function PointOfSalePage() {
   const [selectedMember, setSelectedMember] = useState<Member | null>(null);
   const [memberScanProof, setMemberScanProof] = useState("");
   const [verifying,setVerifying]=useState(false)
+  const [quote,setQuote]=useState<PosQuote>()
   const [showMemberScanner, setShowMemberScanner] = useState(false);
   const [showRewardClaims, setShowRewardClaims] = useState(false);
   const [customerName, setCustomerName] = useState("");
@@ -1090,7 +1086,6 @@ export default function PointOfSalePage() {
                 </span>
               )}
               <PosInstallControl />
-              <a className="rounded-lg bg-amber-200 px-4 py-2 text-sm font-bold text-blue-950" href="/dashboard/city/loyalty-pos">V3 member? Use Loyalty checkout →</a>
               <span className="max-w-xs text-xs">Regular POS sales do not earn V3 stamps. Use one checkout only.</span>
               <button type="button" disabled={!online || !data?.open_shift || queuedSales.length > 0 || submittingSale}
                 onClick={() => setShowRewardClaims(true)} className="rounded-lg border border-amber-300/50 bg-amber-300/15 px-4 py-2 text-sm font-semibold text-amber-100 disabled:cursor-not-allowed disabled:opacity-40"
@@ -1194,8 +1189,8 @@ export default function PointOfSalePage() {
                 New walk-in sale
               </h2>
               <p className="mt-1 text-sm text-gray-500">
-                Choose the customer type first. Member sales use reseller price;
-                non-member sales use SRP.
+                Choose the customer type first. Scan a Digital ID for automatic member pricing.
+                Non-member sales use SRP.
               </p>
             </div>
             <div className="grid min-h-[520px] lg:grid-cols-[minmax(0,1.35fr)_minmax(340px,.65fr)]">
@@ -1210,7 +1205,7 @@ export default function PointOfSalePage() {
                       Member / Reseller
                     </b>
                     <span className="mt-1 block text-xs text-gray-500">
-                      Identify member · reseller price
+                      Scan ID · automatic pricing
                     </span>
                   </button>
                   <button
@@ -1260,11 +1255,11 @@ export default function PointOfSalePage() {
                     ) : (
                       <div className="rounded-xl border border-blue-200 bg-blue-50 p-4">
                         <b className="block text-sm text-[#071638]">
-                          Verify the reseller before adding products
+                          Verify the member before adding products
                         </b>
                         <p className="mt-1 text-sm leading-6 text-gray-600">
                           Scan the QR from their Hiroma Digital ID. A name or
-                          username alone does not unlock reseller pricing.
+                          username alone does not unlock member pricing.
                         </p>
                         <button
                           type="button"
@@ -1286,12 +1281,11 @@ export default function PointOfSalePage() {
                               if(!username||!id){setError('Enter the username and Member ID.');return}
                               setVerifying(true)
                               try{
-                                const qs=new URLSearchParams({member_id:id,username})
-                                const response=await fetch('/api/city/orders/reseller-orders?'+qs,{cache:'no-store'})
-                                const data=await response.json()
-                                if(!response.ok||!data.scan_proof){setError(data.error||'Check the Member ID and username.');return}
-                                setSelectedMember(data.reseller);setMemberScanProof(data.scan_proof);setError('')
-                              }catch{setError('Unable to verify the member. Please reconnect.')}
+                                const result=await resolveMember(id,username)
+                                setError('')
+                                if(result.kind==='member'){setQuote(result.quote);return}
+                                setSelectedMember(result.data.reseller);setMemberScanProof(result.data.scan_proof)
+                              }catch(e){setError(e instanceof Error?e.message:'Unable to verify the member.')}
                               finally{setVerifying(false)}
                             }}>Verify member</button>
                           </div>
@@ -1794,9 +1788,11 @@ export default function PointOfSalePage() {
         onClose={() => setShowRewardClaims(false)} onReleased={(productId, stockAfter) => {
           setData(current => current ? { ...current, catalog: current.catalog.map(product => product.product_id === productId ? { ...product, stock: stockAfter } : product) } : current);
         }} />}
+      {quote && <Checkout initial={quote} onClose={sold=>{setQuote(undefined);if(sold)window.location.reload()}}/>}
       {showMemberScanner ? (
         <PosMemberQrScanner
           onClose={() => setShowMemberScanner(false)}
+          onMember={q=>{setQuote(q);setShowMemberScanner(false);setError("")}}
           onVerified={(member, proof) => {
             setSelectedMember(member);
             setMemberScanProof(proof);

@@ -1,4 +1,8 @@
 'use client'
+import {startMemberScanner} from '../startMemberScanner'
+import {resolveMember} from '../resolveMember'
+import Checkout from '../loyalty-pos/Checkout'
+import type {PosQuote} from '@/app/lib/v3Pos'
 import { retryableRequest } from '@/app/lib/retryableRequest'
 
 import { useOrderReplacementSelection } from '@/app/components/orders/OrderReplacementPicker'
@@ -322,11 +326,8 @@ function MemberQrScanner({
         const { Html5Qrcode } = await import('html5-qrcode')
         if (disposed) return
         scanner = new Html5Qrcode(scannerElementId)
-        await scanner.start(
-          { facingMode: 'environment' },
-          { fps: 10, qrbox: { width: 230, height: 230 }, aspectRatio: 1 },
-          async (decodedText) => {
-            if (detectionLocked.current) return
+        await startMemberScanner(scanner, scannerElementId, async (decodedText) => {
+            if (disposed || detectionLocked.current) return
             const memberId = extractMemberIdFromQr(decodedText)
             if (!memberId) {
               setScannerError('This QR code is not a valid Hiroma Member ID.')
@@ -336,11 +337,10 @@ function MemberQrScanner({
             setScannerError('')
             const accepted = await onDetected(memberId)
             if (!accepted) {
-              setScannerError('Active reseller not found for this Member ID.')
+              setScannerError('Unable to verify this Digital ID.')
               detectionLocked.current = false
             }
           },
-          () => undefined,
         )
       } catch {
         if (!disposed) setScannerError('Camera unavailable. Allow camera access or enter the Member ID below.')
@@ -366,7 +366,7 @@ function MemberQrScanner({
     }
     setScannerError('')
     const accepted = await onDetected(memberId)
-    if (!accepted) setScannerError('Active reseller not found for this Member ID.')
+    if (!accepted) setScannerError('Unable to verify this Digital ID.')
   }
 
   return (
@@ -528,17 +528,19 @@ function CreateResellerOrderModal({ onClose, onSuccess }: { onClose: () => void;
     }
   }
 
+  const [quote,setQuote]=useState<PosQuote>()
   const identifyScannedMember = useCallback(async (memberId: string) => {
     if (scanningMember.current) return false
     scanningMember.current = true
     setError('')
     try {
-      const response = await fetch(`/api/city/orders/reseller-orders?member_id=${encodeURIComponent(memberId)}`)
-      const data = await response.json()
-      if (!response.ok || !data.reseller || !data.scan_proof) {
-        setError(data.error || 'Active reseller not found for this Member ID.')
-        return false
+      const result=await resolveMember(memberId)
+      if(result.kind==='member'){
+        setShowMemberScanner(false)
+        setQuote(result.quote)
+        return true
       }
+      const data=result.data
       const reseller = data.reseller as Reseller
       setRate(data.reseller.rate ?? 0)
       setLoad(data.reseller.load ?? null)
@@ -552,13 +554,16 @@ function CreateResellerOrderModal({ onClose, onSuccess }: { onClose: () => void;
       setIsScannedMemberLocked(true)
       setShowMemberScanner(false)
       return true
-    } catch {
-      setError('Unable to verify this member right now. Please try again.')
+    } catch (e) {
+      setShowMemberScanner(false)
+      setError(e instanceof Error?e.message:'Unable to verify this member.')
       return false
     } finally {
       scanningMember.current = false
     }
   }, [])
+
+  if(quote)return <Checkout initial={quote} onClose={onSuccess}/>
 
   return (
     <div className="fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-4">
@@ -573,7 +578,7 @@ function CreateResellerOrderModal({ onClose, onSuccess }: { onClose: () => void;
             <button onClick={onClose} className="flex h-11 w-11 items-center justify-center rounded-lg text-xl text-gray-400 hover:bg-[#F0F2F8] hover:text-[#0D1B3E]" aria-label="Close walk-in order">✕</button>
           </div>
         </div>
-        {!customerType ? <div className="space-y-6 overflow-y-auto p-6"><div className="text-center"><p className="text-sm font-bold uppercase tracking-[.16em] text-[#C9A84C]">Step 1 of 2</p><h3 className="mt-1 text-2xl font-bold text-[#0D1B3E]">Who is buying?</h3><p className="mt-2 text-base text-gray-500">Choose first so the correct customer identification and pricing will be used.</p></div><div className="grid gap-4 sm:grid-cols-2"><button type="button" onClick={() => setCustomerType('member')} className="min-h-44 rounded-2xl border-2 border-[#0D1B3E]/10 p-6 text-left transition hover:border-[#C9A84C] hover:bg-[#fffaf0]"><span className="text-3xl">▣</span><b className="mt-3 block text-lg text-[#0D1B3E]">Reseller / Member</b><span className="mt-2 block text-sm leading-6 text-gray-600">Scan the member QR or search the nationwide reseller username. Uses reseller pricing.</span><span className="mt-4 block text-sm font-bold text-[#9a7418]">Continue as member →</span></button><button type="button" onClick={() => setCustomerType('non_member')} className="min-h-44 rounded-2xl border-2 border-[#0D1B3E]/10 p-6 text-left transition hover:border-[#0D1B3E] hover:bg-[#f7f8fc]"><span className="text-3xl">👤</span><b className="mt-3 block text-lg text-[#0D1B3E]">Non-member / SRP Customer</b><span className="mt-2 block text-sm leading-6 text-gray-600">No member account required. Customer name is optional. Uses SRP pricing.</span><span className="mt-4 block text-sm font-bold text-[#0D1B3E]">Continue as non-member →</span></button></div></div> : <div className="flex min-h-0 flex-1 flex-col md:flex-row">
+        {!customerType ? <div className="space-y-6 overflow-y-auto p-6"><div className="text-center"><p className="text-sm font-bold uppercase tracking-[.16em] text-[#C9A84C]">Step 1 of 2</p><h3 className="mt-1 text-2xl font-bold text-[#0D1B3E]">Who is buying?</h3><p className="mt-2 text-base text-gray-500">Choose first so the correct customer identification and pricing will be used.</p></div><div className="grid gap-4 sm:grid-cols-2"><button type="button" onClick={() => setCustomerType('member')} className="min-h-44 rounded-2xl border-2 border-[#0D1B3E]/10 p-6 text-left transition hover:border-[#C9A84C] hover:bg-[#fffaf0]"><span className="text-3xl">▣</span><b className="mt-3 block text-lg text-[#0D1B3E]">Reseller / Member</b><span className="mt-2 block text-sm leading-6 text-gray-600">Scan a Digital ID for automatic member or reseller pricing.</span><span className="mt-4 block text-sm font-bold text-[#9a7418]">Continue as member →</span></button><button type="button" onClick={() => setCustomerType('non_member')} className="min-h-44 rounded-2xl border-2 border-[#0D1B3E]/10 p-6 text-left transition hover:border-[#0D1B3E] hover:bg-[#f7f8fc]"><span className="text-3xl">👤</span><b className="mt-3 block text-lg text-[#0D1B3E]">Non-member / SRP Customer</b><span className="mt-2 block text-sm leading-6 text-gray-600">No member account required. Customer name is optional. Uses SRP pricing.</span><span className="mt-4 block text-sm font-bold text-[#0D1B3E]">Continue as non-member →</span></button></div></div> : <div className="flex min-h-0 flex-1 flex-col md:flex-row">
           <div className="flex min-h-[280px] min-w-0 flex-1 flex-col border-b border-[#0D1B3E]/8 md:min-h-0 md:border-b-0 md:border-r">
             <div className="px-4 py-3 border-b border-[#0D1B3E]/8 flex-shrink-0 space-y-2">
               {customerType === 'member' && <div className="relative">
