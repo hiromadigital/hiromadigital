@@ -1,6 +1,26 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {sendJoinCode} from '../src/app/lib/v3Email'
+import {sendJoinCode,sendUsername} from '../src/app/lib/v3Email'
+
+test('welcome and recovery send only username guidance with separate delivery keys',async t=>{
+  const env:NodeJS.ProcessEnv={NODE_ENV:'production',RESEND_API_KEY:'re_fake',EMAIL_FROM:'sender@example.test'}
+  const requests:Request[]=[]
+  t.mock.method(globalThis,'fetch',async(input:RequestInfo|URL,init:RequestInit)=>{
+    requests.push(new Request(input,init))
+    return Response.json({id:'fake'})
+  })
+  for(const kind of ['welcome','reminder'] as const){
+    assert.ok(await sendUsername('user@example.test','member2',kind,'test-id',env))
+    const request=requests.at(-1)!
+    assert.equal(request.headers.get('idempotency-key'),kind+'-test-id')
+    const message=await request.json()
+    assert.deepEqual(message.to,['user@example.test'])
+    assert.match(message.text,/Your username is member2\./)
+    assert.doesNotMatch(message.text,/password is|token=|\d{6}/i)
+  }
+  assert.equal(await sendUsername('user@example.test','bad\nlink','reminder','invalid',env),false)
+  assert.equal(requests.length,2)
+})
 
 test('Resend accepts only configured delivery and reports provider errors',async t=>{
   const env:NodeJS.ProcessEnv={NODE_ENV:'production',RESEND_API_KEY:'re_fake',EMAIL_FROM:'sender@example.test'}

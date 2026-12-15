@@ -56,6 +56,14 @@ export async function consumeLoginAllowance(headers: Headers, username: string) 
   return loginRateLimitDecision(ipCount, accountCount)
 }
 
+export async function allowUsernameReminder(headers: Headers, email: string) {
+  const ip = bucketKey('ip', 'reminder:' + getSupportClientAddress(headers))
+  if (await consumeBucket(ip, 15) > 15) return false
+  const address = bucketKey('account', 'reminder:' + email)
+  if (await consumeBucket(address, 15) > 3) return false
+  return await consumeBucket(bucketKey('account', 'cooldown:' + email), 1) === 1
+}
+
 export async function resetLoginAccountFailures(username: string) {
   const accountKey = bucketKey('account', normalizeLoginIdentifier(username))
   await prisma.loginRateLimit.deleteMany({ where: { bucket_key: accountKey } })

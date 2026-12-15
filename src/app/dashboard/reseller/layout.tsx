@@ -380,7 +380,7 @@ export default function ResellerLayout({ children }: { children: React.ReactNode
       <button className="text-amber-200" onClick={()=>setShowId(!showId)}>{showId?'My progress':'Digital ID'}</button>
       <button onClick={handleLogout}>Sign out</button>
     </header>
-    <main className="p-4 sm:p-8">{showId?<MembershipContext.Provider value={user.activation}><MemberCard/></MembershipContext.Provider>:<EnrollmentProgress name={user.full_name} progress={{...user.activation,v3:user.activation.v3}}/>}</main>
+    <main className="p-4 sm:p-8">{showId?<MembershipContext.Provider value={user.activation}><MemberCard/></MembershipContext.Provider>:<EnrollmentProgress username={user.username} name={user.full_name} progress={{...user.activation,v3:user.activation.v3}}/>}</main>
   </div>
 
   if(user?.activation?.v3) return <MemberHome name={user.full_name} mobile={user.mobile??''} username={user.username} progress={user.activation} logout={handleLogout}/>

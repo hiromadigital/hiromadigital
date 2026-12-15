@@ -176,6 +176,7 @@ function History(){
   </section>
 }
 
+import UsernameBadge from '@/app/components/UsernameBadge'
 export default function MemberHome({name,mobile,username,progress,logout}:{name:string;mobile:string;username:string;progress:Progress;logout:()=>void}){
   const hash=useSyncExternalStore(watch,()=>location.hash.slice(1),()=> 'progress')
   const [open,setOpen]=useState(false)
@@ -196,8 +197,8 @@ export default function MemberHome({name,mobile,username,progress,logout}:{name:
         </div>)}
       </nav>
       <div className="min-w-0 flex-1 p-4 sm:p-8">
-        {page==='id'?<MembershipContext.Provider value={progress}><MemberCard/></MembershipContext.Provider>:page==='progress'?<Activation name={name} progress={progress}/>:<div className="mx-auto max-w-4xl space-y-5">
-          <p className="text-xs font-semibold uppercase tracking-widest text-slate-500">V3 local preview · @{username}</p>
+        {page==='id'?<MembershipContext.Provider value={progress}><MemberCard/></MembershipContext.Provider>:page==='progress'?<Activation username={username} name={name} progress={progress}/>:<div className="mx-auto max-w-4xl space-y-5">
+          <p className="text-xs font-semibold uppercase tracking-widest text-slate-500">V3 local preview</p><UsernameBadge username={username}/>
           <h1 className="text-2xl font-bold">{title}</h1>
           {page==='shop'&&(v.tier==='dealer'?<p>Dealer wholesale checkout is unavailable in this preview.</p>:<Shop key={progress.bottles+'-'+v.tier} remaining={Math.max(0,progress.goal-progress.bottles)} name={name} mobile={mobile} price={v.tier==='reseller'?v.reseller:active?v.loyalty:v.retail}/>)}
           {page==='purchases'&&<History/>}

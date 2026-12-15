@@ -5,6 +5,7 @@ import {
   getDashboardRoute, JWTPayload, UserRole, setTwoFactorChallengeCookie,
 } from '@/app/lib/auth'
 import { createRequiredAuditLog, createAuditLog, getClientInfo, formatMemberId } from '@/app/lib/auditLog'
+import {verifiedMember} from '@/app/lib/verifiedMember'
 import { isLoginPortal, isRoleAllowedInPortal, portalAccessError } from '@/app/lib/loginPortal'
 import { isSecurityPinEligibleRole } from '@/app/lib/securityPinPolicy'
 import { firstAdminStaffRoute, firstCityStaffRoute } from '@/app/lib/staffPermissions'
@@ -28,11 +29,14 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({error:'Use the login page assigned to this portal domain.'},{status:403})
     }
 
-    if (typeof username !== 'string' || typeof password !== 'string' || !username.trim() || !password || username.length > 100 || password.length > 1024) {
+    const byEmail = (portal === 'member' || portal === 'legacy') && typeof username === 'string' && username.includes('@')
+    if (typeof username !== 'string' || typeof password !== 'string' || !username.trim() || !password || username.length > (byEmail ? 254 : 100) || password.length > 1024) {
       return NextResponse.json({ error: 'Username and password are required.' }, { status: 400 })
     }
 
-    const normalizedUsername = normalizeLoginIdentifier(username)
+    const identifier = normalizeLoginIdentifier(username)
+    const member = byEmail ? await verifiedMember(identifier) : null
+    const normalizedUsername = member?.username ?? identifier
     const allowance = await consumeLoginAllowance(req.headers, normalizedUsername)
     if (!allowance.allowed) {
       return NextResponse.json(
@@ -43,7 +47,9 @@ export async function POST(req: NextRequest) {
 
     let user
     try {
-      user = await prisma.user.findUnique({ where: { username: normalizedUsername } })
+      user = byEmail
+        ? member && await prisma.user.findUnique({where:{id:member.id,role:'reseller',email:{equals:identifier,mode:'insensitive'}}})
+        : await prisma.user.findUnique({ where: { username: normalizedUsername } })
     } catch (dbError: unknown) {
       console.error('[LOGIN DB ERROR]', dbError)
       // Database details can reveal schema and infrastructure information.
@@ -56,7 +62,7 @@ export async function POST(req: NextRequest) {
       createAuditLog({
         activity_type: 'failed_login',
         category:      'auth',
-        description:   `Failed login attempt for username: "${username}"`,
+        description:   'Failed login attempt for unknown account',
         ip_address, device,
         risk_level:    'medium',
         status:        'failed',

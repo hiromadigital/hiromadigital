@@ -10,6 +10,7 @@ import { startAuthentication } from '@simplewebauthn/browser'
 import { getPasskeySignInError } from '@/app/lib/passkeyError'
 import { sealPosOfflineScope } from '@/app/lib/posOfflineQueue'
 
+import UsernameHelp from './UsernameHelp'
 type LoginPageProps = { portal?: 'member' | 'distributor' | 'admin' | 'legacy' }
 const portalCopy = {
   member: { title: 'Member portal', subtitle: 'Sign in with your reseller or member account' },
@@ -21,6 +22,7 @@ const portalCopy = {
 export function LoginPortal({ portal = 'legacy' }: LoginPageProps) {
   const router = useRouter()
   const sceneRef = useRef<HTMLDivElement>(null)
+  const memberLogin = portal === 'member' || portal === 'legacy'
   const [form, setForm] = useState({ username: '', password: '' })
   const [showPassword, setShowPassword] = useState(false)
   const [passkeyMode, setPasskeyMode] = useState(false)
@@ -57,7 +59,7 @@ export function LoginPortal({ portal = 'legacy' }: LoginPageProps) {
     e.preventDefault()
 
     if (!form.username || !form.password) {
-      setError('Please enter your username and password.')
+      setError('Please fill in both sign-in fields.')
       return
     }
 
@@ -327,7 +329,7 @@ export function LoginPortal({ portal = 'legacy' }: LoginPageProps) {
             {/* Username */}
             <div>
               <label className="block text-xs text-gray-400 mb-1.5">
-                Username <span className="text-[#C9A84C]">*</span>
+                {memberLogin && !passkeyMode ? 'Username or email address' : 'Username'} <span className="text-[#C9A84C]">*</span>
               </label>
               <div className="relative">
                 <span className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400 text-sm">@</span>
@@ -335,7 +337,7 @@ export function LoginPortal({ portal = 'legacy' }: LoginPageProps) {
                   name="username"
                   value={form.username}
                   onChange={handleChange}
-                  placeholder="Enter your username"
+                  placeholder={memberLogin && !passkeyMode ? 'Enter your username or email' : 'Enter your username'}
                   autoComplete="username"
                   className="w-full bg-[#F0F2F8] border border-[#0D1B3E]/15 rounded-lg pl-8 pr-4 py-2.5 text-sm text-[#0D1B3E] outline-none focus:border-[#C9A84C] transition-colors placeholder:text-gray-400"
                 />
@@ -419,6 +421,7 @@ export function LoginPortal({ portal = 'legacy' }: LoginPageProps) {
             )}
 
           </form>
+          {memberLogin && !requiresPin && <div className="mt-4 text-center"><UsernameHelp/></div>}
 
           {!passkeyMode && <p className="text-center text-xs text-gray-400 mt-4">
             <Link href="https://hiromadigital.com" className="text-[#C9A84C] hover:underline">&larr; Back to Hiroma homepage</Link>

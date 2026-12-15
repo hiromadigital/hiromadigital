@@ -1,4 +1,5 @@
-import {sendJoinCode} from '@/app/lib/v3Email'
+import {after} from 'next/server'
+import {sendJoinCode,sendUsername} from '@/app/lib/v3Email'
 import {createHmac,randomInt,randomUUID} from 'node:crypto'
 import {NextRequest, NextResponse} from 'next/server'
 import {hashPassword,setAuthCookie,signToken} from '@/app/lib/auth'
@@ -91,6 +92,7 @@ export async function POST(req:NextRequest,{params}:{params:Promise<{sponsor:str
     },{timeout:15000})
     if(!user)return fail("Incorrect, expired or unavailable code. Check your latest email or request a new code after five failed attempts.")
     await setAuthCookie(await signToken({...user,role:'reseller'}))
+    after(async()=>{await sendUsername(email,user.username,'welcome',user.id)})
     return NextResponse.json({username:user.username})
   }catch(e){
     if(e instanceof RegistrationError)return fail(e.message)
