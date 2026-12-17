@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {PGlite} from '@electric-sql/pglite'
-import {walletDisplayQuery} from '../src/app/lib/resellerEarnings'
+import {walletDisplayQuery,type WalletDisplay} from '../src/app/lib/resellerEarnings'
 
 test('fresh start is scoped to the owner reset and keeps earlier earnings in history',async()=>{
  const db=new PGlite()
@@ -18,7 +18,7 @@ test('fresh start is scoped to the owner reset and keeps earlier earnings in his
   `)
   async function display(id:string,day?:string){
     const q=walletDisplayQuery(id,day?new Date(day):undefined)
-    return (await db.query(q.text,q.values)).rows[0]
+    return (await db.query<WalletDisplay>(q.text,q.values)).rows[0]
   }
   assert.equal((await display('normal')).earned_since_reset,null)
   assert.equal((await display('reset')).earned_since_reset,0)
