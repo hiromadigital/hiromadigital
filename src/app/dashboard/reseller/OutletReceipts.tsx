@@ -28,7 +28,7 @@ export default function OutletReceipts({legacy=false}:{legacy?:boolean}){
  if(failed)return <p role="alert">Receipt status unavailable. Refresh to retry.</p>
  return <div className="space-y-3">
    <h2 className="font-bold">Loyalty checkout receipts</h2>
-   <p className="text-sm">Stamps and credits post after Admin approval. If your receipt is missing, contact the selling outlet before paying again.</p>
+   <p className="text-sm">Stamps and credits post when the outlet completes your sale. If your receipt is missing, contact the selling outlet before paying again.</p>
    {!rows?'Loading…':!rows.length?'No receipts yet.':rows.map((r,i)=><article className="border-t py-3" key={i}>
     <strong>{r.name} · {r.units} × ₱{r.price}</strong>
     <p>{new Date(r.submitted_at).toLocaleString('en-PH',{timeZone:'Asia/Manila'})} · {r.approved===null?'Pending review':r.approved?'Verified':'Rejected · Contact the outlet'}</p>

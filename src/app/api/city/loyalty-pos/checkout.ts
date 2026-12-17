@@ -43,20 +43,31 @@ async function processSale(b:Record<string,any>|null,owner:string,origin:string,
    return Response.json({settlement:true,username:m.username,member_id:m.member_id,count:m.count,...terms,stock,
     reserve:reseller?outlet.reserve??undefined:undefined,balance:reseller?undefined:outlet.balance??undefined,outlet:outlet.username,proof:proof.token},{headers:{'Cache-Control':'no-store'}})
  }
- const {product,quantity,price,proof,method,reference,amount}=b
+ const {product,quantity,price,proof,method,amount}=b
+ if(b.outletConfirmed!==true)return fail('Refresh the page and scan again to use outlet checkout.')
+ if(reseller&&b.retailChecked!==true)return fail('Verify the reseller’s retail sales evidence first.')
+ if(method==='gcash'&&(typeof b.reference!=='string'||!/^[A-Z0-9_-]{6,100}$/.test(b.reference)))
+   return fail('Enter a valid GCash reference.')
+ if(!Number.isFinite(amount)||amount<0||amount>9999999999||Number(amount.toFixed(2))!==amount)
+   return fail('Check the amount received.')
  if(b.step!=='complete'||!key.member_id||b.paidAndHandedOver!==true||typeof proof!=='string'||!/^[\w-]{43}$/.test(proof)
- ||typeof product!=='string'||typeof reference!=='string'||!/^[A-Z0-9_-]{6,100}$/.test(reference)
+ ||typeof product!=='string'
  ||!['cash','gcash'].includes(method)||!Number.isSafeInteger(quantity)||quantity<minimum||quantity>terms.limit
- ||price!==terms.price||amount!==price*quantity)return fail(reseller?'Check the receipt and amount for 5 to 10 bottles.':'Check receipt, amount and bottle count. Split purchases after bottle five.')
+ ||price!==terms.price||(method==='cash'?amount<price*quantity:amount!==price*quantity))return fail(reseller?'Check the receipt and amount for 5 to 10 bottles.':'Check receipt, amount and bottle count. Split purchases after bottle five.')
  const hash=hashWalkInScanProof(proof)
+ const reference=method==='cash'?'CASH-'+hash.slice(0,20).toUpperCase():b.reference
  try{
    const result=await prisma.$transaction(async tx=>{
      await consumeWalkInScanProof(tx,proof,owner,m.id)
-     return tx.$queryRaw<{receipt:string}[]>`INSERT INTO v3_sale_submissions
-     (proof_hash,payment_ref,method,outlet_id,buyer_id,product_id,units,price,channel)
-     VALUES(${hash},${reference},${method},${owner},${m.id},${product},${quantity},${price},${outlet.channel}) RETURNING ticket::text AS receipt`
+     const [ticket]=await tx.$queryRaw<{receipt:string}[]>`INSERT INTO v3_sale_submissions
+     (proof_hash,payment_ref,method,outlet_id,buyer_id,product_id,units,price,channel,tendered)
+     VALUES(${hash},${reference},${method},${owner},${m.id},${product},${quantity},${price},${outlet.channel},${amount}) RETURNING ticket::text AS receipt`
+     const updated=await tx.$executeRaw`UPDATE v3_sale_submissions SET approved=true,reviewer=${owner},retail_checked=${reseller}
+       WHERE ticket=${ticket.receipt}::uuid AND outlet_id=${owner} AND approved IS NULL`
+     if(updated!==1)throw Error('Settlement failed')
+     return {receipt:reference,completed:true}
    })
-   return Response.json(result[0])
+   return Response.json(result)
  }catch(e){
    if(e instanceof Error&&e.message.includes('Insufficient city_load'))return fail('Insufficient City load. Request more load before continuing.')
    return fail('Check the receipt history before retrying. Scan again to refresh stock and pricing.')

@@ -12,7 +12,7 @@ export default function Checkout({initial:quote,onClose}:{initial:PosQuote;onClo
   const [method,setMethod]=useState('cash')
   const [reference,setReference]=useState('')
   const [amount,setAmount]=useState('')
-  const [confirmed,setConfirmed]=useState(false)
+  const [retailChecked,checkRetail]=useState(false)
   const [product,setProduct]=useState('')
   const minimum=quote.minimum??1
   const [quantity,setQuantity]=useState(minimum)
@@ -23,52 +23,95 @@ export default function Checkout({initial:quote,onClose}:{initial:PosQuote;onClo
   const reserveShort=quote.reserve!==undefined&&quote.reserve<20*quantity
   const short=quote?.balance!==undefined&&quote.balance<debit
   const available=quote?.stock.find(s=>s.id===product)?.available??0
+  const total=quote.price*quantity
+  const cash=method==='cash'
+  const received=Number(amount)
+  const change=received-total
+  const validPayment=/^\d+(?:\.\d{1,2})?$/.test(amount)&&received<=9999999999&&
+    (cash?change>=0:change===0&&/^[a-z0-9_-]{6,100}$/i.test(reference.trim()))
+  const scent=quote.stock.find(s=>s.id===product)?.name
+  const tier=minimum===5?'Business reseller':quote.count>=5?'Loyalty member':'Registered member'
+  const money=(n:number)=>n.toLocaleString('en-PH',{style:'currency',currency:'PHP'})
+  function clearPayment(){
+    setAmount('');setReference('');checkRetail(false);setError('')
+  }
   async function send(){
     if(busy)return
     setBusy(true);setError('')
     try{
       const response=await fetch('/api/city/loyalty-pos',{method:'POST',headers:{'Content-Type':'application/json'},
         body:JSON.stringify({step:'complete',memberId:quote.member_id,proof:quote.proof,
-          method,reference:reference.trim().toUpperCase(),amount:Number(amount),price:quote.price,product,quantity,paidAndHandedOver:true})})
+          outletConfirmed:true,retailChecked,method,reference:cash?undefined:reference.trim().toUpperCase(),amount:Number(amount),price:quote.price,product,quantity,paidAndHandedOver:true})})
       const data=await response.json()
       if(!response.ok){setError(data.error||"Sign in to the distributor portal as the outlet owner.");return}
-        setReceipt(settlement?'Receipt '+reference+' submitted for Admin review. No stamps or credits until approved.':'Test receipt '+data.receipt+' · '+data.quantity+' × ₱'+data.price+' · '+Math.min(data.count,5)+'/5 verified')
+      if(settlement&&!data.completed){setError('Check Sales & load for receipt status. Do not charge again.');return}
+      setReceipt(data.receipt)
     }catch{setError('Connection interrupted. Check Sales & load before retrying. Do not collect payment again.')}
     finally{setBusy(false)}
   }
-  return <dialog ref={dialog} onCancel={e=>e.preventDefault()} className="m-auto max-h-[94dvh] w-full max-w-2xl rounded-2xl p-4 text-[#0d2046] backdrop:bg-black/50">
-    <header className="mb-4 flex items-center justify-between">
-      <h2 className="text-xl font-bold">{settlement?'Walk-in order':'Local test order'}</h2>
-      <button disabled={busy} className={button} onClick={()=>onClose(!!receipt)}>{receipt?'Done':'Cancel'}</button>
+  return <dialog ref={dialog} aria-labelledby="checkout-title" onCancel={e=>{e.preventDefault();if(!busy)onClose(!!receipt)}}
+    className="m-auto max-h-[94dvh] w-[calc(100%-1.5rem)] max-w-xl overflow-y-auto rounded-3xl bg-white p-0 text-[#0d2046] shadow-2xl backdrop:bg-[#060f26]/65">
+    <header className="flex items-center justify-between gap-2 bg-[#0d2046] px-5 py-4 text-white sm:px-7">
+      <div><p className="text-xs font-bold uppercase tracking-widest text-[#f1d490]">Hiroma · {quote.outlet}</p>
+        <h2 id="checkout-title" className="mt-1 text-xl font-bold">{!settlement?'Test checkout':receipt?'Sale completed':'Walk-in checkout'}</h2></div>
+      <button disabled={busy} className="rounded-xl border border-white/30 px-4 py-2 text-sm font-semibold" onClick={()=>onClose(!!receipt)}>{receipt?'Done':'Cancel'}</button>
     </header>
-    <p className="mb-4">{settlement?'One scent per receipt. Credits post after Admin verifies payment and handover.':'Test only. No real payment.'}</p>
-    {settlement&&<a className="block text-sm font-semibold underline" href="/dashboard/city/loyalty-wallet">Check receipts and available load →</a>}
-    {receipt&&<p role="status" className="break-words rounded-xl bg-emerald-50 p-4 text-emerald-900">{receipt}</p>}
-    <section className="space-y-4 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
-      {!receipt&&<>
-        <p className="text-sm">{quote.outlet}</p>
-        {settlement&&<p className="text-sm">Scan valid for 5 minutes. Stock is held only after submission. If interrupted, check Sales &amp; load before retrying. Never charge twice.</p>}
-        {quote.balance!==undefined&&<aside className="rounded-xl bg-slate-100 p-4">Available City load ₱{quote.balance} · Deduction ₱{debit}
-          {short&&<p role="alert" className="text-red-700">Insufficient load. Request ₱{debit-quote.balance} more in City load wallet or reduce the quantity.</p>}</aside>}
-        {reserveShort&&<p role="alert">Insufficient company reserve. Reduce the quantity or contact HQ before collecting payment.</p>}
-        <h2 className="text-xl font-bold">@{quote.username} · {quote.member_id}</h2>
-        <p>₱{quote.price} per bottle · {Math.min(quote.count,5)}/5 verified · {minimum===5?'Business reseller · minimum 5 bottles':quote.count>=5?'Loyalty member':'Registered member'}</p>
-        {quote.stock.length?<label className="block">Scent<select className={input} disabled={busy} value={product} onChange={e=>{setConfirmed(false);setProduct(e.target.value);setQuantity(minimum)}}>
-          <option value="">Select a scent</option>{quote.stock.map(s=><option value={s.id} key={s.id}>{s.name} · {s.available} available</option>)}</select></label>:<p>No eligible bottles in stock. Do not take payment.</p>}
-        {product&&<label className="block">Bottles<select className={input} disabled={busy} value={quantity} onChange={e=>{setConfirmed(false);setQuantity(Number(e.target.value))}}>
-          {Array.from({length:Math.min(available,quote.limit)-minimum+1},(_,i)=><option key={i}>{i+minimum}</option>)}</select></label>}
-        {quote.count<5&&<p className="text-sm">Up to {quote.limit} at ₱{quote.price}. Start a new receipt for bottles at the loyalty price.</p>}
-        {product&&<p className="text-lg font-semibold">Total · ₱{quote.price*quantity}</p>}
-        {settlement&&product&&<fieldset disabled={busy} className="space-y-3">
-          <label>Payment method<select className={input} value={method} onChange={e=>{setMethod(e.target.value);setConfirmed(false)}}><option value="cash">Cash</option><option value="gcash">GCash</option></select></label>
-          <label>Unique receipt or GCash reference<input className={input} value={reference} onChange={e=>{setReference(e.target.value);setConfirmed(false)}}/></label>
-          <label>Amount received (₱)<input className={input} type="number" value={amount} onChange={e=>{setAmount(e.target.value);setConfirmed(false)}}/></label>
-          <label className="block"><input disabled={short||reserveShort||busy} type="checkbox" checked={confirmed} onChange={e=>setConfirmed(e.target.checked)}/> Payment received and bottles handed over</label>
-        </fieldset>}
-        <div className="flex flex-wrap gap-3">
-        <button className={button} disabled={!product||busy||short||reserveShort||quantity>available||(settlement&&(!confirmed||Number(amount)!==quote.price*quantity||!/^[a-z0-9_-]{6,100}$/i.test(reference.trim())))} onClick={()=>void send()}>{settlement?'Submit for review':'Confirm test payment & handover'}</button></div>
+    <section className="space-y-4 p-5 sm:px-7">
+      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 pb-4">
+        <div><h3 className="break-all text-lg font-bold">@{quote.username}</h3>
+          <p className="text-xs text-slate-600">{quote.member_id} · {Math.min(quote.count+(receipt?quantity:0),5)}/5 verified</p></div>
+        <div className="text-sm"><strong className="block text-emerald-800">{tier}</strong>₱{quote.price} per bottle</div>
+      </div>
+      {receipt?<div role="status" className="space-y-3">
+        <div className="rounded-2xl bg-emerald-50 p-5 text-emerald-900">
+          <p className="font-semibold">{settlement?'✓ Payment recorded':'Test only'} · {quantity} × {scent}</p>
+          <strong className="text-3xl">{money(total)}</strong>
+          {settlement&&<p>{cash?'Cash':'GCash'} received {money(received)} · Change {money(change)}</p>}
+        </div>
+        <p className="break-all text-sm">Receipt · {receipt}</p>
+      </div>:<>
+        {!settlement&&<p>Test only. No real payment.</p>}
+        {quote.stock.length?<div className="grid grid-cols-[minmax(0,1fr)_5.5rem] gap-3">
+          <label className="text-sm font-semibold">Scent
+            <select className={input} disabled={busy} value={product} onChange={e=>{clearPayment();setProduct(e.target.value);setQuantity(minimum)}}>
+              <option value="">Select a scent</option>{quote.stock.map(s=><option value={s.id} key={s.id}>{s.name} · {s.available} left</option>)}
+            </select>
+          </label>
+          <label className="text-sm font-semibold">Bottles
+            <select className={input} disabled={busy||!product} value={quantity} onChange={e=>{clearPayment();setQuantity(Number(e.target.value))}}>
+              {Array.from({length:product?Math.min(available,quote.limit)-minimum+1:1},(_,i)=><option key={i}>{i+minimum}</option>)}
+            </select>
+          </label>
+        </div>:<p>No eligible bottles in stock. Do not take payment.</p>}
+        {minimum===5?<p className="text-xs">Minimum 5 bottles per reseller order.</p>:quote.count<5&&<p className="text-xs text-slate-600">Up to {quote.limit} at ₱249. Start a new sale for bottle 6 at ₱219.</p>}
+        {product&&<>
+          {quote.balance!==undefined&&<p className="text-sm">City load ₱{quote.balance} · Deduction ₱{debit}</p>}
+          {(short||reserveShort)&&<p role="alert" className="text-red-700">{short?'Insufficient City load.':'Insufficient company reserve.'} Do not collect payment.</p>}
+          {settlement&&<fieldset disabled={busy||short||reserveShort} className="min-w-0 space-y-3">
+            <legend className="mb-2 text-sm font-semibold">Payment method</legend>
+            <div className="grid grid-cols-2 gap-1 rounded-xl bg-slate-100 p-1">
+              {['cash','gcash'].map(m=><button key={m} aria-pressed={m===method} className={'rounded-lg py-2 font-semibold '+(m===method?'bg-[#173867] text-white shadow-sm':'text-slate-600')} onClick={()=>{if(m!==method){clearPayment();setMethod(m)}}}>{m==='cash'?'Cash':'GCash'}</button>)}
+            </div>
+            <div className="grid gap-3 sm:grid-cols-2">
+              {!cash&&<label className="text-sm font-semibold">GCash reference<input className={input} maxLength={100} placeholder="6–100 characters" value={reference} onChange={e=>setReference(e.target.value)}/></label>}
+              <label className="text-sm font-semibold">Amount received (₱)<input className={input} type="number" step="0.01" min={total} inputMode="decimal" placeholder={total.toFixed(2)} value={amount} onChange={e=>setAmount(e.target.value)}/></label>
+              {cash&&<button className="self-end rounded-xl border border-slate-300 py-3 text-sm font-semibold" onClick={()=>setAmount(String(total))}>Exact cash · ₱{total}</button>}
+            </div>
+            {!cash&&amount&&change!==0&&<p className="text-sm text-red-700">GCash must match the total due.</p>}
+            {minimum===5&&<label className="block text-sm"><input type="checkbox" checked={retailChecked} onChange={e=>checkRetail(e.target.checked)}/> I verified the reseller’s retail sales evidence.</label>}
+          </fieldset>}
+          <div className="flex justify-between gap-2 rounded-2xl bg-slate-100 px-4 py-3 text-sm">
+            <div>Total due<strong className="block text-2xl">{money(total)}</strong></div>
+            {settlement&&cash&&<div className="text-right">{amount&&change<0?'Still due':'Change'}<strong className="block text-xl">{amount?money(Math.abs(change)):'—'}</strong></div>}
+          </div>
+          {settlement&&<p className="text-xs text-slate-600">Confirm only after receiving payment and handing over the bottles. Stock and rewards update immediately.</p>}
+          <button className={button+' w-full'} disabled={busy||short||reserveShort||quantity>available||(settlement&&(!validPayment||(minimum===5&&!retailChecked)))} onClick={()=>void send()}>
+            {busy?'Processing…':settlement?'Confirm sale · '+money(total):'Confirm test payment & handover'}
+          </button>
+        </>}
       </>}
       {error&&<p role="alert" className="text-red-700">{error}</p>}
+      {settlement&&<a className="block text-center text-sm font-semibold underline" href="/dashboard/city/loyalty-wallet">Sales &amp; load →</a>}
     </section>
   </dialog>
 }
