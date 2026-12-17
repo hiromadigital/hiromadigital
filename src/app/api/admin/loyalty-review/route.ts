@@ -1,3 +1,4 @@
+import {scheduleRewardSms,rewardSmsEnabled} from '@/app/lib/rewardSms'
 import type {NextRequest} from 'next/server'
 import {getCurrentUser} from '@/app/lib/auth'
 import {withAdminActivity} from '@/app/lib/adminActivity'
@@ -16,10 +17,11 @@ export async function POST(req:NextRequest){
  return withAdminActivity(req,async()=>{
   const b=await req.json().catch(()=>null)
   if(b?.step==='recent'){
-   const rows=await prisma.$queryRaw`SELECT r.payment_ref,r.units,r.affiliate,r.sponsor_override,r.nationwide_pool,
+   const rows=await prisma.$queryRaw`SELECT sms.status sms_status,${rewardSmsEnabled()}::boolean sms_enabled,r.payment_ref,r.units,r.affiliate,r.sponsor_override,r.nationwide_pool,
     r.load_debit::int,r.settled_at,o.username outlet,u.username buyer,a.username sponsor
     FROM v3_retail_receipts r JOIN users o ON o.id=r.outlet_id JOIN users u ON u.id=r.member_id
-    JOIN users a ON a.id=r.sponsor_id ORDER BY r.settled_at DESC LIMIT 50`
+    JOIN users a ON a.id=r.sponsor_id LEFT JOIN v3_sale_submissions sale ON sale.payment_ref=r.payment_ref
+    LEFT JOIN v3_reward_sms sms ON sms.ticket=sale.ticket ORDER BY r.settled_at DESC LIMIT 50`
    return Response.json(rows,{headers:{'Cache-Control':'private, no-store'}})
   }
   if(b?.step==='list'){
@@ -37,7 +39,10 @@ export async function POST(req:NextRequest){
    const n=await prisma.$executeRaw`UPDATE v3_sale_submissions SET approved=${approve},reviewer=${id},retail_checked=${approve&&b.retailChecked===true}
     WHERE ticket=${b.ticket}::uuid AND approved IS NULL AND
     (NOT ${approve} OR (payment_ref=${approve?b.reference:''} AND units*price=${approve?b.amount:0}))`
-   if(n===1)return Response.json({ok:true})
+   if(n===1){
+     if(approve)scheduleRewardSms(b.ticket)
+     return Response.json({ok:true})
+   }
   }catch{
    return Response.json({error:'Cannot settle this sale. Recheck outlet, pricing, stock and funding.'},{status:409})
   }

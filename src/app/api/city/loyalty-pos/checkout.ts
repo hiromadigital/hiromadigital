@@ -1,3 +1,4 @@
+import {scheduleRewardSms} from '@/app/lib/rewardSms'
 import prisma from '@/app/lib/prisma'
 import {posLookup,posTerms,resellerTerms} from '@/app/lib/v3Pos'
 import {consumeWalkInScanProof,hashWalkInScanProof,issueWalkInScanProof} from '@/app/lib/walkInScanProof'
@@ -65,9 +66,10 @@ async function processSale(b:Record<string,any>|null,owner:string,origin:string,
      const updated=await tx.$executeRaw`UPDATE v3_sale_submissions SET approved=true,reviewer=${owner},retail_checked=${reseller}
        WHERE ticket=${ticket.receipt}::uuid AND outlet_id=${owner} AND approved IS NULL`
      if(updated!==1)throw Error('Settlement failed')
-     return {receipt:reference,completed:true}
+     return ticket.receipt
    })
-   return Response.json(result)
+   scheduleRewardSms(result)
+   return Response.json({receipt:reference,completed:true})
  }catch(e){
    if(e instanceof Error&&e.message.includes('Insufficient city_load'))return fail('Insufficient City load. Request more load before continuing.')
    return fail('Check the receipt history before retrying. Scan again to refresh stock and pricing.')

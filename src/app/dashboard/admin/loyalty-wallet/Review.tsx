@@ -1,5 +1,9 @@
 'use client'
 import {useEffect,useState} from 'react'
+const smsLabels:Record<string,string>={
+ accepted:'Accepted by SMS provider',unconfirmed:'Acceptance unconfirmed',started:'Attempt started · acceptance unknown',
+ disabled:'SMS disabled or unconfigured',invalid_mobile:'Skipped · invalid mobile number'
+}
 type Row={ticket:string;method:string;payment_ref:string;units:number;price:number;submitted_at:string;name:string;outlet:string;buyer:string}
 async function request(data:object){
  const res=await fetch('/api/admin/loyalty-review',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(data)})
@@ -8,7 +12,7 @@ async function request(data:object){
 }
 export default function Review(){
  const [rows,setRows]=useState<Row[]>([])
- const [posted,setPosted]=useState<{payment_ref:string;units:number;affiliate:number;sponsor_override:number;nationwide_pool:number;load_debit:number;settled_at:string;outlet:string;buyer:string;sponsor:string}[]>([])
+ const [posted,setPosted]=useState<{sms_enabled:boolean;sms_status:string|null;payment_ref:string;units:number;affiliate:number;sponsor_override:number;nationwide_pool:number;load_debit:number;settled_at:string;outlet:string;buyer:string;sponsor:string}[]>([])
  const [busy,setBusy]=useState(true)
  const [message,setMessage]=useState('')
  async function refresh(){
@@ -43,11 +47,13 @@ export default function Review(){
  <button type="button" disabled={busy} className="ml-4 text-red-700" onClick={()=>void decide(r.ticket)}>Reject</button>
  </form>)}
  <h2 className="text-lg font-bold">Latest verified loyalty sales</h2>
+ {posted.length>0&&<p className="text-sm">Reward SMS · {posted[0].sms_enabled?'Configured':'Disabled or missing provider key'}</p>}
  {posted.map(r=><article key={r.payment_ref} className="break-words rounded-xl bg-white p-4 shadow-sm">
    <strong>{r.payment_ref} · {r.outlet} → @{r.buyer} · {r.units} bottles</strong>
    <p>{new Date(r.settled_at).toLocaleString('en-PH',{timeZone:'Asia/Manila'})}</p>
    <p>Sponsor @{r.sponsor} · Affiliate ₱{r.affiliate} · Override ₱{r.sponsor_override}</p>
    <p>Pool ₱{r.nationwide_pool} · City load deducted ₱{r.load_debit}</p>
+   <p className="text-sm text-slate-600">Reward SMS · {r.sms_status?smsLabels[r.sms_status]:'No attempt recorded'}</p>
  </article>)}
  </section>
 }
