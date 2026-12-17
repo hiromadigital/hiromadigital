@@ -11,7 +11,7 @@ interface Stats {
   user:      { full_name: string; username: string }
   package:   { name: string; price: number; direct_referral_bonus: number; pairing_bonus_value: number; point_php_value: number } | null
   city_dist: { full_name: string; username: string } | null
-  wallet:    { balance: number; reserved_balance: number; available_balance: number; total_earned: number; total_withdrawn: number }
+  wallet:    { earned_since_reset?:number|null; reset_at?:string|null; balance: number; reserved_balance: number; available_balance: number; total_earned: number; total_withdrawn: number }
   lifetime_earnings: { product_binary: number; unilevel: number }
   tree:      { left_count: number; right_count: number; left_lifetime_points: number; right_lifetime_points: number; position: string | null; sponsor: { full_name: string; username: string } | null }
   rank: {
@@ -166,7 +166,7 @@ export default function ResellerDashboardPage() {
   }, [dataSearchResults, searchQuery])
 
   useEffect(() => {
-    fetch('/api/reseller/stats')
+    fetch('/api/reseller/stats',{cache:'no-store'})
       .then((r) => r.json())
       .then(setStats)
       .finally(() => setLoading(false))
@@ -229,7 +229,8 @@ export default function ResellerDashboardPage() {
   )
 
   const walletBal     = stats.wallet?.available_balance ?? 0
-  const walletEarned  = stats.wallet?.total_earned   || 0
+  const freshStart=stats.wallet?.earned_since_reset!=null
+  const walletEarned=stats.wallet?.earned_since_reset??stats.wallet?.total_earned??0
   const leftCount     = stats.tree?.left_count       || 0
   const rightCount    = stats.tree?.right_count      || 0
 
@@ -345,7 +346,7 @@ export default function ResellerDashboardPage() {
                 <h2>Earnings Wallet</h2>
                 <span>Total Balance</span>
                 <strong>{fmt(walletBal)}</strong>
-                <small>▲ +{fmt(stats.wallet?.total_earned || 0)} lifetime</small>
+                <small>{fmt(walletEarned)} {freshStart?'earned since reset':'lifetime earnings'}</small>
                 <Link href="/dashboard/reseller/wallet">▣ View Earnings Wallet</Link>
               </div>
               <div className={styles.walletOrb}>💳</div>
@@ -559,7 +560,7 @@ export default function ResellerDashboardPage() {
       {/* ── Top Stat Cards ── */}
       <div className={`grid grid-cols-2 md:grid-cols-4 gap-4 ${styles.statGrid}`}>
         {[
-          { label: 'Total Earned',     value: fmt(walletEarned),            sub: 'Lifetime earnings', color: '#168052', foreground: '#FFFFFF', icon: '💰', href: '/dashboard/reseller/wallet' },
+          { label: freshStart?'Earned Since Reset':'Total Earned', value: fmt(walletEarned), sub: freshStart?'From '+new Date(stats.wallet.reset_at!).toLocaleDateString('en-PH',{timeZone:'Asia/Manila'}):'Lifetime earnings', color: '#168052', foreground: '#FFFFFF', icon: '💰', href: '/dashboard/reseller/wallet' },
           { label: 'Available Balance', value: fmt(walletBal),              sub: 'Unreserved wallet funds', color: '#A17820', foreground: '#FFFFFF', icon: '💳', href: '/dashboard/reseller/wallet' },
           { label: 'Product Matching Rewards Earned', value: fmt(stats.lifetime_earnings?.product_binary || 0), sub: 'Lifetime credited earnings', color: '#2563EB', foreground: '#FFFFFF', icon: '📦', href: '/dashboard/reseller/commissions?type=sponsor_point' },
           { label: 'Team Sales Commission Earned', value: fmt(stats.lifetime_earnings?.unilevel || 0), sub: 'Lifetime credited earnings', color: '#7C3AED', foreground: '#FFFFFF', icon: '🏆', href: '/dashboard/reseller/commissions?type=multilevel' },

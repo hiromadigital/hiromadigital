@@ -1,3 +1,4 @@
+import {walletDisplayQuery,type WalletDisplay} from '@/app/lib/resellerEarnings'
 import {pendingActivation} from '@/app/lib/pendingActivation'
 import { createRequestIdentity, readRequestReceipt, lockRequestReceipt, saveRequestReceipt, RequestReceiptError } from '@/app/lib/requestReceipt'
 import { NextRequest, NextResponse } from 'next/server'
@@ -55,13 +56,10 @@ export async function GET(req: NextRequest) {
       ...(dateRange ? { requested_at: dateRange } : {}),
     }
 
-    const [wallet, commissionSummary, payouts, commissions, allCommissionCredits, totalCount, creditsThroughDate, releasedThroughDate, releasedOnDate] = await Promise.all([
+    const [wallet, commissionSummary, payouts, commissions, allCommissionCredits, totalCount, releasedOnDate] = await Promise.all([
 
       // Wallet
-      prisma.wallet.findUnique({
-        where: { user_id: user.id },
-        select: { balance: true, reserved_balance: true, total_earned: true, total_withdrawn: true },
-      }),
+      prisma.$queryRaw<WalletDisplay[]>(walletDisplayQuery(user.id,dateRange?.lt)).then(rows=>rows[0]),
 
       // Commission totals by type
       prisma.commission.groupBy({
@@ -122,20 +120,6 @@ export async function GET(req: NextRequest) {
         ? prisma.commission.count({ where: commissionWhere })
         : prisma.payout.count({ where: payoutHistoryWhere }),
 
-      // A chosen day makes the balance a historical snapshot at the end of
-      // that Manila day, while earnings and withdrawals are for that day.
-      dateRange
-        ? prisma.commission.aggregate({
-            where: { user_id: user.id, created_at: { lt: dateRange.lt } },
-            _sum: { amount: true },
-          })
-        : Promise.resolve(null),
-      dateRange
-        ? prisma.payout.aggregate({
-            where: { user_id: user.id, status: 'released', released_at: { lt: dateRange.lt } },
-            _sum: { amount: true },
-          })
-        : Promise.resolve(null),
       dateRange
         ? prisma.payout.aggregate({
             where: { user_id: user.id, status: 'released', released_at: dateRange },
@@ -190,7 +174,7 @@ export async function GET(req: NextRequest) {
 
     const selectedDateWallet = dateRange
       ? {
-          balance: Number(creditsThroughDate?._sum.amount || 0) - Number(releasedThroughDate?._sum.amount || 0),
+
           total_earned: commissionSummary.reduce((total, row) => total + Number(row._sum.amount || 0), 0),
           total_withdrawn: Number(releasedOnDate?._sum.amount || 0),
         }
@@ -200,9 +184,12 @@ export async function GET(req: NextRequest) {
     return NextResponse.json({
       minimum_payout_amount: minimumPayoutAmount,
       wallet: {
-        balance:         selectedDateWallet?.balance ?? Number(wallet?.balance || 0),
-        reserved_balance: selectedDateWallet ? 0 : Number(wallet?.reserved_balance || 0),
-        available_balance: selectedDateWallet?.balance ?? (Number(wallet?.balance || 0) - Number(wallet?.reserved_balance || 0)),
+        closing_available: wallet?.closing_available??null,
+        reset_at: wallet?.reset_at??null,
+        earned_since_reset: wallet?.earned_since_reset??null,
+        balance:         Number(wallet?.balance || 0),
+        reserved_balance: Number(wallet?.reserved_balance || 0),
+        available_balance: (Number(wallet?.balance || 0) - Number(wallet?.reserved_balance || 0)),
         total_earned:    selectedDateWallet?.total_earned ?? Number(wallet?.total_earned || 0),
         total_withdrawn: selectedDateWallet?.total_withdrawn ?? Number(wallet?.total_withdrawn || 0),
       },

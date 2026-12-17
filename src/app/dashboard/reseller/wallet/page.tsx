@@ -11,6 +11,9 @@ import SecurityPinModal from '@/app/components/ui/SecurityPinModal'
 // ============================================================
 
 interface Wallet {
+  earned_since_reset?:number|null
+  reset_at?:string|null
+  closing_available?:number|null
   balance: number
   available_balance: number
   reserved_balance: number
@@ -383,8 +386,8 @@ export default function ResellerWalletPage() {
       {wallet && (
         <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
           {[
-            { label: 'Available Balance', value: fmt(wallet.available_balance), accent: '#A17820', icon: '💰', sub: selectedDateLabel ? `As of ${selectedDateLabel}` : wallet.reserved_balance > 0 ? `${fmt(wallet.reserved_balance)} reserved for payout` : 'Ready to withdraw' },
-            { label: 'Total Earned',      value: fmt(wallet.total_earned),    accent: '#168052', icon: '📈', sub: selectedDateLabel ? `Earned on ${selectedDateLabel}` : 'Lifetime earnings'  },
+            { label: 'Available Balance Now', value: fmt(wallet.available_balance), accent: '#A17820', icon: '💰', sub: wallet.reserved_balance > 0 ? `${fmt(wallet.reserved_balance)} reserved for payout` : 'Current unreserved funds' },
+            { label: selectedDateLabel?'Daily Earnings':wallet.reset_at?'Earned Since Reset':'Total Earned', value: fmt(selectedDateLabel?wallet.total_earned:(wallet.earned_since_reset??wallet.total_earned)), accent: '#168052', icon: '📈', sub: selectedDateLabel ? `Earned on ${selectedDateLabel}` : wallet.reset_at?'From '+new Date(wallet.reset_at).toLocaleDateString('en-PH',{timeZone:'Asia/Manila'}):'Lifetime earnings'  },
             { label: 'Total Withdrawn',   value: fmt(wallet.total_withdrawn), accent: '#0D1B3E', icon: '💸', sub: selectedDateLabel ? `Paid out on ${selectedDateLabel}` : 'Paid out'           },
           ].map((c) => (
             <div key={c.label} className="walletStatCard group relative min-h-32 overflow-hidden rounded-xl border p-4 transition-all duration-300 hover:-translate-y-1 hover:shadow-xl"
@@ -399,6 +402,8 @@ export default function ResellerWalletPage() {
         </div>
       )}
 
+      {wallet&&selectedDateLabel&&wallet.closing_available!=null&&<p className="mb-4 rounded-lg bg-slate-100 p-3 text-sm">Available at the end of {selectedDateLabel} (PHT) · {fmt(wallet.closing_available)}</p>}
+      {wallet?.reset_at&&<p className="mb-4 rounded-lg bg-blue-50 p-3 text-sm text-blue-950">Wallet reset on {new Date(wallet.reset_at).toLocaleDateString('en-PH',{timeZone:'Asia/Manila'})}. Earlier credits remain in the transaction history.</p>}
       {/* Commission summary */}
       {commissionSummary && (
         <div className="bg-white rounded-xl border border-[#0D1B3E]/8 p-5">
@@ -466,7 +471,7 @@ export default function ResellerWalletPage() {
             <div className="overflow-x-auto">
             <div className="min-w-[720px]">
             <div className="grid grid-cols-5 px-4 py-2 bg-[#F0F2F8]">
-              {['Type', 'Source', 'Amount', 'Updated Balance', 'Credited At'].map((h) => (
+              {['Type', 'Source', 'Amount', 'Cumulative Credits', 'Credited At'].map((h) => (
                 <p key={h} className="text-xs text-gray-400 uppercase tracking-wide font-medium">{h}</p>
               ))}
             </div>
@@ -505,7 +510,7 @@ export default function ResellerWalletPage() {
                   </div>
                   <div>
                     <p className="text-xs font-semibold text-[#1a7a4a]">{fmt(Number(c.balance_after_credit))}</p>
-                    <p className="text-[10px] text-gray-400">After this credit</p>
+                    <p className="text-[10px] text-gray-400">Historical total</p>
                   </div>
                   <p className="text-xs text-gray-400">{formatCreditedAt(c.created_at)}</p>
                 </div>

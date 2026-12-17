@@ -1,3 +1,4 @@
+import {walletDisplayQuery,type WalletDisplay} from '@/app/lib/resellerEarnings'
 import {pendingActivation} from '@/app/lib/pendingActivation'
 import { availableWalletBalance, lifetimeResellerEarningsQuery } from '@/app/lib/resellerEarnings'
 import { NextResponse } from 'next/server'
@@ -44,10 +45,7 @@ export async function GET() {
       }),
 
       // Wallet balance
-      prisma.wallet.findUnique({
-        where: { user_id: user.id },
-        select: { balance: true, reserved_balance: true, total_earned: true, total_withdrawn: true },
-      }),
+      prisma.$queryRaw<WalletDisplay[]>(walletDisplayQuery(user.id)).then(rows=>rows[0]),
 
       // Binary tree node — left/right counts
       prisma.binaryTreeNode.findUnique({
@@ -217,6 +215,8 @@ export async function GET() {
         unilevel: Number(results[6][0]?.unilevel || 0),
       },
       wallet: {
+        reset_at: wallet?.reset_at??null,
+        earned_since_reset: wallet?.earned_since_reset??null,
         reserved_balance: Number(wallet?.reserved_balance || 0),
         available_balance: availableWalletBalance(Number(wallet?.balance || 0),Number(wallet?.reserved_balance || 0)),
         balance:         Number(wallet?.balance        || 0),
