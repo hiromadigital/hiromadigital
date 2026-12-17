@@ -1,15 +1,22 @@
 import {Prisma} from '@prisma/client'
 
 // The signed-in sponsor is always the scope, including for a single buyer's receipts.
-export function referralReport(userId:string,page:number,search:string,buyer:string){
+export function referralReport(userId:string,page:number,search:string,buyer:string,wallet=false){
   const scope=Prisma.sql`SELECT u.username,u.full_name,r.verified_at,r.user_id,m.approved_tier,m.verified_bottles
     FROM v3_referrals r JOIN users u ON u.id=r.user_id JOIN v3_memberships m ON m.user_id=r.user_id
     WHERE r.sponsor_id=${userId}`
-  if(buyer)return Prisma.sql`
+  if(buyer||wallet)return Prisma.sql`
     WITH receipts AS (
-      SELECT o.settled_at,o.units,o.affiliate,o.sponsor_override,o.payment_ref
+      SELECT o.settled_at,o.units,o.affiliate,o.sponsor_override,o.nationwide_pool,o.payment_ref,
+        d.username,d.full_name,p.name product,s.price,s.channel,outlet.username outlet,
+        coalesce(b.verified_bottles>=5,false) available
       FROM (${scope}) d JOIN v3_retail_receipts o ON o.member_id=d.user_id AND o.sponsor_id=${userId}
-      WHERE d.username=${buyer}
+      JOIN v3_sale_submissions s ON s.payment_ref=o.payment_ref AND s.buyer_id=o.member_id
+        AND s.outlet_id=o.outlet_id AND s.approved
+      JOIN products p ON p.id=s.product_id
+      JOIN users outlet ON outlet.id=o.outlet_id
+      LEFT JOIN v3_member_balances b ON b.user_id=o.sponsor_id
+      WHERE ${wallet?Prisma.sql`o.affiliate+o.sponsor_override>0`:Prisma.sql`d.username=${buyer}`}
     )
     SELECT jsonb_build_object('total',(SELECT count(*) FROM receipts),'rows',coalesce((
       SELECT jsonb_agg(to_jsonb(t)-'payment_ref' ORDER BY t.settled_at DESC,t.payment_ref) FROM

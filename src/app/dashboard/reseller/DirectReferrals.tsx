@@ -4,7 +4,7 @@ import {useEffect,useState} from 'react'
 import styles from './MemberCards.module.css'
 
 type Direct={username:string;full_name:string;verified_at:string;approved_tier:string|null;verified_bottles:number;bottles:number;earned:number}
-type Sale={settled_at:string;units:number;affiliate:number;sponsor_override:number}
+type Sale={username:string;full_name:string;product:string;price:number;outlet:string;channel:string;nationwide_pool:number;available:boolean;settled_at:string;units:number;affiliate:number;sponsor_override:number}
 type Report={registered:number;bottles:number;earned:number;total:number;rows:Direct[]}
 type Summary={earned:string;directs:number;affiliate:number;override:number;recent:{created_at:string;type:string;source_user:{username:string};amount:number;units:number}[]}
 
@@ -54,18 +54,45 @@ function Pages({page,total,go}:{page:number;total:number;go:(n:number)=>void}){
   </div>
 }
 
-function Purchases({username}:{username:string}){
+export function Purchases({username}:{username?:string}){
   const [page,go]=useState(1)
-  const {data,status}=useReport<{rows:Sale[];total:number}>('directs&buyer='+encodeURIComponent(username)+'&page='+page)
+  const {data,status}=useReport<{rows:Sale[];total:number}>((username?'directs&buyer='+encodeURIComponent(username):'credits')+'&page='+page)
   if(!data)return status
-  return <div className="mt-3 rounded-xl bg-slate-50 p-4 text-sm">
-    {!data.total&&<p>No verified purchases yet.</p>}
-    {data.rows.map((s,i)=><div key={i} className="flex flex-wrap justify-between gap-2 border-b border-slate-200 py-3">
-      <div>{date(s.settled_at)} · {s.units} {s.units===1?'bottle':'bottles'}</div>
-      <div>Affiliate {money(s.affiliate)} · Override {money(s.sponsor_override)}</div>
-    </div>)}
+  return <section id="reward-details" className="mt-3 space-y-3 rounded-2xl border border-slate-200 bg-white p-4 text-sm text-[#0d2046]">
+    {!username&&<h3 className="font-bold">Referral transactions · All time</h3>}
+    {!data.total&&<p>{username?'No verified purchases yet.':'No verified referral credits yet.'}</p>}
+    {data.rows.map((sale,i)=><Transaction key={page+'-'+i+'-'+sale.settled_at+'-'+sale.username} sale={sale}/>)}
     <Pages page={page} go={go} total={data.total}/>
-  </div>
+  </section>
+}
+
+function Transaction({sale:s}:{sale:Sale}){
+  const [open,toggle]=useState(true)
+  const earned=s.affiliate+s.sponsor_override
+  const type=s.affiliate&&s.sponsor_override?'Affiliate + override':s.affiliate?'Affiliate reward':'Sponsorship override'
+  return <article className="overflow-hidden rounded-xl border border-slate-200">
+    <button type="button" aria-expanded={open} onClick={()=>toggle(!open)}
+      className="flex w-full flex-wrap items-center justify-between gap-2 bg-slate-50 p-4 text-left">
+      <span className="min-w-0 break-words"><strong>{type}</strong> · @{s.username}
+        <span className="mt-1 block text-xs text-slate-600">{date(s.settled_at)} PHT</span>
+      </span>
+      <strong className="text-base text-emerald-800">+{money(earned)} {open?'▴':'▾'}</strong>
+    </button>
+    {open&&<div className="space-y-3 p-4">
+      <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-3 gap-y-2 [&_dt]:text-slate-600 [&_dd]:break-words [&_dd]:text-right [&_dd]:font-semibold">
+        <dt>Purchased by</dt><dd>{s.full_name}</dd>
+        <dt>Product</dt><dd>{s.product}</dd>
+        <dt>Quantity</dt><dd>{s.units} {s.units===1?'bottle':'bottles'} × {money(s.price)}</dd>
+        <dt>Purchase total</dt><dd>{money(s.units*s.price)}</dd>
+        <dt>Outlet</dt><dd>{s.channel==='branch'?'Branch':'City Distributor'} · @{s.outlet}</dd>
+        {s.affiliate>0&&<><dt>Affiliate reward</dt><dd>{money(s.affiliate)}</dd></>}
+        {s.sponsor_override>0&&<><dt>Sponsorship override</dt><dd>{money(s.sponsor_override)}</dd></>}
+        <dt>Balance status</dt><dd className={s.available?'text-emerald-800':'text-amber-800'}>{s.available?'Available balance':'Pending balance'}</dd>
+      </dl>
+      {s.nationwide_pool>0&&<p className="rounded-lg bg-blue-50 p-3 text-xs">Nationwide pool · {money(s.nationwide_pool)} reserved by Hiroma. This amount is separate from your commission.</p>}
+      <p className="text-xs text-slate-600">Withdrawals are not yet enabled.</p>
+    </div>}
+  </article>
 }
 
 export default function DirectReferrals(){

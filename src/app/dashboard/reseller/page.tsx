@@ -532,7 +532,7 @@ export default function ResellerDashboardPage() {
         {[
           { label: 'Total Earned', value: earnedLabel, sub: freshStart?'From '+new Date(stats.wallet.reset_at!).toLocaleDateString('en-PH',{timeZone:'Asia/Manila'}):'Lifetime earnings', color: '#168052', foreground: '#FFFFFF', icon: '💰', href: '/dashboard/reseller/wallet' },
           { label: 'Available Balance', value: fmt(walletBal),              sub: 'Unreserved wallet funds', color: '#A17820', foreground: '#FFFFFF', icon: '💳', href: '/dashboard/reseller/wallet' },
-          { label: 'Pending Balance', value: pendingLabel, sub: 'Referral credits · withdrawals disabled', color: '#285599', foreground: '#FFFFFF', icon: '⏳', href: '/dashboard/reseller/genealogy' },
+          { label: 'Pending Balance', value: pendingLabel, sub: 'Referral credits · withdrawals disabled', color: '#285599', foreground: '#FFFFFF', icon: '⏳', href: '/dashboard/reseller/wallet' },
           { label: 'Direct Referrals', value: rewards?.directs??'—', sub: 'Registered through your link', color: '#086e5c', foreground: '#FFFFFF', icon: '👥', href: '/dashboard/reseller/genealogy' },
         ].map((s) => (
           <Link key={s.label} href={s.href}

@@ -1,4 +1,5 @@
 'use client'
+import {Purchases} from './DirectReferrals'
 import ReferralProgress from './ReferralProgress'
 import styles from './MemberCards.module.css'
 import {useEffect,useState} from 'react'
@@ -8,8 +9,6 @@ type Report = {
   history:{bucket:'affiliate'|'override';amount:number;credited_at:string}[]
 }
 const money=new Intl.NumberFormat('en-PH',{style:'currency',currency:'PHP'})
-const time=new Intl.DateTimeFormat('en-PH',{timeZone:'Asia/Manila',dateStyle:'medium',timeStyle:'short'})
-
 export default function VerifiedBalances({wallet=false}:{wallet?:boolean}){
   const [report,setReport]=useState<Report>()
   const [failed,setFailed]=useState(false)
@@ -64,14 +63,6 @@ export default function VerifiedBalances({wallet=false}:{wallet?:boolean}){
       {!wallet&&<ReferralProgress/>}
     </div>
     {failed&&<p role="alert" className="text-sm">Could not load your balances. <button className="underline" onClick={()=>setRetry(n=>n+1)}>Retry</button></p>}
-    {wallet&&<article className="space-y-3 rounded-2xl bg-white p-5 text-sm">
-      <h3 className="font-bold">Recent reward credits</h3>
-      <p>Registration alone earns no commission. Only verified purchases count. Credits post after Admin verifies payment and handover.</p>
-      {report&&!report.history.length&&<p>No verified credits yet.</p>}
-      {report?.history.map((row,i)=><div key={i} className="flex justify-between gap-2 border-t py-2">
-        <div>{row.bucket==='affiliate'?'Affiliate reward':'Sponsorship override'}<p className="text-xs text-slate-600">{time.format(new Date(row.credited_at))} PHT</p></div>
-        <strong>{money.format(row.amount)}</strong>
-      </div>)}
-    </article>}
+    {wallet&&<Purchases/>}
   </section>
 }

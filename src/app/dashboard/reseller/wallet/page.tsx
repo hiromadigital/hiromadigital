@@ -1,4 +1,5 @@
 'use client'
+import {Purchases} from '../DirectReferrals'
 import { retryableRequest } from '@/app/lib/retryableRequest'
 
 import { useState, useEffect, useCallback } from 'react'
@@ -402,6 +403,7 @@ export default function ResellerWalletPage() {
         </div>
       )}
 
+      <Purchases/>
       {wallet&&selectedDateLabel&&wallet.closing_available!=null&&<p className="mb-4 rounded-lg bg-slate-100 p-3 text-sm">Available at the end of {selectedDateLabel} (PHT) · {fmt(wallet.closing_available)}</p>}
       {wallet?.reset_at&&<p className="mb-4 rounded-lg bg-blue-50 p-3 text-sm text-blue-950">Wallet reset on {new Date(wallet.reset_at).toLocaleDateString('en-PH',{timeZone:'Asia/Manila'})}. Earlier credits remain in the transaction history.</p>}
       {/* Commission summary */}
