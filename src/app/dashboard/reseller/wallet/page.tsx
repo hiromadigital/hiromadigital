@@ -387,7 +387,7 @@ export default function ResellerWalletPage() {
         <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
           {[
             { label: 'Available Balance Now', value: fmt(wallet.available_balance), accent: '#A17820', icon: '💰', sub: wallet.reserved_balance > 0 ? `${fmt(wallet.reserved_balance)} reserved for payout` : 'Current unreserved funds' },
-            { label: selectedDateLabel?'Daily Earnings':wallet.reset_at?'Earned Since Reset':'Total Earned', value: fmt(selectedDateLabel?wallet.total_earned:(wallet.earned_since_reset??wallet.total_earned)), accent: '#168052', icon: '📈', sub: selectedDateLabel ? `Earned on ${selectedDateLabel}` : wallet.reset_at?'From '+new Date(wallet.reset_at).toLocaleDateString('en-PH',{timeZone:'Asia/Manila'}):'Lifetime earnings'  },
+            { label: selectedDateLabel?'Daily Earnings':'Total Earned', value: fmt(selectedDateLabel?wallet.total_earned:(wallet.earned_since_reset??wallet.total_earned)), accent: '#168052', icon: '📈', sub: selectedDateLabel ? `Earned on ${selectedDateLabel}` : wallet.reset_at?'From '+new Date(wallet.reset_at).toLocaleDateString('en-PH',{timeZone:'Asia/Manila'}):'Lifetime earnings'  },
             { label: 'Total Withdrawn',   value: fmt(wallet.total_withdrawn), accent: '#0D1B3E', icon: '💸', sub: selectedDateLabel ? `Paid out on ${selectedDateLabel}` : 'Paid out'           },
           ].map((c) => (
             <div key={c.label} className="walletStatCard group relative min-h-32 overflow-hidden rounded-xl border p-4 transition-all duration-300 hover:-translate-y-1 hover:shadow-xl"

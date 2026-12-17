@@ -3,7 +3,6 @@
 import { useState, useEffect, useRef } from 'react'
 import { MembershipContext } from './MembershipContext'
 import Activation,{type Progress} from './Activation'
-import OutletReceipts from './OutletReceipts'
 import InviteBanner from './InviteBanner'
 import MemberHome from './MemberHome'
 import Link from 'next/link'
@@ -30,7 +29,7 @@ const navItems = [
     section: 'My Network',
     items: [
       { label: 'My Affiliate Link', href: '/dashboard/reseller/affiliate-link', icon: '🔗' },
-      { label: 'Affiliates',    href: '/dashboard/reseller/genealogy', icon: '👥' },
+      { label: 'My Referrals',    href: '/dashboard/reseller/genealogy', icon: '👥' },
       { label: 'Rank Advancement', href: '/dashboard/reseller/rank-advancement', icon: '♙' },
     ],
   },
@@ -538,7 +537,6 @@ export default function ResellerLayout({ children }: { children: React.ReactNode
           )}
           {user?.referral_link&&pathname==='/dashboard/reseller'&&<InviteBanner key={user.referral_link} link={user.referral_link}/>}
           {user?.referral_link&&pathname==='/dashboard/reseller/digital-id'&&<div className="mx-auto mb-3 max-w-3xl rounded-xl bg-blue-50 p-3 text-sm text-blue-950">Use your Digital ID for purchases. <Link href="/dashboard/reseller/affiliate-link" className="font-bold underline">Open registration QR to invite members →</Link></div>}
-          {user&&pathname==='/dashboard/reseller'&&<OutletReceipts legacy/>}
             {!user && loadError ? <button onClick={()=>window.location.reload()}>Unable to load your membership. Retry</button> : !user ? <p role="status">Loading your membership…</p> : showProgress && user.activation
             ? <Activation name={user.full_name} progress={user.activation}/> : <MembershipContext.Provider value={user.activation ?? null}>{children}</MembershipContext.Provider>}
         </main>

@@ -1,14 +1,27 @@
+import {referralReport,sponsorRewards} from '@/app/lib/directReferralReport'
 import {getCurrentUser} from '@/app/lib/auth'
 import prisma from '@/app/lib/prisma'
 import {memberOrigin,previewOrigin} from '@/app/lib/v3Stage'
 
 export async function GET(req:Request){
   const view=new URL(req.url).searchParams.get('view')
-  if(view==='legacy'&&memberOrigin()){
+  if(view==='directs'||view==='legacy'){
+    if(!memberOrigin())return new Response(null,{status:403})
     const sponsor=await getCurrentUser()
-    if(!sponsor||sponsor.role!=='reseller'||sponsor.is_staff||sponsor.actor_id||sponsor.id.startsWith('v3_'))return new Response(null,{status:403})
-    const [summary]=await prisma.$queryRaw<object[]>`SELECT coalesce(sum(amount),0)::text earned FROM v3_reward_credits
-      WHERE beneficiary=${sponsor.id} AND bucket IN ('affiliate','override')`
+    if(!sponsor||sponsor.role!=='reseller'||sponsor.is_staff||sponsor.actor_id||sponsor.is_admin_delegate)
+      return new Response(null,{status:403})
+    if(view==='directs'){
+      const params=new URL(req.url).searchParams
+      const page=Number(params.get('page')??1)
+      const buyer=params.get('buyer')??''
+      const search=(params.get('q')??'').trim().replace(/^@/,'')
+      if(!Number.isSafeInteger(page)||page<1||page>100000||buyer.length>60||search.length>100)
+        return new Response(null,{status:400})
+      const [row]=await prisma.$queryRaw<{report:object}[]>(referralReport(sponsor.id,page,search,buyer))
+      return Response.json(row.report,{headers:{'Cache-Control':'private, no-store'}})
+    }
+    if(sponsor.id.startsWith('v3_'))return new Response(null,{status:403})
+    const [summary]=await prisma.$queryRaw<object[]>(sponsorRewards(sponsor.id))
     return Response.json(summary,{headers:{'Cache-Control':'private, no-store'}})
   }
   const verified=view==='verified'||view==='progress'||view==='receipts'

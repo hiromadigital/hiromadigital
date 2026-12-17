@@ -1,6 +1,6 @@
 'use client'
 import OutletReceipts from './OutletReceipts'
-import ReferralProgress from './ReferralProgress'
+import DirectReferrals from './DirectReferrals'
 import {useState,useEffect,useSyncExternalStore} from 'react'
 import VerifiedBalances from './VerifiedBalances'
 import EnrollmentProgress from './EnrollmentProgress'
@@ -223,7 +223,7 @@ export default function MemberHome({name,mobile,username,progress,logout}:{name:
           {preview&&page==='purchases'&&<History/>}
           {page==='affiliate'&&<AffiliateCard {...v}/>}
 
-          {!preview&&page==='referrals'&&<ReferralProgress details/>}
+          {!preview&&page==='referrals'&&<DirectReferrals/>}
           {preview&&page==='referrals'&&<section className={card}><strong className="block text-4xl">{v.directs}</strong>Direct registrations<p className="mt-4"><a href="#affiliate">Share my affiliate link →</a></p></section>}
           {preview&&(page==='referrals'||page==='wallet')&&<AffiliateHistory/>}
           {page==='guide'&&<section className={card}>{(preview?[
