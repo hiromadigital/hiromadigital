@@ -5,10 +5,10 @@ import {PGlite} from '@electric-sql/pglite'
 import {claimRewardSms,deliverReward,rewardMessage,type RewardNotice} from '../src/app/lib/rewardNotice'
 
 const affiliate={affiliate:50,sponsor_override:0,available:false,mobile:'09123456789'}
-test('one short private message per receipt, with actual balance status',async()=>{
-  assert.equal(rewardMessage(affiliate),'Congratulations! You earned PHP 50 in Hiroma Digital affiliate rewards. Your reward is pending. Open My Wallet for details.')
+test('one short private message per receipt without buyer, commission type or balance status',async()=>{
+  assert.equal(rewardMessage(affiliate),'Congratulations! You earned PHP 50 in Hiroma Digital Rewards. Open My Wallet to see the details.')
   const override={...affiliate,affiliate:0,sponsor_override:10,available:true}
-  assert.match(rewardMessage(override),/PHP 10 in Hiroma Digital sponsorship override/)
+  assert.match(rewardMessage(override),/PHP 10 in Hiroma Digital Rewards/)
   assert.doesNotMatch(rewardMessage(override),/pending/)
   assert.match(rewardMessage({...affiliate,affiliate:250}),/PHP 250/)
   let calls=0
@@ -20,6 +20,7 @@ test('one short private message per receipt, with actual balance status',async()
   assert.equal(await deliverReward(override,true,async()=>{throw Error()}),'unconfirmed')
   for(const r of [affiliate,override,{...override,sponsor_override:100}]){
     const text=rewardMessage(r)
+    assert.doesNotMatch(text,/affiliate|override|pending|available|withdraw|referral|09123456789/i)
     assert.ok(text.length<=160&&/^[A-Za-z0-9 .!]+$/.test(text))
   }
 })
