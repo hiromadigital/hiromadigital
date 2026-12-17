@@ -4,6 +4,7 @@ import { useState, useEffect, useRef } from 'react'
 import { MembershipContext } from './MembershipContext'
 import Activation,{type Progress} from './Activation'
 import OutletReceipts from './OutletReceipts'
+import InviteBanner from './InviteBanner'
 import MemberHome from './MemberHome'
 import Link from 'next/link'
 import Image from 'next/image'
@@ -28,6 +29,7 @@ const navItems = [
   {
     section: 'My Network',
     items: [
+      { label: 'My Affiliate Link', href: '/dashboard/reseller/affiliate-link', icon: '🔗' },
       { label: 'Affiliates',    href: '/dashboard/reseller/genealogy', icon: '👥' },
       { label: 'Rank Advancement', href: '/dashboard/reseller/rank-advancement', icon: '♙' },
     ],
@@ -84,7 +86,7 @@ function Sidebar({
   onThemesToggle,
 }: {
   limited:boolean
-  user: { full_name: string; username: string; profile_photo?: string | null; guide_enabled?: boolean } | null
+  user: { full_name: string; username: string; referral_link?:string|null; profile_photo?: string | null; guide_enabled?: boolean } | null
   pathname: string
   onClose: () => void
   onLogout: () => void
@@ -125,6 +127,7 @@ function Sidebar({
               {group.section}
             </p>
             {group.items.filter((item) => item.label !== 'Order History' &&
+              (item.href !== '/dashboard/reseller/affiliate-link' || user?.referral_link) &&
               (item.href !== '/dashboard/reseller/how-it-works' || user?.guide_enabled)).map((item) => (
               <Link
                 key={`${group.section}-${item.label}`}
@@ -289,6 +292,7 @@ export default function ResellerLayout({ children }: { children: React.ReactNode
     full_name: string
     mobile?: string | null
     username: string
+    referral_link?:string|null
     profile_photo?: string | null
     activation?:Progress|null
     guide_enabled?: boolean
@@ -532,6 +536,8 @@ export default function ResellerLayout({ children }: { children: React.ReactNode
               <Link className="text-sm font-semibold text-blue-700" href="/dashboard/reseller/orders/history">View purchase history →</Link>
             </div>
           )}
+          {user?.referral_link&&pathname==='/dashboard/reseller'&&<InviteBanner key={user.referral_link} link={user.referral_link}/>}
+          {user?.referral_link&&pathname==='/dashboard/reseller/digital-id'&&<div className="mx-auto mb-3 max-w-3xl rounded-xl bg-blue-50 p-3 text-sm text-blue-950">Use your Digital ID for purchases. <Link href="/dashboard/reseller/affiliate-link" className="font-bold underline">Open registration QR to invite members →</Link></div>}
           {user&&pathname==='/dashboard/reseller'&&<OutletReceipts legacy/>}
             {!user && loadError ? <button onClick={()=>window.location.reload()}>Unable to load your membership. Retry</button> : !user ? <p role="status">Loading your membership…</p> : showProgress && user.activation
             ? <Activation name={user.full_name} progress={user.activation}/> : <MembershipContext.Provider value={user.activation ?? null}>{children}</MembershipContext.Provider>}

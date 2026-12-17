@@ -30,6 +30,7 @@ export async function GET() {
       prisma.resellerProfile.findUnique({
         where: { user_id: user.id },
         select: {
+          user: {select:{username:true}},
           total_points:         true,
           daily_referral_count: true,
           last_referral_date:   true,
@@ -206,7 +207,7 @@ export async function GET() {
     return NextResponse.json({
       user: {
         full_name: user.full_name,
-        username:  user.username,
+        username:  profile?.user?.username ?? user.username,
       },
       package:  profile?.package  || null,
       city_dist: profile?.city_dist || null,

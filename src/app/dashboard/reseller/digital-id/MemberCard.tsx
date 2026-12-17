@@ -136,9 +136,9 @@ export default function MemberCard() {
   const v3 = activation?.v3
   const pending = activation && (v3 ? activation.bottles < activation.goal : !activation.activated_at) ? activation : null
   const progress = pending ? pending.bottles + '/' + pending.goal : ''
-  const membership = v3 ? (pending ? 'Registered Member' : 'Loyalty Member') : pending ? 'Activation in progress' : activation ? 'Active Reseller' : null
+  const membership = v3?.tier==='reseller'?'Business Reseller':v3?.tier==='dealer'?'Authorized Dealer':v3 ? (pending ? 'Registered Member' : 'Loyalty Member') : pending ? 'Activation in progress' : activation ? 'Active Reseller' : null
   const memberType = membership || member.reseller_profile?.package?.name || 'Member'
-  const ribbon = pending ? 'MEMBER · ' + progress : v3 ? 'LOYALTY MEMBER' : activation ? 'ACTIVE RESELLER' : 'DIGITAL MEMBER'
+  const ribbon = v3?.tier==='reseller'?'BUSINESS RESELLER':v3?.tier==='dealer'?'AUTHORIZED DEALER':pending ? 'MEMBER · ' + progress : v3 ? 'LOYALTY MEMBER' : 'ACTIVE RESELLER'
   const sponsor = member.binary_tree_node?.sponsor
   const details = <>
     <Detail label="Member ID" value={memberId} emphasis pending={!member.member_id} />
@@ -191,7 +191,7 @@ export default function MemberCard() {
         <div>
           <span className={styles.eyebrow}>HIROMA MEMBER ACCOUNT</span>
           <h1>Digital ID</h1>
-          <p>{v3 ? 'Member verification only. Purchase tracking is coming soon.' : pending ? 'Show your QR at checkout. Reseller benefits unlock at ' + pending.goal + ' verified bottles.' : 'Your official, permanent Hiroma member identity.'}</p>
+          <p>{v3 ? 'Show this Digital ID at a City Distributor or Branch for checkout.' : pending ? 'Show your QR at checkout. Reseller benefits unlock at ' + pending.goal + ' verified bottles.' : 'Show this Digital ID at a City Distributor or Branch for reseller checkout.'}</p>
         </div>
         <button
           type="button"

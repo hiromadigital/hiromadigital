@@ -1,6 +1,6 @@
 import {memberActivation} from '@/app/lib/memberActivation'
 import { guideEligible } from '@/app/lib/resellerGuide'
-import {memberOrigin,previewOrigin,settlementOrigin} from '@/app/lib/v3Stage'
+import {joinOrigin,memberOrigin,previewOrigin,settlementOrigin} from '@/app/lib/v3Stage'
 import {proposedPrices} from '@/app/lib/v3Membership'
 import { NextResponse } from 'next/server'
 import { getCurrentUser } from '@/app/lib/auth'
@@ -151,9 +151,15 @@ export async function GET() {
         {headers:{'Cache-Control':'private, no-store'}})
     }
     const activation = user.role === 'reseller' ? await memberActivation(prisma, user.id) : null
+    const registration=joinOrigin()
+    const referralLink=registration&&user.role==='reseller'&&user.status==='active'&&user.reseller_profile
+      &&!currentUser.is_staff&&!currentUser.is_admin_delegate&&(!activation||activation.activated_at)
+      &&/^[a-z0-9_.-]{2,60}$/.test(user.username)
+      ? registration+'/join/'+user.username : null
     const response = NextResponse.json({
       user: {
         ...user,
+        referral_link:referralLink,
         v3_settlement: Boolean(settlementOrigin()),
         v3_preview: Boolean(previewOrigin()),
         activation,
