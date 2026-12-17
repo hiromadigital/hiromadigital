@@ -1,12 +1,10 @@
 'use client'
 
-import PackageBinarySessionActivity from '@/app/components/PackageBinarySessionActivity'
 
 import { useState, useEffect, useMemo, useRef } from 'react'
 import Link from 'next/link'
 import Image from 'next/image'
 import styles from './reseller-theme.module.css'
-import ProductBinaryPoolPreview from '@/app/components/reseller/ProductBinaryPoolPreview'
 import ProductRewardsCard from '@/app/components/reseller/ProductRewardsCard'
 
 interface Stats {
@@ -233,8 +231,6 @@ export default function ResellerDashboardPage() {
   const walletBal     = stats.wallet?.available_balance ?? 0
   const walletEarned  = stats.wallet?.total_earned   || 0
   const leftCount     = stats.tree?.left_count       || 0
-  const leftLifetimePoints = stats.tree?.left_lifetime_points ?? 0
-  const rightLifetimePoints = stats.tree?.right_lifetime_points ?? 0
   const rightCount    = stats.tree?.right_count      || 0
 
 
@@ -251,11 +247,6 @@ export default function ResellerDashboardPage() {
   const quarterDaysLeft = stats.rank?.quarter?.endExclusive
     ? Math.max(0, Math.ceil((new Date(stats.rank.quarter.endExclusive).getTime() - dashboardLoadedAt) / 86_400_000))
     : null
-  const productBinary = stats.product_binary || {
-    leftPu: 0, rightPu: 0, readyPairs: 0, leftNeeded: 2, rightNeeded: 2,
-    left_total_pu: 0, right_total_pu: 0,
-    focusSide: 'both' as const, pu_per_leg: 2, lifetime_pairs: 0,
-  }
 
   // Donut data
   const donutData = [
@@ -344,8 +335,6 @@ export default function ResellerDashboardPage() {
         <section className={styles.statusRibbon}>
           <article><i>🏅</i><span>Active Rank</span><strong>{currentRankObj?.name || stats.package?.name || 'Starter'}</strong><small>Next Rank: {nextRank?.name || 'Maximum'}</small></article>
           <article><i>◔</i><span>Rank Progress</span><strong>{progressPct}%</strong><small>{puToNext ? `${puToNext} PU remaining` : 'Goal completed'}</small><em><b style={{ width: `${progressPct}%` }} /></em></article>
-          <article><i>↗</i><span>Network Strength</span><strong className={styles.green}>High</strong><small>Keep up the momentum!</small></article>
-          <article><i>⚖</i><span>Binary Status</span><strong className={styles.cyan}>Balanced</strong><small>Well done!</small></article>
           <article><i>✓</i><span>Account Status</span><strong className={styles.green}>Verified</strong><small>All systems operational</small></article>
         </section>
 
@@ -385,17 +374,10 @@ export default function ResellerDashboardPage() {
 
           <div className={styles.premiumCenter}>
             <section className={`${styles.premiumPanel} ${styles.premiumTeam}`}>
-              <header><h2>Team Overview</h2><Link href="/dashboard/reseller/tree">View Tree →</Link></header>
-              <div className={styles.premiumLegs}>
-                <article><i>◀</i><strong>{leftLifetimePoints.toLocaleString('en-PH')}</strong><span>Left Team</span><small>Lifetime Package Points</small></article>
-                <article><i>▶</i><strong>{rightLifetimePoints.toLocaleString('en-PH')}</strong><span>Right Team</span><small>Lifetime Package Points</small></article>
-              </div>
+              <header><h2>Affiliates</h2><Link href="/dashboard/reseller/genealogy">View referrals →</Link></header>
               <dl>
-                <div><dt>Total Affiliates</dt><dd>{leftCount + rightCount}</dd></div>
-                <div><dt>Position</dt><dd>{stats.tree?.position || '—'}</dd></div>
                 <div><dt>Sponsor</dt><dd>{stats.tree?.sponsor?.full_name || 'Hiroma'}</dd></div>
               </dl>
-              <Link className={styles.treeButton} href="/dashboard/reseller/tree">🌳 View Team Structure</Link>
             </section>
 
             <section className={`${styles.premiumPanel} ${styles.premiumCommissions}`}>
@@ -427,9 +409,9 @@ export default function ResellerDashboardPage() {
               <div className={styles.aiCube} aria-hidden="true"><span>AI</span></div>
               <div className={styles.aiCopy}>
                 <h2>Hiroma AI Insights <b>NEW</b></h2>
-                <strong>Track your team’s purchases.</strong>
-                <p>View eligible product volume on both sides of your team.</p>
-                <Link href="/dashboard/reseller/tree" aria-label="View AI network insight">⌁</Link>
+                <strong>Review your referrals.</strong>
+                <p>See who registered through your sponsorship.</p>
+                <Link href="/dashboard/reseller/genealogy" aria-label="View affiliates">⌁</Link>
               </div>
               <div className={styles.aiBrain} aria-hidden="true">
                 <span>AI</span>
@@ -670,92 +652,14 @@ export default function ResellerDashboardPage() {
         </div>
 
         {/* Team Overview */}
-        <div className={`flex flex-col bg-white rounded-2xl border border-[#0D1B3E]/8 p-5 ${styles.panel} ${styles.teamPanel}`}>
-          <div className="flex items-center justify-between mb-4">
-            <p className="text-sm font-semibold text-[#0D1B3E]">Team Overview</p>
-          </div>
-
-          <div className="grid grid-cols-2 gap-3 mb-4">
-            <div className={`bg-[#f0f7ff] rounded-xl p-4 text-center ${styles.teamTile} ${styles.teamTileLeft}`}>
-              <p className="break-words text-3xl xl:text-4xl font-bold text-[#2563eb]">{leftLifetimePoints.toLocaleString('en-PH')}</p>
-              <p className="text-xs text-gray-400 mt-1">Left Team</p>
-              <p className="text-[10px] text-[#2563eb] mt-0.5">Lifetime Package Points</p>
-            </div>
-            <div className={`bg-[#fef9ee] rounded-xl p-4 text-center ${styles.teamTile} ${styles.teamTileRight}`}>
-              <p className="break-words text-3xl xl:text-4xl font-bold text-[#9a6f1e]">{rightLifetimePoints.toLocaleString('en-PH')}</p>
-              <p className="text-xs text-gray-400 mt-1">Right Team</p>
-              <p className="text-[10px] text-[#9a6f1e] mt-0.5">Lifetime Package Points</p>
-            </div>
-          </div>
-
-          <div className="border-t border-[#0D1B3E]/5 pt-3 space-y-2">
-            <div className="flex justify-between text-sm">
-              <span className="text-gray-400">Total Affiliates</span>
-              <span className="font-semibold text-[#0D1B3E]">{(leftCount + rightCount).toLocaleString()}</span>
-            </div>
-            <div className="flex justify-between text-sm">
-              <span className="text-gray-400">Position</span>
-              <span className="font-semibold text-[#0D1B3E] capitalize">{stats.tree?.position || '—'}</span>
-            </div>
-            <div className="flex justify-between text-sm">
-              <span className="text-gray-400">Sponsor</span>
-              <span className="font-semibold text-[#0D1B3E] truncate max-w-[120px]">{stats.tree?.sponsor?.full_name || '—'}</span>
-            </div>
-          </div>
-
-          <PackageBinarySessionActivity />
-
-          <div className="mt-3 rounded-lg border border-amber-100 bg-amber-50 px-3 py-2 text-[10px] leading-4 text-amber-800">
-            <p>Unmatched Package Binary points expire {stats.point_expiry.years} years after their generation date.</p>
-            {stats.point_expiry.next_expiry_at && (
-              <p className="mt-1 font-semibold">Next expiry: {new Date(stats.point_expiry.next_expiry_at).toLocaleDateString('en-PH')} · {stats.point_expiry.expiring_next_90_days.toLocaleString()} points due within 90 days</p>
-            )}
-          </div>
-
-          <div className="mt-4 rounded-xl border border-[#dbe7ff] bg-[#f6f9ff] p-3">
-            <div className="flex items-center justify-between gap-2">
-              <div>
-                <p className="text-xs font-bold text-[#0D1B3E]">Product Matching Rewards PU Balance</p>
-                <p className="mt-0.5 text-[10px] text-gray-500">Verified team carryover · read-only</p>
-              </div>
-              <span className="rounded-full bg-[#0D1B3E] px-2.5 py-1 text-[10px] font-bold text-white">Matched PU from both legs</span>
-            </div>
-            <div className="mt-3 grid grid-cols-2 gap-2">
-              <div className="rounded-lg border border-blue-100 bg-white p-2.5">
-                <span className="text-[10px] font-medium text-blue-600">TOTAL LEFT PRODUCT PU</span>
-                <p className="mt-1 text-xl font-bold text-[#0D1B3E]">{productBinary.left_total_pu} <small className="text-xs font-medium text-gray-400">PU</small></p>
-                <p className="mt-1 text-[10px] text-gray-500">{productBinary.leftPu} PU available carryover</p>
-              </div>
-              <div className="rounded-lg border border-amber-100 bg-white p-2.5">
-                <span className="text-[10px] font-medium text-amber-700">TOTAL RIGHT PRODUCT PU</span>
-                <p className="mt-1 text-xl font-bold text-[#0D1B3E]">{productBinary.right_total_pu} <small className="text-xs font-medium text-gray-400">PU</small></p>
-                <p className="mt-1 text-[10px] text-gray-500">{productBinary.rightPu} PU available carryover</p>
-              </div>
-            </div>
-            <div className="mt-2 flex items-center justify-between border-t border-[#dbe7ff] pt-2 text-[10px] text-gray-500">
-              <span>Lifetime completed pairs</span>
-              <strong className="text-[#0D1B3E]">{productBinary.lifetime_pairs.toLocaleString()}</strong>
-            </div>
-            <div className="mt-2 rounded-lg bg-white/70 px-2.5 py-2 text-[10px] leading-4 text-gray-500">
-              <span>New Product PU expires after {stats.product_binary?.expiry_months ?? 12} months. Existing PU keeps its recorded expiry date. Your oldest valid PU is used first. New purchases do not extend existing PU expiry. Your own purchase PU determines your quarterly rank.</span>
-            </div>
-          </div>
-
-          <div className="mt-4 grid grid-cols-1 gap-2 sm:grid-cols-2">
-            <Link href="/dashboard/reseller/tree"
-              className="flex w-full items-center justify-center gap-2 rounded-xl bg-[#010521] py-3 text-xs font-semibold text-white transition-colors hover:bg-[#0a1233]">
-              <span>🌳</span> View Package Binary
-            </Link>
-            <Link href="/dashboard/reseller/tree?mode=product"
-              className="flex w-full items-center justify-center gap-2 rounded-xl bg-[#010521] py-3 text-xs font-semibold text-white transition-colors hover:bg-[#0a1233]">
-              <span>🔗</span> View Product Matching Rewards
-            </Link>
-          </div>
-        </div>
+        <section className={`rounded-2xl border bg-white p-5 ${styles.panel}`}>
+          <h2 className="font-semibold">Affiliates</h2>
+          <p className="mt-4 text-sm">Sponsor · {stats.tree?.sponsor?.full_name || 'Hiroma'}</p>
+          <Link href="/dashboard/reseller/genealogy" className="mt-5 block rounded-xl bg-[#0d2046] p-3 text-center text-sm font-semibold text-white">View referrals →</Link>
+        </section>
 
         {/* Product Matching Rewards + Quick Actions */}
         <div className={`space-y-4 ${styles.sideStack}`}>
-          <ProductBinaryPoolPreview totalEarned={stats.commission_summary?.sponsor_point?.amount ?? 0} />
 
           {/* Quick Actions */}
           <div className={`bg-white rounded-2xl border border-[#0D1B3E]/8 p-4 ${styles.panel} ${styles.quickPanel}`}>
@@ -764,7 +668,7 @@ export default function ResellerDashboardPage() {
               {[
                 { label: 'Earnings Wallet',    href: '/dashboard/reseller/wallet',    icon: '💸', color: '#C9A84C' },
                 { label: 'Place Order', href: '/dashboard/reseller/orders#place-order', icon: '🛒', color: '#2563eb' },
-                { label: 'Tree',      href: '/dashboard/reseller/tree',      icon: '🌳', color: '#1a7a4a' },
+                { label: 'Affiliates', href: '/dashboard/reseller/genealogy', icon: '👥', color: '#1a7a4a' },
                 { label: 'Points',    href: '/dashboard/reseller/points',    icon: '⭐', color: '#9a6f1e' },
                 { label: 'Commissions', href: '/dashboard/reseller/commissions', icon: '📊', color: '#8b5cf6' },
                 { label: 'Profile',   href: '/dashboard/reseller/profile',   icon: '👤', color: '#6b7280' },
@@ -862,7 +766,6 @@ export default function ResellerDashboardPage() {
 
 const DASHBOARD_SEARCH_ITEMS = [
   { id: 'nav-dashboard', title: 'Dashboard overview', description: 'Account summary and performance', href: '/dashboard/reseller', keywords: 'home overview account performance', category: 'Page' },
-  { id: 'nav-tree', title: 'Team Structure', description: 'View your left and right affiliate network', href: '/dashboard/reseller/tree', keywords: 'genealogy left right network team downline', category: 'Page' },
   { id: 'nav-affiliates', title: 'Affiliates', description: 'View your registered affiliates', href: '/dashboard/reseller/genealogy', keywords: 'referrals members genealogy downline sponsor referrer team members', category: 'Page' },
   { id: 'nav-rank', title: 'Rank Advancement', description: 'Review your quarterly PU goal and rank progress', href: '/dashboard/reseller/rank-advancement', keywords: 'rank points pu bronze silver gold progress quarter goal', category: 'Page' },
   { id: 'nav-wallet', title: 'Earnings Wallet', description: 'Balances and commission history', href: '/dashboard/reseller/wallet', keywords: 'wallet balance income earnings commission unilevel product binary product matching rewards team sales commission', category: 'Page' },

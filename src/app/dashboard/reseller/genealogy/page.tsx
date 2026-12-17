@@ -40,7 +40,7 @@ const PAGE_SIZE = 15
 // ============================================================
 
 export default function ResellerGenealogyPage() {
-  const [view,setView] = useState<'members'|'sponsors'>('members')
+  const [view,setView] = useState<'members'|'sponsors'>('sponsors')
   const [downline, setDownline]   = useState<DownlineNode[]>([])
   const [summary, setSummary]     = useState<Summary>({ total: 0, left: 0, right: 0 })
   const [meta, setMeta]           = useState<PaginationMeta>({ total: 0, page: 1, pageSize: PAGE_SIZE, totalPages: 1 })

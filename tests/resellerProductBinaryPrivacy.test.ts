@@ -24,7 +24,8 @@ test('reseller client types contain only approved Product Binary summary fields'
     const page = read(path)
     assert.doesNotMatch(page, /lifetime_payable/)
     assert.doesNotMatch(page, /lifetime_flashout/)
-    assert.match(page, /lifetime_pairs/)
+    if(path.endsWith('/tree/page.tsx'))assert.doesNotMatch(page,/lifetime_pairs/)
+    else assert.match(page, /lifetime_pairs/)
   }
 })
 

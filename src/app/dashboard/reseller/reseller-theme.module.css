@@ -754,7 +754,7 @@
 .statusRibbon {
   position: relative;
   display: grid;
-  grid-template-columns: 1.25fr 1fr 1fr 1fr 1fr;
+  grid-template-columns: 1.25fr 1fr 1fr;
   overflow: hidden;
   border: 1px solid rgba(82, 127, 255, 0.32);
   border-radius: 15px;

@@ -85,40 +85,15 @@ export function buildHiroBusinessBrief(input: HiroBusinessCoachInput, hour = new
     question: 'Analyze my Network Opportunity Map and recommend responsible actions for both teams.',
   }
 
-  if (weakerSide) {
-    const gap = Math.abs(input.leftMembers - input.rightMembers)
-    dailyActions.push({ kind: 'network', text: `Support your ${weakerSide} Team today.`, reason: `It currently has ${gap} fewer member${gap === 1 ? '' : 's'} than your other team.`, actionLabel: 'Open Team Structure', href: '/dashboard/reseller/tree', question: `Why should I focus on my ${weakerSide} Team today, and what practical steps should I take?` })
-  } else {
-    dailyActions.push({ kind: 'network', text: 'Review activity on both network teams.', reason: 'Your member counts are balanced, so actual eligible activity and points should guide your next action.', actionLabel: 'Open Team Structure', href: '/dashboard/reseller/tree', question: 'My network member counts are balanced. What activity should I review on both teams today?' })
+  const referrals = {
+    kind: 'network' as const,
+    text: 'Review your referrals in Affiliates.',
+    question: 'Where can I view my referrals?',
+    actionLabel: 'Open Affiliates',
+    href: '/dashboard/reseller/genealogy',
   }
-
-  insights.push({
-    kind: 'network',
-    text: weakerSide
-      ? `Your Left Team has ${input.leftMembers} member${input.leftMembers === 1 ? '' : 's'} and your Right Team has ${input.rightMembers}. Focus on your ${weakerSide} Team to improve your network balance.`
-      : `Your network is balanced at ${input.leftMembers} member${input.leftMembers === 1 ? '' : 's'} on both the Left and Right Teams.`,
-    question: 'Explain my current network balance and recommend what I should do next.',
-    explanation: weakerSide
-      ? `Your ${weakerSide} Team currently has fewer members, so it is the side that needs more attention. A healthier balance can create more opportunities for matching activity, but results still depend on qualified members and actual volume. Focus on helping your existing ${weakerSide} Team become active, follow up with interested prospects, and place future qualified members carefully instead of recruiting only to create a pair.`
-      : 'Your Left and Right Teams currently have the same number of members. Keep supporting activity on both sides and monitor actual points or volume, because equal member counts do not always mean equal binary volume.',
-    actionLabel: 'Open Team Structure',
-    href: '/dashboard/reseller/tree',
-  })
-
-  if (input.pointsPerPair > 0) {
-    const matchedCarryover = Math.min(input.leftPoints, input.rightPoints)
-    const progress = matchedCarryover % input.pointsPerPair
-    const needed = progress === 0 ? input.pointsPerPair : input.pointsPerPair - progress
-    dailyActions.push({ kind: 'pair', text: `Work toward ${needed.toLocaleString()} more matched point${needed === 1 ? '' : 's'}.`, reason: `Your verified carryover is ${input.leftPoints.toLocaleString()} Left / ${input.rightPoints.toLocaleString()} Right.`, actionLabel: 'View Pairing Details', href: '/dashboard/reseller/tree', question: `Explain why I need ${needed.toLocaleString()} more matched points and recommend a responsible next step.` })
-    insights.push({
-      kind: 'pair',
-      text: `You need ${needed.toLocaleString()} more matched point${needed === 1 ? '' : 's'} for your next binary pair. Current carryover: ${input.leftPoints.toLocaleString()} Left / ${input.rightPoints.toLocaleString()} Right.`,
-      question: 'Explain my progress toward my next binary pair and recommend my next action.',
-      explanation: `Your current carryover is ${input.leftPoints.toLocaleString()} points on the Left and ${input.rightPoints.toLocaleString()} on the Right. Binary matching is limited by the side with fewer eligible points. Based on your current package requirement of ${input.pointsPerPair.toLocaleString()} matched points per pair, you need ${needed.toLocaleString()} more matched point${needed === 1 ? '' : 's'} toward the next pair. Review which side needs qualified volume and support genuine activity there; do not create purchases or placements only to force a commission.`,
-      actionLabel: 'View Pairing Details',
-      href: '/dashboard/reseller/tree',
-    })
-  }
+  dailyActions.push({...referrals,reason:'Check who joined through your referral link.'})
+  insights.push({...referrals,explanation:'Use the sponsorship view to find your direct referrals.'})
 
   insights.push({
     kind: 'payout',
