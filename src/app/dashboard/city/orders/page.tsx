@@ -1,5 +1,5 @@
 'use client'
-import {startMemberScanner} from '../startMemberScanner'
+import {startMemberScanner,readIdPhoto} from '../startMemberScanner'
 import {resolveMember} from '../resolveMember'
 import Checkout from '../loyalty-pos/Checkout'
 import type {PosQuote} from '@/app/lib/v3Pos'
@@ -301,14 +301,17 @@ function CreateOrderModal({ supplier, onClose, onSuccess }: {
 
 // ── City dist creates walk-in order for reseller ──
 function extractMemberIdFromQr(value: string) {
-  const normalized = decodeURIComponent(value).trim().toUpperCase()
+  let normalized:string
+  try{normalized=decodeURIComponent(value).trim().toUpperCase()}catch{return ''}
   return normalized.match(/HRM-\d{4}-\d{6}/)?.[0] || ''
 }
 
 function MemberQrScanner({
   onClose,
   onDetected,
+  verificationError,
 }: {
+  verificationError: string
   onClose: () => void
   onDetected: (memberId: string) => Promise<boolean>
 }) {
@@ -316,8 +319,19 @@ function MemberQrScanner({
   const detectionLocked = useRef(false)
   const [manualMemberId, setManualMemberId] = useState('')
   const [scannerError, setScannerError] = useState('')
+  const [checking,setChecking]=useState(false)
+  const verify=useCallback(async (memberId:string)=>{
+    if(detectionLocked.current)return
+    detectionLocked.current=true
+    setManualMemberId(memberId)
+    setScannerError('')
+    setChecking(true)
+    try{await onDetected(memberId)}
+    finally{setChecking(false)}
+  },[onDetected])
 
   useEffect(() => {
+    const cameraController=new AbortController()
     let disposed = false
     let scanner: import('html5-qrcode').Html5Qrcode | null = null
 
@@ -330,17 +344,11 @@ function MemberQrScanner({
             if (disposed || detectionLocked.current) return
             const memberId = extractMemberIdFromQr(decodedText)
             if (!memberId) {
-              setScannerError('This QR code is not a valid Hiroma Member ID.')
+              setScannerError(decodedText.includes('/join/')?'This is a registration QR. Open Digital ID on the member portal and scan its QR.':'Scan the QR on the Hiroma Digital ID or enter the Member ID.')
               return
             }
-            detectionLocked.current = true
-            setScannerError('')
-            const accepted = await onDetected(memberId)
-            if (!accepted) {
-              setScannerError('Unable to verify this Digital ID.')
-              detectionLocked.current = false
-            }
-          },
+            await verify(memberId)
+          },cameraController.signal,
         )
       } catch {
         if (!disposed) setScannerError('Camera unavailable. Allow camera access or enter the Member ID below.')
@@ -349,6 +357,7 @@ function MemberQrScanner({
 
     void startScanner()
     return () => {
+      cameraController.abort()
       disposed = true
       if (scanner?.isScanning) {
         void scanner.stop().then(() => scanner?.clear()).catch(() => undefined)
@@ -356,7 +365,7 @@ function MemberQrScanner({
         scanner?.clear()
       }
     }
-  }, [onDetected, scannerElementId])
+  }, [verify, scannerElementId])
 
   const submitManualId = async () => {
     const memberId = extractMemberIdFromQr(manualMemberId)
@@ -364,9 +373,9 @@ function MemberQrScanner({
       setScannerError('Enter a valid Member ID, for example HRM-2026-000183.')
       return
     }
-    setScannerError('')
-    const accepted = await onDetected(memberId)
-    if (!accepted) setScannerError('Unable to verify this Digital ID.')
+    if(checking)return
+    detectionLocked.current=false
+    await verify(memberId)
   }
 
   return (
@@ -377,12 +386,33 @@ function MemberQrScanner({
           <div>
             <p className="text-xs font-bold uppercase tracking-[0.18em] text-[#C9A84C]">Member identification</p>
             <h2 id="member-scanner-title" className="mt-1 text-xl font-semibold text-[#0D1B3E]">Scan Digital ID QR</h2>
-            <p className="mt-1 text-sm leading-6 text-gray-500">Point the camera at the reseller&apos;s Hiroma Digital ID.</p>
+            <p className="mt-1 text-sm leading-6 text-gray-500">Scan the Digital ID of a registered member, loyalty member or reseller. The affiliate QR is for registration.</p>
           </div>
           <button type="button" onClick={onClose} className="rounded-lg p-2 text-gray-400 hover:bg-[#F0F2F8] hover:text-[#0D1B3E]" aria-label="Close scanner">✕</button>
         </div>
 
         <div className="flex-1 space-y-5 p-5">
+          <p className="text-sm text-slate-600">Tap <b>Enlarge QR</b> on the member’s Digital ID. Keep all four corners visible.</p>
+          <label className="block cursor-pointer rounded-lg border border-blue-900 p-3 text-center text-sm font-semibold text-blue-950">
+            Take a QR photo
+            <input className="sr-only" type="file" accept="image/*" capture="environment" disabled={checking}
+              onChange={async e=>{
+                const file=e.target.files?.[0]
+                e.target.value=''
+                if(!file||checking)return
+                detectionLocked.current=true
+                setScannerError('Reading QR photo…')
+                const code=await readIdPhoto(file).catch(()=>null)
+                detectionLocked.current=false
+                const id=code&&extractMemberIdFromQr(code)
+                if(!id){setScannerError('No Digital ID found. Try a closer photo or enter the Member ID.');return}
+                await verify(id)
+              }}/>
+          </label>
+          <div aria-live="polite">
+            {checking?<p role="status" className="rounded-lg bg-blue-50 p-3 text-sm">Verifying {manualMemberId}…</p>:
+              (scannerError||verificationError)?<p className="rounded-lg bg-red-50 p-3 text-sm text-red-800" role="alert">{scannerError||verificationError}</p>:null}
+          </div>
           <div className="overflow-hidden rounded-2xl border border-[#C9A84C]/45 bg-[#010521] p-2 shadow-[0_14px_35px_rgba(1,5,33,.18)]">
             <div id={scannerElementId} className="min-h-[300px] overflow-hidden rounded-xl" />
           </div>
@@ -391,17 +421,17 @@ function MemberQrScanner({
           </div>
           <div className="flex gap-2">
             <input
-              value={manualMemberId}
+              disabled={checking} value={manualMemberId}
               onChange={(event) => setManualMemberId(event.target.value.toUpperCase())}
               onKeyDown={(event) => { if (event.key === 'Enter') void submitManualId() }}
               placeholder="HRM-2026-000183"
               className="min-h-11 min-w-0 flex-1 rounded-lg border border-[#0D1B3E]/15 bg-[#F0F2F8] px-3 py-2.5 text-base font-medium uppercase text-[#0D1B3E] outline-none focus:border-[#C9A84C]"
             />
-            <button type="button" onClick={() => void submitManualId()} className="min-h-11 rounded-lg bg-[#010521] px-5 py-2.5 text-sm font-semibold text-white hover:bg-[#162850]">
+            <button type="button" disabled={checking} onClick={() => void submitManualId()} className="min-h-11 rounded-lg bg-[#010521] px-5 py-2.5 text-sm font-semibold text-white hover:bg-[#162850]">
               Find member
             </button>
           </div>
-          {scannerError ? <p className="rounded-lg bg-[#fdecea] px-3 py-2 text-xs text-[#a03030]" role="alert">{scannerError}</p> : null}
+          {verificationError&&!checking&&<button type="button" className="rounded-lg border p-3 text-sm font-bold" onClick={()=>{setManualMemberId('');setScannerError('Ready to scan another Digital ID.');detectionLocked.current=false}}>Scan again</button>}
         </div>
       </aside>
     </div>
@@ -555,7 +585,6 @@ function CreateResellerOrderModal({ onClose, onSuccess }: { onClose: () => void;
       setShowMemberScanner(false)
       return true
     } catch (e) {
-      setShowMemberScanner(false)
       setError(e instanceof Error?e.message:'Unable to verify this member.')
       return false
     } finally {
@@ -758,6 +787,7 @@ function CreateResellerOrderModal({ onClose, onSuccess }: { onClose: () => void;
       {showMemberScanner ? (
         <MemberQrScanner
           onClose={() => setShowMemberScanner(false)}
+          verificationError={error}
           onDetected={identifyScannedMember}
         />
       ) : null}

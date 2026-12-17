@@ -1,3 +1,5 @@
+import {lookupDigitalId} from '../../loyalty-pos/checkout'
+import {settlementOrigin} from '@/app/lib/v3Stage'
 import {StarterUnavailable,starterPricing,loadPerBottle} from '@/app/lib/starterPricing'
 import { randomUUID } from 'node:crypto'
 import { availableLoad, chargeCityLoad, LoadConflict, shortfall } from '@/app/lib/cityLoad'
@@ -35,11 +37,13 @@ export async function GET(req: NextRequest) {
       if (!/^HRM-\d{4}-\d{6}$/.test(memberId)) {
         return NextResponse.json({ error: 'Invalid Hiroma Member ID.' }, { status: 400 })
       }
+      const origin=settlementOrigin()
+      const unified=origin && req.headers.get('x-hiroma-scan')==='digital-id'
       const reseller = await prisma.user.findFirst({
         where: {
           member_id: memberId,
           ...(username?{username:{equals:username,mode:'insensitive' as const}}:{}),
-          role: 'reseller', NOT: { id: { startsWith: 'v3_' } },
+          role: 'reseller', ...(unified?{}:{NOT:{id:{startsWith:'v3_'}}}),
           status: 'active',
         },
         select: {
@@ -50,7 +54,14 @@ export async function GET(req: NextRequest) {
         },
       })
       if (!reseller) {
-        return NextResponse.json({ error: 'Active reseller not found for this Member ID.' }, { status: 404 })
+        return NextResponse.json({ error: 'No active account matches this Digital ID.' }, { status: 404 })
+      }
+      if(reseller.id.startsWith('v3_')){
+        if(!unified||!origin||req.headers.get('host')!==new URL(origin).host||
+          (req.headers.has('origin')&&req.headers.get('origin')!==origin)||
+          user.is_staff||user.actor_id||user.is_admin_delegate)
+          return NextResponse.json({error:'Sign in as the City or Branch owner to verify this Digital ID.'},{status:403})
+        return await lookupDigitalId(memberId,user.id,origin,username)
       }
       const state=await memberActivation(prisma,reseller.id)
       const pending=!!state && !state.activated_at

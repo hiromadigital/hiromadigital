@@ -25,3 +25,15 @@ test('a load or access error cannot switch the checkout path',async t=>{
   await assert.rejects(resolveMember(id),/Blocked/)
   assert.equal(fetch.mock.callCount(),1)
 })
+
+test('Walk-in resolves a loyalty ID in one request and rejects a mismatched quote',async t=>{
+  const fetch=t.mock.method(globalThis,'fetch',async (_path:string,init:RequestInit)=>{
+    assert.equal(new Headers(init.headers).get('x-hiroma-scan'),'digital-id')
+    return Response.json({settlement:true,member_id:id,username:'sam',price:219,proof:'proof'})
+  })
+  const result=await resolveMember(id)
+  assert.equal(result.kind,'member')
+  assert.equal(result.quote.price,219)
+  assert.equal(fetch.mock.callCount(),1)
+  await assert.rejects(resolveMember('HRM-2026-000002'),/Member ID/)
+})

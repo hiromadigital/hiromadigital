@@ -106,6 +106,7 @@ function PosMemberQrScanner({
   const [scannerError, setScannerError] = useState("");
 
   useEffect(() => {
+    const cameraController=new AbortController()
     let disposed = false;
     let scanner: import("html5-qrcode").Html5Qrcode | null = null;
 
@@ -142,7 +143,7 @@ function PosMemberQrScanner({
             setScannerError("");
             const accepted = await verifyMember(decodedText);
             if (!accepted) detectionLocked.current = false;
-          },
+          },cameraController.signal,
         );
       } catch {
         if (!disposed)
@@ -154,6 +155,7 @@ function PosMemberQrScanner({
 
     void startScanner();
     return () => {
+      cameraController.abort()
       disposed = true;
       if (scanner?.isScanning)
         void scanner

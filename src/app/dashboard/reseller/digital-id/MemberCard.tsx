@@ -65,8 +65,8 @@ export default function MemberCard() {
 
     const verificationUrl = `${window.location.origin}/verify/member/${encodeURIComponent(member.member_id)}`
     QRCode.toDataURL(verificationUrl, {
-      width: 240,
-      margin: 1,
+      width: 720,
+      margin: 4,
       errorCorrectionLevel: 'M',
       color: { dark: '#080f25', light: '#fffdf8' },
     }).then(setQrDataUrl).catch(() => setQrDataUrl(''))

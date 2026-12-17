@@ -5,6 +5,15 @@ import {consumeWalkInScanProof,hashWalkInScanProof,issueWalkInScanProof} from '@
 const fail=(error:string)=>Response.json({error},{status:409})
 export async function checkout(req:Request,owner:string,origin:string){
  const b=await req.json().catch(()=>null)
+ return processSale(b,owner,origin)
+}
+
+export function lookupDigitalId(memberId:string,owner:string,origin:string,username?:string){
+ return processSale({step:'lookup',lookup:memberId},owner,origin,username)
+}
+
+async function processSale(b:Record<string,any>|null,owner:string,origin:string,username?:string){
+ if(!b)return fail('Invalid request.')
  const lookup=b?.step==='lookup'
  const raw=lookup?b.lookup:b?.memberId
  const key=typeof raw==='string'&&posLookup(raw)
@@ -19,7 +28,7 @@ export async function checkout(req:Request,owner:string,origin:string){
  WHERE (u.username=${key.username??null} OR u.member_id=${key.member_id??null})
  AND EXISTS(SELECT FROM users sponsor WHERE sponsor.id=r.sponsor_id AND sponsor.role='reseller' AND sponsor.status='active' AND NOT sponsor.login_disabled)
  AND u.role='reseller' AND u.status='active' AND NOT u.login_disabled`
- if(!m)return fail('No eligible registered or loyalty member found.')
+ if(!m||(username&&m.username.toLowerCase()!==username.toLowerCase()))return fail('No eligible registered or loyalty member found.')
  if(m.tier!==null&&m.tier!=='reseller')return fail('This account is not eligible for outlet checkout. Do not collect payment.')
  const reseller=m.tier==='reseller'
  const terms=reseller?resellerTerms():posTerms(m.count)

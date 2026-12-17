@@ -4,9 +4,24 @@ export async function resolveMember(memberId:string,username?:string){
   const id=memberId.trim().toUpperCase()
   const params=new URLSearchParams({member_id:id})
   if(username)params.set('username',username)
-  const existing=await fetch('/api/city/orders/reseller-orders?'+params,{cache:'no-store'})
+  const controller=new AbortController()
+  const timer=setTimeout(()=>controller.abort(),20000)
+  let existing:Response
+  try{
+    existing=await fetch('/api/city/orders/reseller-orders?'+params,{
+      cache:'no-store',headers:{'x-hiroma-scan':'digital-id'},signal:controller.signal
+    })
+  }catch{
+    throw new Error('Verification interrupted. Check your connection and retry the Member ID.')
+  }finally{clearTimeout(timer)}
   if(existing.status!==404){
-    const data=await existing.json()
+    const data=await existing.json().catch(()=>null)
+    if(!data)throw new Error('Could not read the server response. Sign in again and retry.')
+    if(existing.ok&&data.settlement===true&&data.proof){
+      if(data.member_id!==id||(username&&data.username.toLowerCase()!==username.toLowerCase()))
+        throw new Error('Check the Member ID and username.')
+      return {kind:'member' as const,quote:data as PosQuote}
+    }
     if(!existing.ok||!data.reseller||!data.scan_proof)
       throw new Error(data.error||'Member verification failed.')
     return {kind:'reseller' as const,data}
