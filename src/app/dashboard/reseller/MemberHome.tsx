@@ -217,7 +217,7 @@ export default function MemberHome({name,mobile,username,progress,logout}:{name:
             </div>
           </section>}
           {!preview&&page==='shop'&&<section className={card}>Online ordering is not yet available. Contact your HIROMA outlet for product availability.</section>}
-          {!preview&&page==='purchases'&&<section className={card}><OutletReceipts/></section>}
+          {!preview&&page==='purchases'&&<OutletReceipts/>}
           {!preview&&page==='wallet'&&<VerifiedBalances wallet/>}
           {preview&&page==='shop'&&(v.tier==='dealer'?<p>Dealer wholesale checkout is unavailable in this preview.</p>:<Shop key={progress.bottles+'-'+v.tier} remaining={Math.max(0,progress.goal-progress.bottles)} name={name} mobile={mobile} price={v.tier==='reseller'?v.reseller:active?v.loyalty:v.retail}/>)}
           {preview&&page==='purchases'&&<History/>}

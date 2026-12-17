@@ -1,3 +1,4 @@
+import {purchaseHistory,type PurchaseReport} from '@/app/lib/outletPurchaseHistory'
 import {referralReport,sponsorRewards} from '@/app/lib/directReferralReport'
 import {getCurrentUser} from '@/app/lib/auth'
 import prisma from '@/app/lib/prisma'
@@ -24,13 +25,20 @@ export async function GET(req:Request){
     const [summary]=await prisma.$queryRaw<object[]>(sponsorRewards(sponsor.id))
     return Response.json(summary,{headers:{'Cache-Control':'private, no-store'}})
   }
-  const verified=view==='verified'||view==='progress'||view==='receipts'
+  const verified=view==='verified'||view==='progress'||view==='receipts'||view==='purchases'
   const origin=verified?memberOrigin():previewOrigin()
   const user=origin && await getCurrentUser()
   if(!user || !user.id.startsWith('v3_') || user.role!=='reseller' || user.is_staff)
     return new Response(null,{status:403})
   if(verified){
     try{
+      if(view==='purchases'){
+        if(user.actor_id||user.is_admin_delegate)return new Response(null,{status:403})
+        const page=Number(new URL(req.url).searchParams.get('page')??1)
+        if(!Number.isSafeInteger(page)||page<1||page>100000)return new Response(null,{status:400})
+        const [row]=await prisma.$queryRaw<{report:PurchaseReport}[]>(purchaseHistory(user.id,page))
+        return Response.json(row.report,{headers:{'Cache-Control':'private, no-store'}})
+      }
       if(view==='receipts'){
         const rows=await prisma.$queryRaw`SELECT p.name,s.units,s.price,s.submitted_at,s.approved
           FROM v3_sale_submissions s JOIN products p ON p.id=s.product_id WHERE s.buyer_id=${user.id}
