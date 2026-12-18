@@ -1,4 +1,5 @@
 import test from 'node:test'
+import {readFileSync} from 'node:fs'
 import assert from 'node:assert/strict'
 import {sendJoinCode,sendUsername} from '../src/app/lib/v3Email'
 
@@ -43,4 +44,11 @@ test('Resend accepts only configured delivery and reports provider errors',async
   assert.match(message.text,/123456/)
   assert.match(message.html,/123456/)
   assert.equal(await send(),false)
+})
+
+test('loyalty registration keeps the verification email and shows the username without a welcome email',()=>{
+  const route=readFileSync('src/app/api/auth/join/[sponsor]/route.ts','utf8')
+  assert.match(route,/await sendJoinCode\(email,code,id\)/)
+  assert.doesNotMatch(route,/sendUsername|'welcome'/)
+  assert.ok(route.includes('NextResponse.json({username:user.username})'))
 })

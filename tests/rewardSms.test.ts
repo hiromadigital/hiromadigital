@@ -6,7 +6,8 @@ import {claimRewardSms,deliverReward,rewardMessage,type RewardNotice} from '../s
 
 const affiliate={affiliate:50,sponsor_override:0,available:false,mobile:'09123456789'}
 test('one short private message per receipt without buyer, commission type or balance status',async()=>{
-  assert.equal(rewardMessage(affiliate),'Congratulations! You earned PHP 50 in Hiroma Digital Rewards. Open My Wallet to see the details.')
+  assert.equal(rewardMessage(affiliate),'Congratulations! You earned PHP 50 in Hiroma Digital Rewards. Open My Wallet to see the details. Thank you for sharing Hiroma with everyone!')
+  assert.equal(rewardMessage(affiliate).length,140)
   const override={...affiliate,affiliate:0,sponsor_override:10,available:true}
   assert.match(rewardMessage(override),/PHP 10 in Hiroma Digital Rewards/)
   assert.doesNotMatch(rewardMessage(override),/pending/)

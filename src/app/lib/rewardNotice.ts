@@ -3,7 +3,7 @@ import {Prisma} from '@prisma/client'
 export type RewardNotice={mobile:string|null;affiliate:number;sponsor_override:number}
 
 export function rewardMessage(row:RewardNotice){
-  return `Congratulations! You earned PHP ${row.affiliate+row.sponsor_override} in Hiroma Digital Rewards. Open My Wallet to see the details.`
+  return `Congratulations! You earned PHP ${row.affiliate+row.sponsor_override} in Hiroma Digital Rewards. Open My Wallet to see the details. Thank you for sharing Hiroma with everyone!`
 }
 
 // Claim before contacting the provider. Never retry an ambiguous network response.
