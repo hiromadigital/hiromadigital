@@ -1,4 +1,5 @@
 'use client'
+import {MemberBell,MemberInbox,useMemberAlerts} from './MemberAlerts'
 import OutletReceipts from './OutletReceipts'
 import DirectReferrals from './DirectReferrals'
 import {useState,useEffect,useSyncExternalStore} from 'react'
@@ -186,12 +187,13 @@ export default function MemberHome({name,mobile,username,progress,logout}:{name:
   const [open,setOpen]=useState(false)
   const v=progress.v3!
   const preview=v.preview===true
-  const [page,title]=sections.flatMap(([, ...items])=>items).find(([id])=>id===hash)??sections[0][1]
+  const alerts=useMemberAlerts(!preview,hash==='notifications')
+  const [page,title]=!preview&&hash==='notifications'?['notifications','Notifications']:sections.flatMap(([, ...items])=>items).find(([id])=>id===hash)??sections[0][1]
   const active=progress.bottles>=progress.goal
   return <div className="min-h-screen bg-[#f0f2f8] text-[#0d2046]">
-    <header className="flex items-center justify-between bg-[#010521] px-5 py-4 text-sm text-white">
+    <header className="flex items-center justify-between bg-[#010521] px-2 py-3 text-xs text-white sm:px-5 sm:text-sm">
       <button onClick={()=>setOpen(!open)} aria-expanded={open} className="md:hidden">☰ Menu</button>
-      <strong className="tracking-widest">HIROMA</strong><a className="text-amber-200 md:hidden" href="#id" onClick={()=>setOpen(false)}>Digital ID</a><button onClick={logout}>Sign out</button>
+      <strong className="tracking-widest md:mr-auto">HIROMA</strong>{!preview&&<MemberBell alerts={alerts} close={()=>setOpen(false)}/>}<a className="text-amber-200 md:hidden" href="#id" onClick={()=>setOpen(false)}>Digital ID</a><button className="md:ml-4" onClick={logout}>Sign out</button>
     </header>
     <div className="md:flex">
       <nav className={(open?'block':'hidden')+' bg-[#010521] px-3 pb-8 text-sm text-slate-300 md:block md:min-h-[95vh] md:w-56 md:shrink-0'}>
@@ -205,6 +207,7 @@ export default function MemberHome({name,mobile,username,progress,logout}:{name:
         {page==='id'?<MembershipContext.Provider value={progress}><MemberCard/></MembershipContext.Provider>:page==='progress'?(preview?<Activation username={username} name={name} progress={progress}/>:<EnrollmentProgress name={name} username={username} progress={{...progress,v3:v}}/>):<div className="mx-auto max-w-4xl space-y-5">
           <p className="text-xs font-semibold uppercase tracking-widest text-slate-500">{preview?'V3 local preview':'HIROMA DIGITAL'}</p><UsernameBadge username={username}/>
           <h1 className="text-2xl font-bold">{title}</h1>
+          {page==='notifications'&&<MemberInbox alerts={alerts}/>}
           {page==='guide'&&<section className="overflow-hidden rounded-3xl bg-[#091934] text-white shadow-lg">
             <video className="aspect-video w-full bg-black" controls playsInline preload="none"
               aria-label="HIROMA loyalty member guide" poster="/loyalty-guide.jpg" src="/loyalty-guide.mp4">

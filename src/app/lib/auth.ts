@@ -187,7 +187,7 @@ export async function getCurrentUser(): Promise<JWTPayload | null> {
   if (!payload) return null
   if (payload.id.startsWith('v3_')) {
     const path = (await headers()).get('x-hiroma-request-path')
-    if (path !== '/api/auth/me' && path !== '/api/auth/logout' && path !== '/api/v3/preview-orders' && path !== '/api/v3/affiliate-history') return null
+    if (path !== '/api/auth/me' && path !== '/api/auth/logout' && path !== '/api/v3/preview-orders' && path !== '/api/v3/affiliate-history' && path !== '/api/v3/member-notifications') return null
   }
   if (payload.is_staff === true) {
     if (!payload.actor_id || !payload.owner_id) return null

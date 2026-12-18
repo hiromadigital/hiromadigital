@@ -218,7 +218,7 @@ export async function proxy(req: NextRequest) {
     if (pathname === '/dashboard/reseller/digital-id') return NextResponse.redirect(new URL('/dashboard/reseller#id',req.url))
     if (pathname.startsWith('/dashboard/') && pathname !== '/dashboard/reseller')
       return NextResponse.redirect(new URL('/dashboard/reseller',req.url))
-    if (pathname.startsWith('/api/') && !['/api/auth/me','/api/auth/logout','/api/auth/login','/api/v3/preview-orders','/api/v3/affiliate-history'].includes(pathname)
+    if (pathname.startsWith('/api/') && !['/api/auth/me','/api/auth/logout','/api/auth/login','/api/v3/preview-orders','/api/v3/affiliate-history','/api/v3/member-notifications'].includes(pathname)
       && !(req.method === 'GET' && /^\/api\/public\/member-verification\/HRM-\d{4}-\d{6}$/.test(pathname))
       && !pathname.startsWith('/api/auth/join/'))
       return NextResponse.json({error:'This feature is unavailable for this membership.'},{status:403})
