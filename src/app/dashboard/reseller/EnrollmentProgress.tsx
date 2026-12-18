@@ -20,6 +20,7 @@ export default function EnrollmentProgress({name,username,progress}:{username:st
     <a href="#guide" className="inline-flex items-center gap-2 rounded-full bg-[#0d2046] px-5 py-3 text-sm font-semibold text-white">
       <span aria-hidden="true" className="text-amber-200">▶</span> How It Works · 4:32
     </a>
+    <p className="rounded-xl border border-slate-200 bg-white p-4 text-sm">Save your username for sign-in. <a className="font-semibold text-blue-800 underline" href="#verification">Check email and ID verification →</a></p>
     <VerifiedBalances/>
     {v3?.tier==='reseller'&&<p>Approved reseller price · ₱{v3.reseller} per bottle</p>}
     <div className="grid gap-5 lg:grid-cols-[1.45fr_1fr]">

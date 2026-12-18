@@ -1,5 +1,6 @@
 'use client'
 import {MemberBell,MemberInbox,useMemberAlerts} from './MemberAlerts'
+import Verification from './Verification'
 import OutletReceipts from './OutletReceipts'
 import DirectReferrals from './DirectReferrals'
 import {useState,useEffect,useSyncExternalStore} from 'react'
@@ -18,14 +19,14 @@ import {MembershipContext} from './MembershipContext'
 const MemberCard = dynamic(()=>import('./digital-id/MemberCard'))
 const icons:Record<string,string> = {
   progress:'📊', shop:'🛒', purchases:'🧾', id:'🆔', affiliate:'🔗',
-  referrals:'👥', wallet:'💰', guide:'▶', help:'🛟', settings:'⚙️'
+  referrals:'👥', wallet:'💰', guide:'▶', help:'🛟', settings:'⚙️',verification:'🪪'
 }
 
 const sections: [string, [string,string], ...[string,string][]][] = [
   ['Main',['progress','My Dashboard'],['shop','Shop Products'],['purchases','My Purchases']],
   ['Membership',['id','Digital ID'],['affiliate','My Affiliate Link'],['referrals','My Referrals'],['wallet','My Wallet']],
   ['Resources',['guide','How It Works'],['help','Support Center']],
-  ['Account',['settings','Settings']]
+  ['Account',['verification','Verification (KYC)'],['settings','Settings']]
 ]
 function watch(fn:()=>void){window.addEventListener('hashchange',fn);return ()=>window.removeEventListener('hashchange',fn)}
 const card='rounded-2xl border border-slate-200 bg-white p-6 shadow-sm'
@@ -199,7 +200,7 @@ export default function MemberHome({name,mobile,username,progress,logout}:{name:
       <nav className={(open?'block':'hidden')+' bg-[#010521] px-3 pb-8 text-sm text-slate-300 md:block md:min-h-[95vh] md:w-56 md:shrink-0'}>
         {sections.map(([group,...items])=><div key={group}>
           <h2 className="px-3 pb-1 pt-5 text-xs font-semibold uppercase tracking-widest text-slate-400">{group}</h2>
-          {items.map(([id,label])=><a key={id} href={'#'+id} onClick={()=>setOpen(false)} aria-current={page===id?'page':undefined}
+          {items.filter(([id])=>!preview||id!=='verification').map(([id,label])=><a key={id} href={'#'+id} onClick={()=>setOpen(false)} aria-current={page===id?'page':undefined}
             className="flex items-center gap-3 rounded-lg px-3 py-2.5 hover:bg-white/10 aria-[current=page]:bg-white/10 aria-[current=page]:text-amber-200"><span aria-hidden="true" className="w-5 shrink-0 text-center">{icons[id]}</span>{label}</a>)}
         </div>)}
       </nav>
@@ -207,6 +208,7 @@ export default function MemberHome({name,mobile,username,progress,logout}:{name:
         {page==='id'?<MembershipContext.Provider value={progress}><MemberCard/></MembershipContext.Provider>:page==='progress'?(preview?<Activation username={username} name={name} progress={progress}/>:<EnrollmentProgress name={name} username={username} progress={{...progress,v3:v}}/>):<div className="mx-auto max-w-4xl space-y-5">
           <p className="text-xs font-semibold uppercase tracking-widest text-slate-500">{preview?'V3 local preview':'HIROMA DIGITAL'}</p><UsernameBadge username={username}/>
           <h1 className="text-2xl font-bold">{title}</h1>
+          {!preview&&page==='verification'&&<Verification/>}
           {page==='notifications'&&<MemberInbox alerts={alerts}/>}
           {page==='guide'&&<section className="overflow-hidden rounded-3xl bg-[#091934] text-white shadow-lg">
             <video className="aspect-video w-full bg-black" controls playsInline preload="none"
@@ -221,7 +223,7 @@ export default function MemberHome({name,mobile,username,progress,logout}:{name:
           </section>}
           {!preview&&page==='shop'&&<section className={card}>Online ordering is not yet available. Contact your HIROMA outlet for product availability.</section>}
           {!preview&&page==='purchases'&&<OutletReceipts/>}
-          {!preview&&page==='wallet'&&<VerifiedBalances wallet/>}
+          {!preview&&page==='wallet'&&<><VerifiedBalances wallet/><a className={action} href="#verification">Verify email and identity →</a></>}
           {preview&&page==='shop'&&(v.tier==='dealer'?<p>Dealer wholesale checkout is unavailable in this preview.</p>:<Shop key={progress.bottles+'-'+v.tier} remaining={Math.max(0,progress.goal-progress.bottles)} name={name} mobile={mobile} price={v.tier==='reseller'?v.reseller:active?v.loyalty:v.retail}/>)}
           {preview&&page==='purchases'&&<History/>}
           {page==='affiliate'&&<AffiliateCard {...v}/>}

@@ -1,0 +1,3 @@
+Self-hosted OCR assets from npm packages tesseract.js 6.0.1 (browser and worker),
+tesseract.js-core 6.1.2 (LSTM WebAssembly), and @tesseract.js-data/eng 1.0.0
+(4.0.0_best_int). Apache License 2.0. See LICENSE.txt and bundled license notices.

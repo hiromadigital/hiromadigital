@@ -61,6 +61,7 @@ const navItems = [
     items: [
       { label: 'Orders', href: '/dashboard/admin/orders', icon: '🛒' },
       { label: 'Load Management', href: '/dashboard/admin/load', icon: '💳' },
+        { label: 'Member ID review', href: '/dashboard/admin/member-kyc', icon: '🪪' },
         { label: 'Loyalty payment review', href: '/dashboard/admin/loyalty-wallet', icon: '🧾' },
       { label: 'Payouts', href: '/dashboard/admin/payouts', icon: '💸' },
       {

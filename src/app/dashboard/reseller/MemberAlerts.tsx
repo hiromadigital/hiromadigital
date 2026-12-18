@@ -4,7 +4,7 @@ import {useEffect,useState,useRef} from 'react'
 type Notice={id:string;stamp:string;title:string;message:string;target:string;seen:boolean}
 type Feed={unread:number;total:number;rows:Notice[]}
 const endpoint='/api/v3/member-notifications'
-const links:Record<string,string>={purchases:'My Purchases',wallet:'My Wallet',referrals:'My Referrals',settings:'Settings',progress:'My Dashboard'}
+const links:Record<string,string>={purchases:'My Purchases',wallet:'My Wallet',referrals:'My Referrals',verification:'Verification',settings:'Settings',progress:'My Dashboard'}
 const date=new Intl.DateTimeFormat('en-PH',{dateStyle:'medium',timeStyle:'short',timeZone:'Asia/Manila'})
 const btn='rounded-xl border border-slate-300 px-3 py-2 text-sm font-semibold disabled:opacity-40'
 

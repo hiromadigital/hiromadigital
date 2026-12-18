@@ -33,7 +33,7 @@ async function deliver(email:string,subject:string,text:string,keyId:string,code
       from,to:[email],subject,text,
       html:code?`<div style="max-width:480px;margin:auto;font-family:Arial,sans-serif;color:#0d2046">
         <div style="background:#070f2c;color:white;padding:22px;letter-spacing:4px">HIROMA DIGITAL</div>
-        <h2>Verify your email</h2><p>Enter this code to complete your registration.</p>
+        <h2>Verify your email</h2><p>Enter this code in your dashboard to verify your email.</p>
         <div style="font-size:32px;letter-spacing:6px;font-weight:bold">${code}</div>
         <p>This code expires in 10 minutes. Never share it with anyone.</p>
         <p>If you didn't request this code, you can ignore this email.</p></div>`:undefined

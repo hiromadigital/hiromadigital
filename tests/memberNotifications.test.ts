@@ -15,7 +15,7 @@ test('notifications are scoped, persistent, and separate purchases, upgrades and
     create table v3_sale_submissions(ticket uuid,units int,price int,approved boolean,reviewed_at timestamptz,submitted_at timestamptz,product_id text,buyer_id text,payment_ref text);
     create table v3_memberships(user_id text,approved_tier text,approved_at timestamptz);
     create table v3_retail_receipts(payment_ref text,settled_at timestamptz,affiliate int,sponsor_override int,sponsor_id text);
-    create table notifications(id uuid,user_id text,created_at timestamptz,title text,message text,read_at timestamptz);
+    create table notifications(type text,id uuid,user_id text,created_at timestamptz,title text,message text,read_at timestamptz);
     insert into users values('v3_a','ann'),('v3_b','ben');
     insert into products values('p','Victoria',249);
     insert into v3_referrals values('v3_b','v3_a',now());

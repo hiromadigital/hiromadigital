@@ -31,7 +31,7 @@ function feed(id:string){
         CASE WHEN approved_tier='reseller' THEN 'You are now a Business Reseller.' ELSE 'You are now an Authorized Dealer.' END,
         'progress',false FROM v3_memberships WHERE user_id=${id} AND approved_tier IS NOT NULL AND approved_at IS NOT NULL
       UNION ALL
-      SELECT 'account:'||id,created_at,title,message,'settings',read_at IS NOT NULL FROM notifications WHERE user_id=${id}
+      SELECT 'account:'||id,created_at,title,message,CASE WHEN type='kyc' THEN 'verification' ELSE 'settings' END,read_at IS NOT NULL FROM notifications WHERE user_id=${id}
     ), inbox AS (
       SELECT md5(key) id,stamp,title,message,target,(seen OR r.event_id IS NOT NULL) AS seen
       FROM events LEFT JOIN v3_notification_reads r ON r.user_id=${id} AND r.event_id=md5(key)

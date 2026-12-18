@@ -46,9 +46,9 @@ test('Resend accepts only configured delivery and reports provider errors',async
   assert.equal(await send(),false)
 })
 
-test('loyalty registration keeps the verification email and shows the username without a welcome email',()=>{
+test('loyalty registration sends no email and returns the username',()=>{
   const route=readFileSync('src/app/api/auth/join/[sponsor]/route.ts','utf8')
-  assert.match(route,/await sendJoinCode\(email,code,id\)/)
+  assert.doesNotMatch(route,/sendJoinCode|v3_email_checks/)
   assert.doesNotMatch(route,/sendUsername|'welcome'/)
   assert.ok(route.includes('NextResponse.json({username:user.username})'))
 })
