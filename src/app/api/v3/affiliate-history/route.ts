@@ -6,11 +6,20 @@ import {memberOrigin,previewOrigin} from '@/app/lib/v3Stage'
 
 export async function GET(req:Request){
   const view=new URL(req.url).searchParams.get('view')
-  if(view==='credits'||view==='directs'||view==='legacy'||view==='reseller'){
+  if(view==='progress'||view==='credits'||view==='directs'||view==='legacy'||view==='reseller'||view==='dashboard'){
     if(!memberOrigin())return new Response(null,{status:403})
     const sponsor=await getCurrentUser()
     if(!sponsor||sponsor.role!=='reseller'||sponsor.is_staff||sponsor.actor_id||sponsor.is_admin_delegate)
       return new Response(null,{status:403})
+      if(view==='progress'){
+        // Return at most six groups, scoped to direct referrals of this member.
+        const groups=await prisma.$queryRaw<{stage:number;members:number}[]>`
+          SELECT least(m.verified_bottles,5) AS stage,count(*)::int AS members
+          FROM public.v3_referrals r JOIN public.v3_memberships m USING(user_id)
+          WHERE r.sponsor_id=${sponsor.id}
+          GROUP BY 1`
+        return Response.json(groups,{headers:{'Cache-Control':'private, no-store'}})
+      }
     if(view==='directs'||view==='credits'){
       const params=new URL(req.url).searchParams
       const page=Number(params.get('page')??1)
@@ -21,11 +30,12 @@ export async function GET(req:Request){
       const [row]=await prisma.$queryRaw<{report:object}[]>(referralReport(sponsor.id,page,search,buyer,view==='credits'))
       return Response.json(row.report,{headers:{'Cache-Control':'private, no-store'}})
     }
-    if(view==='reseller'){
+    if(view==='reseller'||view==='dashboard'){
+      if(!sponsor.id.startsWith('v3_'))return new Response(null,{status:403})
       const [row]=await prisma.$queryRaw<object[]>`
         SELECT totals.*,b.pending::text,b.available::text FROM (${sponsorRewards(sponsor.id)}) totals
         CROSS JOIN v3_member_balances b JOIN v3_memberships m ON m.user_id=b.user_id
-        WHERE b.user_id=${sponsor.id} AND m.approved_tier='reseller' AND m.approved_at<=now()`
+        WHERE b.user_id=${sponsor.id} AND ((m.approved_tier='reseller' AND m.approved_at<=now()) OR (m.approved_tier IS NULL AND ${view==='dashboard'}))`
       if(!row)return new Response(null,{status:403})
       return Response.json(row,{headers:{'Cache-Control':'private, no-store'}})
     }
@@ -33,7 +43,7 @@ export async function GET(req:Request){
     const [summary]=await prisma.$queryRaw<object[]>(sponsorRewards(sponsor.id))
     return Response.json(summary,{headers:{'Cache-Control':'private, no-store'}})
   }
-  const verified=view==='verified'||view==='progress'||view==='receipts'||view==='purchases'
+  const verified=view==='verified'||view==='receipts'||view==='purchases'
   const origin=verified?memberOrigin():previewOrigin()
   const user=origin && await getCurrentUser()
   if(!user || !user.id.startsWith('v3_') || user.role!=='reseller' || user.is_staff)
@@ -52,15 +62,6 @@ export async function GET(req:Request){
           FROM v3_sales_history s JOIN products p ON p.id=s.product_id WHERE s.buyer_id=${user.id}
           ORDER BY s.submitted_at DESC LIMIT 50`
         return Response.json(rows,{headers:{'Cache-Control':'private, no-store'}})
-      }
-      if(view==='progress'){
-        // Return at most six groups, scoped to direct referrals of this member.
-        const groups=await prisma.$queryRaw<{stage:number;members:number}[]>`
-          SELECT least(m.verified_bottles,5) AS stage,count(*)::int AS members
-          FROM public.v3_referrals r JOIN public.v3_memberships m USING(user_id)
-          WHERE r.sponsor_id=${user.id}
-          GROUP BY 1`
-        return Response.json(groups,{headers:{'Cache-Control':'private, no-store'}})
       }
       const [balance]=await prisma.$queryRaw<object[]>`
         SELECT b.earned::text,b.pending::text,b.available::text,b.verified_bottles,

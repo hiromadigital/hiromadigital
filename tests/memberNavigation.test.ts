@@ -1,0 +1,18 @@
+import assert from 'node:assert/strict'
+import test from 'node:test'
+import {accountMenu,memberSection} from '../src/app/dashboard/reseller/navigation'
+
+test('outlet and link registrations share navigation labels and order',()=>{
+ const legacy=accountMenu(false).flatMap(g=>g.items)
+ const member=accountMenu(true).flatMap(g=>g.items)
+ assert.deepEqual(legacy.map(i=>i.label),member.filter(i=>i.href!=='#verification').map(i=>i.label))
+ for(const item of member)assert.equal(memberSection(item.href.slice(1),false).label,item.label)
+ assert.equal(new Set(legacy.map(i=>i.href)).size,legacy.length)
+ assert.equal(new Set(member.map(i=>i.href)).size,member.length)
+})
+test('member notifications and fallback routes resolve without leaking preview verification links',()=>{
+ assert.equal(memberSection('notifications',false).id,'notifications')
+ assert.equal(memberSection('',false).id,'progress')
+ assert.equal(memberSection('verification',true).id,'progress')
+ assert.equal(memberSection('verification',false).id,'verification')
+})

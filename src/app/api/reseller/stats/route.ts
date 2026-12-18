@@ -1,3 +1,4 @@
+import {resellerMinimum} from '@/app/lib/resellerMinimum'
 import {walletDisplayQuery,type WalletDisplay} from '@/app/lib/resellerEarnings'
 import {pendingActivation} from '@/app/lib/pendingActivation'
 import { availableWalletBalance, lifetimeResellerEarningsQuery } from '@/app/lib/resellerEarnings'
@@ -205,6 +206,11 @@ export async function GET() {
       : 0
 
     return NextResponse.json({
+      minimum:await resellerMinimum(prisma),
+      deliveredBottles:(await prisma.orderItem.aggregate({
+        where:{order:{buyer_id:user.id,status:'delivered'},product:{type:'physical',reseller_price:199}},
+        _sum:{quantity:true}
+      }))._sum.quantity??0,
       user: {
         full_name: user.full_name,
         username:  profile?.user?.username ?? user.username,

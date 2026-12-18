@@ -139,8 +139,8 @@ function StatCard({ label, value, sub, color, icon, badge }: {
 
 function ManagerActionCenter({ stats }: { stats: Stats }) {
   const actions = [
-    { label: 'Stock orders awaiting supplier', count: stats.actionSummary.pendingStockOrders, href: '/dashboard/city/orders', detail: 'Branch purchase orders' },
-    { label: 'Customer orders to fulfill', count: stats.actionSummary.pendingCustomerOrders, href: '/dashboard/city/orders', detail: 'Orders where this branch is the seller' },
+    { label: 'Stock orders awaiting supplier', count: stats.actionSummary.pendingStockOrders, href: '/dashboard/city/orders', detail: 'Outlet purchase orders' },
+    { label: 'Customer orders to fulfill', count: stats.actionSummary.pendingCustomerOrders, href: '/dashboard/city/orders', detail: 'Orders sold by this outlet' },
     { label: 'Incoming stock to receive', count: stats.actionSummary.pendingInventoryTransfers, href: '/dashboard/city/inventory', detail: 'Confirm quantities or discrepancies' },
     { label: 'POS approvals', count: stats.actionSummary.pendingPosApprovals, href: '/dashboard/city/pos/approvals', detail: 'Payments, sales, or submitted shift counts' },
     { label: 'Refund or void requests', count: stats.actionSummary.pendingAdjustments, href: '/dashboard/city/pos/adjustments', detail: 'Independent decision required' },
@@ -267,7 +267,7 @@ export default function CityDashboardPage() {
       <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
         <div>
           <h1 className="text-xl font-bold text-[#0D1B3E]">
-            {stats.accountType === 'branch' ? 'Branch Dashboard' : 'City Dashboard'}
+            {accountLabel} Dashboard
           </h1>
           <p className="text-xs text-gray-400 mt-0.5">{today}</p>
         </div>
@@ -369,8 +369,8 @@ export default function CityDashboardPage() {
             <StatCard label="Total Resellers"    value={stats.totalResellers.toLocaleString()} color="#0D1B3E" icon="👤" sub={`+${stats.newResellersThisMonth} this month`} />
             <StatCard label="Available PINs"     value={stats.unusedPins}                       color="#0e7490" icon="🔓" sub={`${stats.usedPins} used · ${stats.totalPinsRequested} total`} />
             {canOpenOrders ? <Link href="/dashboard/city/orders" className="rounded-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#B45309]">
-              <StatCard label="Pending Stock Orders" value={stats.pendingOrders} color={stats.pendingOrders > 0 ? '#B45309' : '#0D1B3E'} icon="🕐" sub={`${stats.totalOrders} branch purchase orders`} badge={stats.pendingOrders > 0 ? 'Action needed' : undefined} />
-            </Link> : <StatCard label="Pending Stock Orders" value={stats.pendingOrders} color={stats.pendingOrders > 0 ? '#B45309' : '#0D1B3E'} icon="🕐" sub={`${stats.totalOrders} branch purchase orders`} />}
+              <StatCard label="Pending Stock Orders" value={stats.pendingOrders} color={stats.pendingOrders > 0 ? '#B45309' : '#0D1B3E'} icon="🕐" sub={`${stats.totalOrders} outlet purchase orders`} badge={stats.pendingOrders > 0 ? 'Action needed' : undefined} />
+            </Link> : <StatCard label="Pending Stock Orders" value={stats.pendingOrders} color={stats.pendingOrders > 0 ? '#B45309' : '#0D1B3E'} icon="🕐" sub={`${stats.totalOrders} outlet purchase orders`} />}
             {canOpenInventory ? <Link href="/dashboard/city/inventory?stock=low" className="rounded-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#dc2626]">
               <StatCard label="Low Stock Items" value={stats.lowStockItems} color={stats.lowStockItems > 0 ? '#dc2626' : '#c2410c'} icon="⚠️" sub={`${stats.outOfStockItems} out of stock · ${stats.totalStock} total units`} badge={stats.lowStockItems > 0 ? 'Restock!' : undefined} />
             </Link> : <StatCard label="Low Stock Items" value={stats.lowStockItems} color={stats.lowStockItems > 0 ? '#dc2626' : '#c2410c'} icon="⚠️" sub={`${stats.outOfStockItems} out of stock · ${stats.totalStock} total units`} />}

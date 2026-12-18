@@ -3,7 +3,8 @@
 import Link from 'next/link'
 import {useState} from 'react'
 
-export default function InviteBanner({link}:{link:string}){
+export default function InviteBanner({link,member=false}:{link:string;member?:boolean}){
+  const Action=member?'a':Link
   const [message,setMessage]=useState('')
   async function copy(){
     try{
@@ -30,8 +31,8 @@ export default function InviteBanner({link}:{link:string}){
     <div className="grid w-full grid-cols-2 gap-2 sm:flex sm:w-auto sm:flex-wrap">
       <button type="button" onClick={copy} className="min-h-11 rounded-xl bg-[#ffdc83] px-3 py-2 text-sm font-bold text-[#102445]">Copy link</button>
       <button type="button" onClick={share} className={button}>Share link</button>
-      <Link className={button} href="/dashboard/reseller/affiliate-link">Show QR</Link>
-      <Link className={button} href="/dashboard/reseller/digital-id">Digital ID</Link>
+      <Action className={button} href={member?'#affiliate':'/dashboard/reseller/affiliate-link'}>Show QR</Action>
+      <Action className={button} href={member?'#id':'/dashboard/reseller/digital-id'}>Digital ID</Action>
     </div>
   </section>
 }

@@ -1,10 +1,10 @@
 'use client'
-import {MemberBell,MemberInbox,useMemberAlerts} from './MemberAlerts'
+import {MemberInbox,type useMemberAlerts} from './MemberAlerts'
 import PasskeySettings from '@/app/components/security/PasskeySettings'
 import Verification from './Verification'
 import OutletReceipts from './OutletReceipts'
 import DirectReferrals from './DirectReferrals'
-import {useState,useEffect,useSyncExternalStore} from 'react'
+import {useState,useEffect} from 'react'
 import VerifiedBalances from './VerifiedBalances'
 import EnrollmentProgress from './EnrollmentProgress'
 import Activation,{type Progress} from './Activation'
@@ -16,22 +16,10 @@ import AffiliateCard from './AffiliateCard'
 import {outlets,validSelection,type Stock,type PreviewOrder} from '@/app/lib/v3Shop'
 import PaymentEvidence from './PaymentEvidence'
 import dynamic from 'next/dynamic'
-import resellerStyles from './reseller-theme.module.css'
+import InviteBanner from './InviteBanner'
 const ResellerDashboard=dynamic(()=>import('./ResellerDashboard'))
 import {MembershipContext} from './MembershipContext'
 const MemberCard = dynamic(()=>import('./digital-id/MemberCard'))
-const icons:Record<string,string> = {
-  progress:'📊', shop:'🛒', purchases:'🧾', id:'🆔', affiliate:'🔗',
-  referrals:'👥', wallet:'💰', guide:'▶', help:'🛟', settings:'⚙️',verification:'🪪'
-}
-
-const sections: [string, [string,string], ...[string,string][]][] = [
-  ['Main',['progress','My Dashboard'],['shop','Shop Products'],['purchases','My Purchases']],
-  ['Membership',['id','Digital ID'],['affiliate','My Affiliate Link'],['referrals','My Referrals'],['wallet','My Wallet']],
-  ['Resources',['guide','How It Works'],['help','Support Center']],
-  ['Account',['verification','Verification (KYC)'],['settings','Settings']]
-]
-function watch(fn:()=>void){window.addEventListener('hashchange',fn);return ()=>window.removeEventListener('hashchange',fn)}
 const card='rounded-2xl border border-slate-200 bg-white p-6 shadow-sm'
 const action='inline-block rounded-xl bg-[#10254c] px-5 py-3 text-sm font-semibold text-white disabled:opacity-50'
 const api='/api/v3/preview-orders'
@@ -186,32 +174,20 @@ function History(){
 }
 
 import UsernameBadge from '@/app/components/UsernameBadge'
-export default function MemberHome({name,mobile,username,progress,logout}:{name:string;mobile:string;username:string;progress:Progress;logout:()=>void}){
-  const hash=useSyncExternalStore(watch,()=>location.hash.slice(1),()=> 'progress')
-  const [open,setOpen]=useState(false)
+export default function MemberHome({name,mobile,username,progress,logout,section,alerts}:{
+  name:string;mobile:string;username:string;progress:Progress;logout:()=>void
+  section:{id:string;label:string};alerts:ReturnType<typeof useMemberAlerts>
+}){
+  const {id:page,label:title}=section
   const [verifiedUser,setVerifiedUser]=useState('')
   const v=verifiedUser===username?{...progress.v3!,emailVerified:true}:progress.v3!
   const preview=v.preview===true
-  const alerts=useMemberAlerts(!preview,hash==='notifications')
-  const [page,title]=!preview&&hash==='notifications'?['notifications','Notifications']:sections.flatMap(([, ...items])=>items).find(([id])=>id===hash)??sections[0][1]
   const active=progress.bottles>=progress.goal
-  return <div className="min-h-screen bg-[#f0f2f8] text-[#0d2046]">
-    <header className="flex items-center justify-between bg-[#010521] px-2 py-3 text-xs text-white sm:px-5 sm:text-sm">
-      <button onClick={()=>setOpen(!open)} aria-expanded={open} className="md:hidden">☰ Menu</button>
-      <strong className="tracking-widest md:mr-auto">HIROMA</strong>{!preview&&<MemberBell alerts={alerts} close={()=>setOpen(false)}/>}<a className="text-amber-200 md:hidden" href="#id" onClick={()=>setOpen(false)}>Digital ID</a><button className="md:ml-4" onClick={logout}>Sign out</button>
-    </header>
-    <div className="md:flex">
-      <nav className={(open?'block':'hidden')+' bg-[#010521] px-3 pb-8 text-sm text-slate-300 md:block md:min-h-[95vh] md:w-56 md:shrink-0'}>
-        {sections.map(([group,...items])=><div key={group}>
-          <h2 className="px-3 pb-1 pt-5 text-xs font-semibold uppercase tracking-widest text-slate-400">{group}</h2>
-          {items.filter(([id])=>!preview||id!=='verification').map(([id,label])=><a key={id} href={'#'+id} onClick={()=>setOpen(false)} aria-current={page===id?'page':undefined}
-            className="flex items-center gap-3 rounded-lg px-3 py-2.5 hover:bg-white/10 aria-[current=page]:bg-white/10 aria-[current=page]:text-amber-200"><span aria-hidden="true" className="w-5 shrink-0 text-center">{icons[id]}</span>{label}</a>)}
-        </div>)}
-      </nav>
-      <div className="min-w-0 flex-1 p-4 sm:p-8">
-        {page==='id'?<MembershipContext.Provider value={progress}><MemberCard/></MembershipContext.Provider>:page==='progress'&&!preview&&v.tier==='reseller'?(
-          <div className={resellerStyles.shell}>
-            <ResellerDashboard key={username} member={{username,name,minimum:v.minimum!,emailVerified:!!v.emailVerified,bottles:progress.bottles,goal:progress.goal}}/>
+  return <>
+        {page==='id'?<MembershipContext.Provider value={progress}><MemberCard/></MembershipContext.Provider>:page==='progress'&&!preview&&v.tier!=='dealer'?(
+          <div>
+            <InviteBanner link={v.link} member/>
+            <ResellerDashboard key={username} member={{username,name,reseller:v.tier==='reseller',minimum:v.minimum!,emailVerified:!!v.emailVerified,bottles:progress.bottles,goal:progress.goal}}/>
           </div>
         ):page==='progress'?(preview?<Activation username={username} name={name} progress={progress}/>:<EnrollmentProgress name={name} username={username} progress={{...progress,v3:v}}/>):<div className="mx-auto max-w-4xl space-y-5">
           <p className="text-xs font-semibold uppercase tracking-widest text-slate-500">{preview?'V3 local preview':'HIROMA DIGITAL'}</p><UsernameBadge username={username}/>
@@ -257,7 +233,5 @@ export default function MemberHome({name,mobile,username,progress,logout}:{name:
           </>}
           {page==='settings'&&<section className={card}><strong>{name}</strong><p>@{username} · {v.tier==='reseller'?'Business Reseller':active?'Loyalty Member':'Registered Member'}</p><p className="my-4">{preview?'Profile changes are disabled in this preview.':'Contact support if your account details need updating.'}</p><button onClick={logout} className={action}>Sign out</button></section>}
         </div>}
-      </div>
-    </div>
-  </div>
+  </>
 }

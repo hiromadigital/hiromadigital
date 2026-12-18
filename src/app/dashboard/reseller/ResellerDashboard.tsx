@@ -5,9 +5,12 @@ import { useState, useEffect, useMemo, useRef } from 'react'
 import NextLink from 'next/link'
 import Image from 'next/image'
 import styles from './reseller-theme.module.css'
+import ReferralProgress from './ReferralProgress'
 import {useSponsorRewards} from './DirectReferrals'
 
 interface Stats {
+  deliveredBottles:number
+  minimum:number
   user:      { full_name: string; username: string }
   package:   { name: string; price: number; direct_referral_bonus: number; pairing_bonus_value: number; point_php_value: number } | null
   city_dist: { full_name: string; username: string } | null
@@ -114,7 +117,7 @@ function CircularProgress({ value, max, label }: { value: number; max: number; l
   )
 }
 
-type MemberDashboard = {name:string;username:string;minimum:number;emailVerified:boolean;bottles:number;goal:number}
+type MemberDashboard = {reseller:boolean;name:string;username:string;minimum:number;emailVerified:boolean;bottles:number;goal:number}
 
 export default function ResellerDashboard({member}:{member?:MemberDashboard}) {
   // MemberHome subscribes to native hashchange events.
@@ -124,7 +127,9 @@ export default function ResellerDashboard({member}:{member?:MemberDashboard}) {
     '/dashboard/reseller/genealogy':'#referrals',
     '/dashboard/reseller/affiliate-link':'#affiliate',
     '/dashboard/reseller/profile':'#settings',
-    '/dashboard/reseller/points':'#purchases',
+    '/dashboard/reseller/orders/history':'#purchases',
+    '/dashboard/reseller/digital-id':'#id',
+    '/dashboard/reseller/settings':'#settings',
     '/dashboard/reseller/orders#place-order':'#id',
   } as Record<string,string>)[path]??'#progress':path
   const {data:rewards,status:rewardStatus}=useSponsorRewards(!!member)
@@ -200,7 +205,7 @@ export default function ResellerDashboard({member}:{member?:MemberDashboard}) {
     return () => window.removeEventListener('keydown', handleShortcut)
   }, [])
 
-  const stats=member?{user:{full_name:member.name,username:member.username},package:null,wallet:null,rank:null,daily_inspiration:null}:legacyStats
+  const stats=member?{deliveredBottles:member.bottles,minimum:member.minimum,user:{full_name:member.name,username:member.username},package:null,wallet:null,rank:null,daily_inspiration:null}:legacyStats
   if(member&&!rewards)return rewardStatus
   if (!member&&loading) return (
     <div className="flex items-center justify-center py-24">
@@ -212,6 +217,11 @@ export default function ResellerDashboard({member}:{member?:MemberDashboard}) {
     <p className="text-center text-gray-400 text-sm py-20">Failed to load dashboard.</p>
   )
 
+  const reseller=!member||member.reseller
+  const unlocked=member&&member.bottles>=member.goal
+  const pricing=reseller
+    ?(stats.minimum>1?'₱219 each for smaller orders · ':'')+'₱199 each from '+stats.minimum+' bottles'
+    :unlocked?'₱219 per bottle':'₱249 per bottle · ₱219 from bottle '+(member.goal+1)
   const walletBal     = member?Number(rewards?.available):stats.wallet?.available_balance ?? 0
   const freshStart=stats.wallet?.earned_since_reset!=null
   const walletEarned=stats.wallet?.earned_since_reset??stats.wallet?.total_earned??0
@@ -529,23 +539,14 @@ export default function ResellerDashboard({member}:{member?:MemberDashboard}) {
       )}
 
       {member&&!member.emailVerified&&<a className="block rounded-xl bg-amber-50 p-4 text-sm font-semibold text-amber-950" href="#verification">Verify your email →</a>}
-      {member?<section className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-amber-300 bg-amber-50 p-5 text-[#0D1B3E]">
-        <div><h2 className="font-bold">Business Reseller</h2>
-        <p>{member.minimum>1?'₱219 each for smaller orders · ':''}₱199 each from {member.minimum} bottles</p></div>
-        <a className="rounded-xl bg-[#0D1B3E] px-5 py-3 font-semibold text-white" href="#id">Show Digital ID →</a>
-      </section>:
-      <div className={`${styles.orderPrompt} rounded-2xl border border-[#C9A84C]/40 bg-gradient-to-r from-[#fffaf0] to-white p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4 shadow-sm`}>
-        <div className="flex items-start gap-3">
-          <div className="w-11 h-11 rounded-xl bg-[#C9A84C]/15 flex items-center justify-center text-2xl flex-shrink-0">🛒</div>
-          <div>
-            <p className="text-base font-bold text-[#0D1B3E]">Need to order Hiroma products?</p>
-            <p className="text-sm leading-5 text-gray-600 mt-1">Choose pickup from a nearby Hiroma partner or request door-to-door delivery from Hiroma Main.</p>
-          </div>
+      <section className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-amber-300 bg-amber-50 p-5 text-[#0D1B3E]">
+        <div><h2 className="font-bold">{reseller?'Business Reseller':unlocked?'Loyalty Member':'Registered Member'}</h2>
+        <p>{pricing}</p></div>
+        <div className="flex flex-wrap gap-2">
+          {!member&&<Link href="/dashboard/reseller/orders#place-order" className="rounded-xl border border-amber-400 px-5 py-3 font-semibold">Place an Order →</Link>}
+          <Link className="rounded-xl bg-[#0D1B3E] px-5 py-3 font-semibold text-white" href={dashboardLink('/dashboard/reseller/digital-id')}>Show Digital ID →</Link>
         </div>
-        <Link href="/dashboard/reseller/orders#place-order" className="inline-flex min-h-11 items-center justify-center rounded-xl bg-[#C9A84C] px-5 py-2.5 text-sm font-bold text-white hover:bg-[#b8963e] transition-colors whitespace-nowrap">
-          Place an Order →
-        </Link>
-      </div>}
+      </section>
 
       {/* ── Top Stat Cards ── */}
       <div className={`grid grid-cols-2 md:grid-cols-4 gap-4 ${styles.statGrid}`}>
@@ -585,72 +586,23 @@ export default function ResellerDashboard({member}:{member?:MemberDashboard}) {
       {/* ── Middle Row ── */}
       <div className={`grid grid-cols-1 items-start gap-4 md:grid-cols-3 xl:grid-cols-3 ${styles.middleGrid}`}>
 
-        {member?<section className="rounded-2xl bg-[#0D1B3E] p-5 text-white">
-          <h2 className="font-semibold">Verified bottles</h2>
-          <p className="my-3 text-3xl font-bold">{member.bottles} / {member.goal}</p>
-          <progress className="w-full accent-amber-400" max={member.goal} value={member.bottles}/>
-          <p className="mt-3 text-sm">Reseller pricing is active. Reward availability is shown in My Wallet.</p>
-          <a href="#purchases" className="mt-4 block font-semibold text-amber-200">My Purchases →</a>
-        </section>:
-        <div className={`${styles.panel} ${styles.rankPanel} ${styles.rankCommandCard}`}>
-          <div className={styles.rankGlow} aria-hidden="true" />
-          <div className="relative z-[1] flex items-center justify-between gap-3">
-            <div>
-              <p className="text-[10px] font-semibold uppercase tracking-[0.18em] text-[#e5c66f]">Quarterly Growth Mission</p>
-              <p className="mt-1 text-base font-bold text-white">Rank Advancement</p>
-            </div>
-            <span className="rounded-full border border-white/15 bg-white/10 px-3 py-1 text-[10px] font-semibold text-white/80">{stats.rank?.quarter?.label || 'Current quarter'}</span>
-          </div>
-
-          <div className="relative z-[1] mt-5 grid grid-cols-[104px_1fr] items-center gap-4">
-            <div className={styles.rankProgressRing} style={{ '--rank-progress': `${progressPct * 3.6}deg` } as React.CSSProperties}>
-              <div>
-                <strong>{progressPct}%</strong>
-                <span>complete</span>
-              </div>
-            </div>
-            <div className="min-w-0">
-              <p className="text-[10px] uppercase tracking-wide text-white/45">Current Rank</p>
-              <div className="mt-1 flex items-center gap-2">
-                <span className="text-2xl" aria-hidden="true">🏅</span>
-                <p className="truncate text-2xl font-extrabold text-white">{titleCase(currentRankObj ? currentRankObj.name : (stats.package?.name || 'Base'))}</p>
-              </div>
-              {nextRank ? (
-                <p className="mt-2 text-xs leading-5 text-white/65">Next milestone: <strong className="text-[#f2d57e]">{titleCase(nextRank.name)}</strong> · {puToNext} PU remaining</p>
-              ) : (
-                <p className="mt-2 text-xs font-semibold text-[#f2d57e]">Top quarterly rank achieved 🎉</p>
-              )}
-            </div>
-          </div>
-
-          <div className="relative z-[1] mt-5 grid grid-cols-2 gap-2">
-            <div className={styles.rankMetric}><span>Personal PU</span><strong>{totalPU}</strong></div>
-            <div className={styles.rankMetric}><span>Days Left</span><strong>{quarterDaysLeft ?? '—'}</strong></div>
-          </div>
-
-          <div className="relative z-[1] mt-4">
-            <div className="flex items-center justify-between text-[10px] text-white/55">
-              <span>{totalPU} PU earned</span>
-              <span>{nextRank ? `${nextRank.required_pu} PU goal` : 'Goal completed'}</span>
-            </div>
-            <div className="mt-2 h-2 overflow-hidden rounded-full bg-white/10">
-              <div className={styles.rankGoldProgress} style={{ width: `${progressPct}%` }} />
-            </div>
-          </div>
-
-          <div className="relative z-[1] mt-5 flex flex-col gap-3 sm:flex-row sm:items-center">
-            <div className="min-w-0 flex-1 text-xs leading-5 text-white/65">
-              {nextRank ? <><strong className="text-white">Earn {puToNext} more Personal PU</strong> to reach {titleCase(nextRank.name)}. Product quantity depends on each product&apos;s PU value.</> : <>Maintain eligible purchases for the next quarterly season.</>}
-            </div>
-            <Link href="/dashboard/reseller/orders#place-order" className={styles.rankShopButton}>Shop to Advance →</Link>
-          </div>
-
-          <Link href="/dashboard/reseller/rank-advancement" className="relative z-[1] mt-4 block border-t border-white/10 pt-3 text-center text-[11px] font-semibold text-[#e5c66f] hover:text-white">View complete rank journey and rules →</Link>
-        </div>}
+        <section className="rounded-2xl bg-[#0D1B3E] p-5 text-white">
+          <h2 className="font-semibold">{member?'Verified bottles':'Delivered bottles'}</h2>
+          <p className="my-3 text-3xl font-bold">{stats.deliveredBottles}{member&&' / '+member.goal}</p>
+          {member&&<ol aria-label="Bottle stamps" className="mb-3 flex gap-2">
+            {Array.from({length:member.goal},(_,i)=><li key={i} aria-label={`Bottle ${i+1} ${i<member.bottles?'verified':'remaining'}`}
+              className={'flex-1 rounded-lg border py-2 text-center text-sm font-bold '+(i<member.bottles?'border-amber-200 bg-amber-200 text-slate-900':'border-white/25 text-white/70')}>
+              {i<member.bottles?'✓':i+1}
+            </li>)}
+          </ol>}
+          <p className="mt-3 text-sm">{reseller?'Reseller pricing is active.':unlocked?'Loyalty pricing is active.':(member.goal-member.bottles)+' more to unlock ₱219 pricing.'} Reward availability is shown in My Wallet.</p>
+          <Link href={dashboardLink('/dashboard/reseller/orders/history')} className="mt-4 block font-semibold text-amber-200">My Purchases →</Link>
+        </section>
 
         {/* Team Overview */}
         <section className={`rounded-2xl border bg-white p-5 ${styles.panel}`}>
           <h2 className="font-semibold">My Referrals</h2>
+          <ReferralProgress member={!!member}/>
           <p className="mt-4 text-sm">{rewards?.directs??"—"} direct registrations</p>
           <Link href={dashboardLink('/dashboard/reseller/genealogy')} className="mt-5 block rounded-xl bg-[#0d2046] p-3 text-center text-sm font-semibold text-white">View referrals →</Link>
         </section>
@@ -664,11 +616,11 @@ export default function ResellerDashboard({member}:{member?:MemberDashboard}) {
             <div className="grid grid-cols-3 gap-2">
               {[
                 { label: 'Earnings Wallet',    href: '/dashboard/reseller/wallet',    icon: '💸', color: '#C9A84C' },
-                { label: member?'Digital ID':'Place Order', href: '/dashboard/reseller/orders#place-order', icon: '🛒', color: '#2563eb' },
+                { label: 'Digital ID', href: '/dashboard/reseller/digital-id', icon: '🆔', color: '#2563eb' },
                 { label: 'My Referrals', href: '/dashboard/reseller/genealogy', icon: '👥', color: '#1a7a4a' },
-                { label: member?'My Purchases':'Points',    href: '/dashboard/reseller/points',    icon: '⭐', color: '#9a6f1e' },
+                { label: 'My Purchases',    href: '/dashboard/reseller/orders/history',    icon: '⭐', color: '#9a6f1e' },
           { label: 'My Affiliate Link', href: '/dashboard/reseller/affiliate-link', icon: '🔗', color: '#8b5cf6' },
-                { label: member?'Settings':'Profile',   href: '/dashboard/reseller/profile',   icon: '👤', color: '#6b7280' },
+                { label: 'Settings',   href: '/dashboard/reseller/settings',   icon: '👤', color: '#6b7280' },
               ].map((q) => (
                 <Link key={q.href} href={dashboardLink(q.href)}
                   className="flex min-h-[68px] flex-col items-center justify-center gap-1.5 rounded-xl border border-transparent p-2 transition-all hover:border-[#0D1B3E]/5 hover:bg-[#f8f9fc] group">
@@ -754,6 +706,63 @@ export default function ResellerDashboard({member}:{member?:MemberDashboard}) {
           )}
         </div>
       </div>
+
+      {!member&&
+        <div className={`${styles.panel} ${styles.rankPanel} ${styles.rankCommandCard}`}>
+          <div className={styles.rankGlow} aria-hidden="true" />
+          <div className="relative z-[1] flex items-center justify-between gap-3">
+            <div>
+              <p className="text-[10px] font-semibold uppercase tracking-[0.18em] text-[#e5c66f]">Quarterly Growth Mission</p>
+              <p className="mt-1 text-base font-bold text-white">Rank Advancement</p>
+            </div>
+            <span className="rounded-full border border-white/15 bg-white/10 px-3 py-1 text-[10px] font-semibold text-white/80">{stats.rank?.quarter?.label || 'Current quarter'}</span>
+          </div>
+
+          <div className="relative z-[1] mt-5 grid grid-cols-[104px_1fr] items-center gap-4">
+            <div className={styles.rankProgressRing} style={{ '--rank-progress': `${progressPct * 3.6}deg` } as React.CSSProperties}>
+              <div>
+                <strong>{progressPct}%</strong>
+                <span>complete</span>
+              </div>
+            </div>
+            <div className="min-w-0">
+              <p className="text-[10px] uppercase tracking-wide text-white/45">Current Rank</p>
+              <div className="mt-1 flex items-center gap-2">
+                <span className="text-2xl" aria-hidden="true">🏅</span>
+                <p className="truncate text-2xl font-extrabold text-white">{titleCase(currentRankObj ? currentRankObj.name : (stats.package?.name || 'Base'))}</p>
+              </div>
+              {nextRank ? (
+                <p className="mt-2 text-xs leading-5 text-white/65">Next milestone: <strong className="text-[#f2d57e]">{titleCase(nextRank.name)}</strong> · {puToNext} PU remaining</p>
+              ) : (
+                <p className="mt-2 text-xs font-semibold text-[#f2d57e]">Top quarterly rank achieved 🎉</p>
+              )}
+            </div>
+          </div>
+
+          <div className="relative z-[1] mt-5 grid grid-cols-2 gap-2">
+            <div className={styles.rankMetric}><span>Personal PU</span><strong>{totalPU}</strong></div>
+            <div className={styles.rankMetric}><span>Days Left</span><strong>{quarterDaysLeft ?? '—'}</strong></div>
+          </div>
+
+          <div className="relative z-[1] mt-4">
+            <div className="flex items-center justify-between text-[10px] text-white/55">
+              <span>{totalPU} PU earned</span>
+              <span>{nextRank ? `${nextRank.required_pu} PU goal` : 'Goal completed'}</span>
+            </div>
+            <div className="mt-2 h-2 overflow-hidden rounded-full bg-white/10">
+              <div className={styles.rankGoldProgress} style={{ width: `${progressPct}%` }} />
+            </div>
+          </div>
+
+          <div className="relative z-[1] mt-5 flex flex-col gap-3 sm:flex-row sm:items-center">
+            <div className="min-w-0 flex-1 text-xs leading-5 text-white/65">
+              {nextRank ? <><strong className="text-white">Earn {puToNext} more Personal PU</strong> to reach {titleCase(nextRank.name)}. Product quantity depends on each product&apos;s PU value.</> : <>Maintain eligible purchases for the next quarterly season.</>}
+            </div>
+            <Link href="/dashboard/reseller/orders#place-order" className={styles.rankShopButton}>Shop to Advance →</Link>
+          </div>
+
+          <Link href="/dashboard/reseller/rank-advancement" className="relative z-[1] mt-4 block border-t border-white/10 pt-3 text-center text-[11px] font-semibold text-[#e5c66f] hover:text-white">View complete rank journey and rules →</Link>
+        </div>}
 
       </div>
     </>

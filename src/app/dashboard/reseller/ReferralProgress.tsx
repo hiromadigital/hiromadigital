@@ -4,7 +4,7 @@ import styles from './MemberCards.module.css'
 
 type Group={stage:number;members:number}
 
-export default function ReferralProgress({details=false}:{details?:boolean}){
+export default function ReferralProgress({details=false,member=true}:{details?:boolean;member?:boolean}){
   const [counts,setCounts]=useState<number[]>()
   const [failed,setFailed]=useState(false)
   const [retry,setRetry]=useState(0)
@@ -57,7 +57,7 @@ export default function ReferralProgress({details=false}:{details?:boolean}){
     </>
   )
   const skin=styles.surface+' '+styles.balance+' '+styles.violet
-  if(!details)return failed?<div className={skin}>{panel}</div>:<a href="#referrals" className={skin}>{panel}</a>
+  if(!details)return failed?<div className={skin}>{panel}</div>:<a href={member?'#referrals':'/dashboard/reseller/genealogy'} className={skin}>{panel}</a>
   return <section className="space-y-4">
     <div className={skin}>{panel}</div>
     <div className="rounded-2xl bg-white p-5 shadow-sm">

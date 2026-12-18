@@ -42,7 +42,7 @@ function useReport<T>(query:string){
 }
 
 export function useSponsorRewards(member=false){
-  return useReport<Summary>(member?'reseller':'legacy')
+  return useReport<Summary>(member?'dashboard':'legacy')
 }
 
 function Pages({page,total,go}:{page:number;total:number;go:(n:number)=>void}){

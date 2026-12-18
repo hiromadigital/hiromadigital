@@ -1,10 +1,17 @@
 'use client'
 
-import { useState, useEffect, useRef } from 'react'
+import { useState, useEffect, useRef, useSyncExternalStore } from 'react'
 import { MembershipContext } from './MembershipContext'
 import Activation,{type Progress} from './Activation'
 import InviteBanner from './InviteBanner'
 import MemberHome from './MemberHome'
+import {MemberBell,useMemberAlerts} from './MemberAlerts'
+import {accountMenu,memberSection} from './navigation'
+
+function watchHash(fn:()=>void){
+  window.addEventListener('hashchange',fn)
+  return ()=>window.removeEventListener('hashchange',fn)
+}
 import Link from 'next/link'
 import Image from 'next/image'
 import { usePathname, useRouter } from 'next/navigation'
@@ -17,53 +24,15 @@ import { Orientation } from './Guide'
 
 type ThemeName = 'default' | 'modern' | 'testing'
 
-const navItems = [
-  {
-    section: 'Main',
-    items: [
-      { label: 'Dashboard',     href: '/dashboard/reseller', icon: '📊' },
-      { label: 'How It Works', href: '/dashboard/reseller/how-it-works', icon: '▶' },
-    ],
-  },
-  {
-    section: 'My Network',
-    items: [
-      { label: 'My Affiliate Link', href: '/dashboard/reseller/affiliate-link', icon: '🔗' },
-      { label: 'My Referrals',    href: '/dashboard/reseller/genealogy', icon: '👥' },
-      { label: 'Rank Advancement', href: '/dashboard/reseller/rank-advancement', icon: '♙' },
-    ],
-  },
-  {
-    section: 'Earnings',
-    items: [
-      { label: 'Earnings Wallet',         href: '/dashboard/reseller/wallet', icon: '💰' },
-      { label: 'Payouts',        href: '/dashboard/reseller/payouts', icon: '💸' },
-      { label: 'Payment Method', href: '/dashboard/reseller/payment-methods', icon: '💳' },
-    ],
-  },
-  {
-    section: 'Orders',
-    items: [
-      { label: 'Shop / Place Order', href: '/dashboard/reseller/orders#place-order', icon: '🛒' },
-    ],
-  },
-  {
-    section: 'Account',
-    items: [
-      { label: 'Digital ID', href: '/dashboard/reseller/digital-id', icon: String.fromCodePoint(0x1F194) },
-    ],
-  },
-  {
-    section: 'Resources',
-    items: [
-      { label: 'Daily Inspiration', href: '/dashboard/reseller/daily-inspiration', icon: String.fromCodePoint(0x1F31E) },
-      { label: 'Ask Hiro', href: '/dashboard/reseller/hiro', icon: String.fromCodePoint(0x2728) },
-      { label: 'Support Center', href: '/dashboard/reseller/support-center', icon: String.fromCodePoint(0x1F6DF) },
-      { label: 'Marketing Center', href: '/dashboard/reseller/marketing-center', icon: String.fromCodePoint(0x1F4E3) },
-      { label: 'Learning Center', href: '/dashboard/reseller/learning-center', icon: String.fromCodePoint(0x1F393) },
-    ],
-  },
-]
+const navItems = [...accountMenu(false),{section:'More tools',items:[
+  {label:'Rank Advancement',href:'/dashboard/reseller/rank-advancement',icon:'♙'},
+  {label:'Payouts',href:'/dashboard/reseller/payouts',icon:'💸'},
+  {label:'Payment Method',href:'/dashboard/reseller/payment-methods',icon:'💳'},
+  {label:'Daily Inspiration',href:'/dashboard/reseller/daily-inspiration',icon:'🌞'},
+  {label:'Ask Hiro',href:'/dashboard/reseller/hiro',icon:'✨'},
+  {label:'Marketing Center',href:'/dashboard/reseller/marketing-center',icon:'📣'},
+  {label:'Learning Center',href:'/dashboard/reseller/learning-center',icon:'🎓'},
+]}]
 
 const memberNav = [{section:'Membership',items:[
   {label:'My progress',href:'/dashboard/reseller',icon:'◈'},
@@ -74,6 +43,7 @@ const memberNav = [{section:'Membership',items:[
 ]}]
 
 function Sidebar({
+  memberPage,preview,
   limited,
   user,
   pathname,
@@ -84,6 +54,8 @@ function Sidebar({
   onThemeChange,
   onThemesToggle,
 }: {
+  memberPage?:string
+  preview?:boolean
   limited:boolean
   user: { full_name: string; username: string; referral_link?:string|null; profile_photo?: string | null; guide_enabled?: boolean } | null
   pathname: string
@@ -95,7 +67,10 @@ function Sidebar({
   onThemesToggle: () => void
 }) {
   const [themeMenuOpen, setThemeMenuOpen] = useState(false)
+  const NavLink=memberPage?'a':Link
   const isActive = (href: string) => {
+    if(memberPage)return href==='#'+memberPage
+    if(href.endsWith('#place-order'))return pathname===href.split('#')[0]
     if (href === '/dashboard/reseller') return pathname === href
     return pathname.startsWith(href)
   }
@@ -120,7 +95,7 @@ function Sidebar({
         className={`${styles.sidebarNav} scrollbar-hide min-h-0 flex-1 touch-pan-y overflow-y-auto overscroll-contain py-3 px-3`}
         style={{ scrollbarWidth: 'none', msOverflowStyle: 'none', WebkitOverflowScrolling: 'touch' }}
       >
-        {(limited?memberNav:navItems).map((group) => (
+        {(memberPage?accountMenu(true,preview):limited?memberNav:navItems).map((group) => (
           <div key={group.section} className="mb-3">
             <p className="text-white/30 text-xs font-medium tracking-widest uppercase px-2 py-1">
               {group.section}
@@ -128,7 +103,7 @@ function Sidebar({
             {group.items.filter((item) => item.label !== 'Order History' &&
               (item.href !== '/dashboard/reseller/affiliate-link' || user?.referral_link) &&
               (item.href !== '/dashboard/reseller/how-it-works' || user?.guide_enabled)).map((item) => (
-              <Link
+              <NavLink
                 key={`${group.section}-${item.label}`}
                 href={item.href}
                 onClick={onClose}
@@ -142,14 +117,13 @@ function Sidebar({
                   {item.icon}
                 </span>
                 <span className="flex-1">{item.label}</span>
-              </Link>
+              </NavLink>
             ))}
           </div>
         ))}
       </nav>
 
-      {/* Display preference */}
-      <div className="relative px-3 pb-2 flex-shrink-0">
+      {!memberPage&&<div className="relative px-3 pb-2 flex-shrink-0">
         <button
           type="button"
           onClick={() => setThemeMenuOpen((open) => !open)}
@@ -225,7 +199,7 @@ function Sidebar({
             </div>
           </>
         )}
-      </div>
+      </div>}
 
       {/* User Footer */}
       <div className={`${styles.sidebarUser} px-3 py-3 border-t border-white/5 bg-[#010521] flex-shrink-0`}>
@@ -332,7 +306,11 @@ export default function ResellerLayout({ children }: { children: React.ReactNode
     if (!nextEnabled) handleThemeChange('default')
   }
 
-  const themedDashboard = theme !== 'default'
+  const membership=user?.activation?.v3
+  const hash=useSyncExternalStore(watchHash,()=>location.hash.slice(1),()=> 'progress')
+  const section=membership?memberSection(hash,!!membership.preview):undefined
+  const alerts=useMemberAlerts(!!membership&&!membership.preview,section?.id==='notifications')
+  const themedDashboard = !membership&&theme !== 'default'
 
   const [loadError,setLoadError]=useState(false)
   const pending=!!user?.activation && !user.activation.activated_at
@@ -364,22 +342,22 @@ export default function ResellerLayout({ children }: { children: React.ReactNode
     router.push('/login')
   }
 
-  const currentLabel =
+  const currentLabel = section?.label ||
     navItems
       .flatMap((g) => g.items)
       .find((i) =>
         i.href === '/dashboard/reseller'
           ? pathname === i.href
-          : pathname.startsWith(i.href)
+          : pathname===i.href.split('#')[0]
       )?.label || (pathname === '/dashboard/reseller/notifications' ? 'Notifications' : 'Dashboard')
 
 
 
-  if(user?.activation?.v3) return <MemberHome name={user.full_name} mobile={user.mobile??''} username={user.username} progress={user.activation} logout={handleLogout}/>
+
 
   return (
     <div
-      className={`${styles.shell} ${themedDashboard ? styles.dark : ''} ${theme === 'testing' ? styles.testing : ''}`}
+      className={`${styles.shell} ${themedDashboard ? styles.dark : ''} ${!membership&&theme === 'testing' ? styles.testing : ''}`}
       data-reseller-theme={theme}
       style={{
         display: 'flex',
@@ -413,7 +391,7 @@ export default function ResellerLayout({ children }: { children: React.ReactNode
 
       {/* Desktop Sidebar */}
       <div className="hidden md:block flex-shrink-0">
-        <Sidebar limited={limited}
+        <Sidebar limited={limited} memberPage={section?.id} preview={membership?.preview}
           user={user}
           pathname={pathname}
           onClose={() => {}}
@@ -433,7 +411,7 @@ export default function ResellerLayout({ children }: { children: React.ReactNode
             onClick={() => setSidebarOpen(false)}
           />
           <div ref={drawerRef} id="reseller-navigation" role="dialog" aria-modal="true" aria-label="Account navigation" className="fixed inset-y-0 left-0 z-30 max-h-[100dvh] overflow-hidden md:hidden">
-            <Sidebar limited={limited}
+            <Sidebar limited={limited} memberPage={section?.id} preview={membership?.preview}
               user={user}
               pathname={pathname}
               onClose={() => setSidebarOpen(false)}
@@ -470,14 +448,15 @@ export default function ResellerLayout({ children }: { children: React.ReactNode
                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 6h16M4 12h16M4 18h16" />
               </svg>
             </button>
-            <span className="truncate text-sm font-medium text-white/80">{showProgress?'My progress':currentLabel}</span>
+            <span className="truncate text-sm font-medium text-white/80">{!membership&&showProgress?'My progress':currentLabel}</span>
           </div>
 
           <div className="flex shrink-0 items-center gap-1 sm:gap-3">
-            <NotificationBell userId={user?.id} role="reseller" />
+            {membership?(!membership.preview&&<MemberBell alerts={alerts} close={()=>setSidebarOpen(false)}/>):<NotificationBell userId={user?.id} role="reseller" />}
             <span className="hidden sm:inline-flex bg-[#C9A84C]/20 text-[#C9A84C] text-xs font-semibold px-3 py-1 rounded-full border border-[#C9A84C]/30 tracking-wide">
-              {limited?'MEMBER':'RESELLER'}
+              {membership?.tier==='reseller'?'RESELLER':limited?'MEMBER':'RESELLER'}
             </span>
+            {membership?<a href="#id" className="rounded-lg border border-white/20 px-2 py-2 text-xs text-white">Digital ID</a>:
             <div className="relative">
               <button
                 aria-label="Open profile menu"
@@ -524,20 +503,22 @@ export default function ResellerLayout({ children }: { children: React.ReactNode
                   </div>
                 </>
               )}
-            </div>
+            </div>}
           </div>
         </header>
 
         {/* Page Content */}
         <main className={styles.pageContent}>
-          {user?.activation && pathname === '/dashboard/reseller/orders' && (
+          {!membership && user?.activation && pathname === '/dashboard/reseller/orders' && (
             <div className="mx-auto mb-4 max-w-6xl">
               <Link className="text-sm font-semibold text-blue-700" href="/dashboard/reseller/orders/history">View purchase history →</Link>
             </div>
           )}
           {user?.referral_link&&pathname==='/dashboard/reseller'&&<InviteBanner key={user.referral_link} link={user.referral_link}/>}
           {user?.referral_link&&pathname==='/dashboard/reseller/digital-id'&&<div className="mx-auto mb-3 max-w-3xl rounded-xl bg-blue-50 p-3 text-sm text-blue-950">Use your Digital ID for purchases. <Link href="/dashboard/reseller/affiliate-link" className="font-bold underline">Open registration QR to invite members →</Link></div>}
-            {!user && loadError ? <button onClick={()=>window.location.reload()}>Unable to load your membership. Retry</button> : !user ? <p role="status">Loading your membership…</p> : showProgress && user.activation
+            {!user && loadError ? <button onClick={()=>window.location.reload()}>Unable to load your membership. Retry</button> : !user ? <p role="status">Loading your membership…</p> : section&&user.activation?.v3?
+            <MemberHome key={user.id} section={section} alerts={alerts} name={user.full_name} mobile={user.mobile??''} username={user.username} progress={user.activation} logout={handleLogout}/>
+            : showProgress && user.activation
             ? <Activation name={user.full_name} progress={user.activation}/> : <MembershipContext.Provider value={user.activation ?? null}>{children}</MembershipContext.Provider>}
         </main>
       </div>
