@@ -16,6 +16,8 @@ import AffiliateCard from './AffiliateCard'
 import {outlets,validSelection,type Stock,type PreviewOrder} from '@/app/lib/v3Shop'
 import PaymentEvidence from './PaymentEvidence'
 import dynamic from 'next/dynamic'
+import resellerStyles from './reseller-theme.module.css'
+const ResellerDashboard=dynamic(()=>import('./ResellerDashboard'))
 import {MembershipContext} from './MembershipContext'
 const MemberCard = dynamic(()=>import('./digital-id/MemberCard'))
 const icons:Record<string,string> = {
@@ -207,7 +209,11 @@ export default function MemberHome({name,mobile,username,progress,logout}:{name:
         </div>)}
       </nav>
       <div className="min-w-0 flex-1 p-4 sm:p-8">
-        {page==='id'?<MembershipContext.Provider value={progress}><MemberCard/></MembershipContext.Provider>:page==='progress'?(preview?<Activation username={username} name={name} progress={progress}/>:<EnrollmentProgress name={name} username={username} progress={{...progress,v3:v}}/>):<div className="mx-auto max-w-4xl space-y-5">
+        {page==='id'?<MembershipContext.Provider value={progress}><MemberCard/></MembershipContext.Provider>:page==='progress'&&!preview&&v.tier==='reseller'?(
+          <div className={resellerStyles.shell}>
+            <ResellerDashboard key={username} member={{username,name,minimum:v.minimum!,emailVerified:!!v.emailVerified,bottles:progress.bottles,goal:progress.goal}}/>
+          </div>
+        ):page==='progress'?(preview?<Activation username={username} name={name} progress={progress}/>:<EnrollmentProgress name={name} username={username} progress={{...progress,v3:v}}/>):<div className="mx-auto max-w-4xl space-y-5">
           <p className="text-xs font-semibold uppercase tracking-widest text-slate-500">{preview?'V3 local preview':'HIROMA DIGITAL'}</p><UsernameBadge username={username}/>
           <h1 className="text-2xl font-bold">{title}</h1>
           {!preview&&page==='verification'&&<Verification onVerified={()=>setVerifiedUser(username)}/>}

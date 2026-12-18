@@ -6,7 +6,7 @@ import {memberOrigin,previewOrigin} from '@/app/lib/v3Stage'
 
 export async function GET(req:Request){
   const view=new URL(req.url).searchParams.get('view')
-  if(view==='credits'||view==='directs'||view==='legacy'){
+  if(view==='credits'||view==='directs'||view==='legacy'||view==='reseller'){
     if(!memberOrigin())return new Response(null,{status:403})
     const sponsor=await getCurrentUser()
     if(!sponsor||sponsor.role!=='reseller'||sponsor.is_staff||sponsor.actor_id||sponsor.is_admin_delegate)
@@ -20,6 +20,14 @@ export async function GET(req:Request){
         return new Response(null,{status:400})
       const [row]=await prisma.$queryRaw<{report:object}[]>(referralReport(sponsor.id,page,search,buyer,view==='credits'))
       return Response.json(row.report,{headers:{'Cache-Control':'private, no-store'}})
+    }
+    if(view==='reseller'){
+      const [row]=await prisma.$queryRaw<object[]>`
+        SELECT totals.*,b.pending::text,b.available::text FROM (${sponsorRewards(sponsor.id)}) totals
+        CROSS JOIN v3_member_balances b JOIN v3_memberships m ON m.user_id=b.user_id
+        WHERE b.user_id=${sponsor.id} AND m.approved_tier='reseller' AND m.approved_at<=now()`
+      if(!row)return new Response(null,{status:403})
+      return Response.json(row,{headers:{'Cache-Control':'private, no-store'}})
     }
     if(sponsor.id.startsWith('v3_'))return new Response(null,{status:403})
     const [summary]=await prisma.$queryRaw<object[]>(sponsorRewards(sponsor.id))

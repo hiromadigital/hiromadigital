@@ -6,7 +6,7 @@ import styles from './MemberCards.module.css'
 type Direct={username:string;full_name:string;verified_at:string;approved_tier:string|null;verified_bottles:number;bottles:number;earned:number}
 type Sale={username:string;full_name:string;product:string;price:number;outlet:string;channel:string;nationwide_pool:number;available:boolean;settled_at:string;units:number;affiliate:number;sponsor_override:number}
 type Report={registered:number;bottles:number;earned:number;total:number;rows:Direct[]}
-type Summary={earned:string;directs:number;affiliate:number;override:number;recent:{created_at:string;type:string;source_user:{username:string};amount:number;units:number}[]}
+type Summary={pending?:string;available?:string;earned:string;directs:number;affiliate:number;override:number;recent:{created_at:string;type:string;source_user:{username:string};amount:number;units:number}[]}
 
 const money=(n:number)=>n.toLocaleString('en-PH',{style:'currency',currency:'PHP'})
 const date=(s:string)=>new Date(s).toLocaleString('en-PH',{timeZone:'Asia/Manila',dateStyle:'medium',timeStyle:'short'})
@@ -41,8 +41,8 @@ function useReport<T>(query:string){
   return {data:current?.data,status}
 }
 
-export function useSponsorRewards(){
-  return useReport<Summary>('legacy')
+export function useSponsorRewards(member=false){
+  return useReport<Summary>(member?'reseller':'legacy')
 }
 
 function Pages({page,total,go}:{page:number;total:number;go:(n:number)=>void}){
