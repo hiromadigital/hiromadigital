@@ -12,8 +12,8 @@ export function posTerms(count:number){
   return {price:count<5?proposedPrices.retail:proposedPrices.loyalty,limit:count<5?5-count:10}
 }
 
-export function resellerTerms(minimum:number){
-  return {price:proposedPrices.reseller,minimum,limit:10}
+export function resellerTerms(minimum:number,quantity=1){
+  return {price:quantity<minimum?proposedPrices.loyalty:proposedPrices.reseller,minimum,limit:10}
 }
 
 export type PosQuote={

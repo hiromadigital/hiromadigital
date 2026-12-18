@@ -1,3 +1,4 @@
+import {resellerMinimum} from '@/app/lib/resellerMinimum'
 import { NextResponse } from 'next/server'
 import { getCurrentUser } from '@/app/lib/auth'
 import prisma from '@/app/lib/prisma'
@@ -256,6 +257,7 @@ export async function POST(req: Request) {
       location: owner,
       open_shift: openShift,
       blocking_shift: blockingShift,
+      minimum:await resellerMinimum(prisma),
       catalog: inventory.map((row) => ({
         product_id: row.product_id,
         barcode: row.product.barcode,

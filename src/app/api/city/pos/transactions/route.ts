@@ -1,3 +1,4 @@
+import {bottlePrice} from '@/app/lib/bottlePrice'
 import {bottleCount,resellerMinimum} from '@/app/lib/resellerMinimum'
 import {StarterUnavailable,starterPricing} from '@/app/lib/starterPricing'
 import { randomUUID as newOrderId } from 'node:crypto'
@@ -494,15 +495,12 @@ export async function POST(req: NextRequest) {
           },
         })
         if (products.length !== items.length) throw new Error('POS_PRODUCT_INVALID')
-        if(customerType==='member'&&!pending){
-          const count=bottleCount(items,products)
-          const minimum=await resellerMinimum(tx)
-          if(count>0&&count<minimum)throw Error('MIN_BOTTLES_'+minimum)
-        }
+        const count=bottleCount(items,products)
+        const minimum=customerType==='member'&&!pending?await resellerMinimum(tx):1
         const productMap = new Map(products.map((product) => [product.id, product]))
         const orderItems = items.map((item) => {
           const product = productMap.get(item.product_id)!
-          const unitPrice = Number(customerType === 'member' && !pending ? product.reseller_price : product.price)
+          const unitPrice = Number(customerType === 'member' && !pending ? bottlePrice(product.type,Number(product.reseller_price),count,minimum) : product.price)
           const unitCost = Number(owner?.distributor_profile?.dist_level === 'branch' ? product.branch_price : product.city_price || product.cost_price)
           if (!Number.isFinite(unitPrice) || unitPrice < 0 || !Number.isFinite(unitCost) || unitCost < 0) throw new Error('POS_PRICE_INVALID')
           return {
@@ -735,7 +733,6 @@ export async function POST(req: NextRequest) {
     if(error instanceof LoadConflict) return NextResponse.json({error:error.message},{status:409})
     console.error('[POS FINALIZE]', error)
     const code = error instanceof Error ? error.message : ''
-    if(/^MIN_BOTTLES_\d+$/.test(code))return NextResponse.json({error:`Reseller minimum is ${code.split('_')[2]} bottles.`},{status:409})
     if (code === 'POS_REPLAY' || (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2002')) {
       const receipt = await receiptFor(
         submittedClientTransactionId,

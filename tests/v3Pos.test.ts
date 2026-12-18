@@ -18,5 +18,16 @@ test('fifth bottle stays at retail and the next starts loyalty pricing',()=>{
 })
 
 test('approved reseller receipt uses the configured minimum and existing ten-unit cap',()=>{
- assert.deepEqual(resellerTerms(3),{price:199,minimum:3,limit:10})
+ assert.equal(resellerTerms(3,1).price,219)
+ assert.equal(resellerTerms(3,2).price,219)
+ assert.equal(resellerTerms(4,3).price,219)
+ assert.deepEqual(resellerTerms(3,3),{price:199,minimum:3,limit:10})
+})
+
+import {bottlePrice} from '../src/app/lib/bottlePrice'
+test('reseller volume pricing only changes eligible physical bottles',()=>{
+ assert.equal(bottlePrice('physical',199,2,3),219)
+ assert.equal(bottlePrice('physical',199,3,3),199)
+ assert.equal(bottlePrice('physical',249,1,3),249)
+ assert.equal(bottlePrice('digital',199,1,3),199)
 })

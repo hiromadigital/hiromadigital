@@ -1,4 +1,5 @@
 'use client'
+import {bottlePrice} from '@/app/lib/bottlePrice'
 import {startMemberScanner,readIdPhoto} from '../startMemberScanner'
 import {resolveMember} from '../resolveMember'
 import Checkout from '../loyalty-pos/Checkout'
@@ -507,7 +508,9 @@ function CreateResellerOrderModal({ onClose, onSuccess }: { onClose: () => void;
     })
   }
 
-  const total = cart.reduce((s, c) => s + c.product.price * c.quantity, 0)
+  const bottleCount=cart.reduce((n,c)=>n+(c.product.type==='physical'?c.quantity:0),0)
+  const priceFor=(p:{type:string;price:number})=>bottlePrice(p.type,p.price,bottleCount,customerType==='member'&&!activationPending?minimum:1)
+  const total = cart.reduce((s, c) => s + priceFor(c.product) * c.quantity, 0)
   const wallet = customerType==='member' && selectedResellerId && activationPending ? load : null
   const charge = rate*cart.reduce((s,c)=>s+c.quantity,0)
   const short = wallet!==null && charge>wallet
@@ -524,9 +527,6 @@ function CreateResellerOrderModal({ onClose, onSuccess }: { onClose: () => void;
     if (!customerType) { setError('Choose whether the customer is a reseller/member or non-member.'); return }
     if (customerType === 'member' && !selectedResellerId) { setError('Scan or select the reseller before creating the order.'); return }
     if (cart.length === 0)   { setError('Add at least one item.'); return }
-    if(customerType==='member'&&!activationPending&&cart.reduce((sum,i)=>sum+i.quantity,0)<minimum){
-      setError(`Reseller minimum is ${minimum} bottles.`);return
-    }
     if (!hasSufficientPayment) {
       setError('Enter cash received equal to or greater than the order total.')
       return
@@ -697,7 +697,7 @@ function CreateResellerOrderModal({ onClose, onSuccess }: { onClose: () => void;
               <p className="text-xs font-semibold leading-5 text-[#8a641b]">
                 Customer: {customerType === 'member' ? selectedResellerId ? `Verified member · ${selectedResellerName}` : 'Member identification required' : 'Non-member'} · Pricing: {customerType === 'member' && !activationPending ? 'Reseller Price' : 'SRP'}
               </p>
-              {customerType==='member'&&selectedResellerId&&!activationPending&&<p className="text-sm font-semibold">Minimum {minimum} bottles per reseller order</p>}
+              {customerType==='member'&&selectedResellerId&&!activationPending&&<p className="text-sm font-semibold">₱199 each from {minimum} bottles{minimum>1?" · ₱219 each for smaller orders":""}</p>}
               {(customerType === 'non_member' || selectedResellerId) && <input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search products..."
                 className="min-h-12 w-full rounded-lg border border-[#0D1B3E]/15 bg-[#F0F2F8] px-4 py-3 text-base text-[#0D1B3E] outline-none placeholder:text-gray-500 focus:border-[#C9A84C]" />
               }
@@ -714,7 +714,7 @@ function CreateResellerOrderModal({ onClose, onSuccess }: { onClose: () => void;
                       <p className="text-sm font-semibold text-[#0D1B3E]">{product.name}</p>
                       <div className="flex items-center gap-2 mt-0.5">
                         <span className={`rounded px-2 py-1 text-xs ${product.type === 'physical' ? 'bg-[#eef0f8] text-[#0D1B3E]' : 'bg-[#f0f7ff] text-[#2563eb]'}`}>{product.type}</span>
-                        <span className="text-sm text-gray-600">₱{Number(product.price).toLocaleString()}</span>
+                        <span className="text-sm text-gray-600">₱{priceFor(product).toLocaleString()}</span>
                         <span className="text-sm text-gray-500">· {product.available_quantity} in stock</span>
                       </div>
                     </div>
@@ -731,7 +731,7 @@ function CreateResellerOrderModal({ onClose, onSuccess }: { onClose: () => void;
               {cart.length === 0 ? <p className="pt-5 text-center text-sm text-gray-500">No items yet</p> : (
                 cart.map((c) => (
                   <div key={c.product.id} className="rounded-xl border border-[#0D1B3E]/8 bg-[#f8f9fc] p-3 text-sm">
-                    <div className="flex items-start justify-between gap-3"><p className="min-w-0 flex-1 truncate font-semibold text-[#0D1B3E]">{c.product.name}</p><span className="flex-shrink-0 font-bold text-[#0D1B3E]">₱{(c.product.price * c.quantity).toLocaleString()}</span></div>
+                    <div className="flex items-start justify-between gap-3"><p className="min-w-0 flex-1 truncate font-semibold text-[#0D1B3E]">{c.product.name}</p><span className="flex-shrink-0 font-bold text-[#0D1B3E]">₱{(priceFor(c.product) * c.quantity).toLocaleString()}</span></div>
                     <div className="mt-2 flex items-center gap-2">
                       <button onClick={() => updateQty(c.product.id, c.quantity - 1)}
                         className="flex h-9 w-9 flex-shrink-0 items-center justify-center rounded-lg bg-[#e8ebf3] text-base font-bold text-[#0D1B3E]">−</button>
@@ -741,7 +741,7 @@ function CreateResellerOrderModal({ onClose, onSuccess }: { onClose: () => void;
                       <button onClick={() => updateQty(c.product.id, c.quantity + 1)}
                         disabled={!!c.product.available_quantity && c.quantity >= c.product.available_quantity}
                         className="flex h-9 w-9 flex-shrink-0 items-center justify-center rounded-lg bg-[#e8ebf3] text-base font-bold text-[#0D1B3E] disabled:opacity-30">+</button>
-                      <span className="ml-auto text-xs text-gray-500">₱{c.product.price.toLocaleString()} each</span>
+                      <span className="ml-auto text-xs text-gray-500">₱{priceFor(c.product).toLocaleString()} each</span>
                     </div>
                   </div>
                 ))

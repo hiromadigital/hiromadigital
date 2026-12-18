@@ -1,3 +1,4 @@
+import {bottlePrice} from '@/app/lib/bottlePrice'
 import {bottleCount,resellerMinimum} from '@/app/lib/resellerMinimum'
 import {lookupDigitalId} from '../../loyalty-pos/checkout'
 import {settlementOrigin} from '@/app/lib/v3Stage'
@@ -161,11 +162,8 @@ export async function POST(req: NextRequest) {
     if (products.length !== productIds.length)
       return NextResponse.json({ error: 'One or more products not found.' }, { status: 400 })
 
-    if(reseller && !isNonMemberSale && !pending){
-      const count=bottleCount(items,products)
-      const minimum=await resellerMinimum(prisma)
-      if(count>0&&count<minimum)return NextResponse.json({error:`Reseller minimum is ${minimum} bottles.`},{status:409})
-    }
+    const count=bottleCount(items,products)
+    const minimum=pending||isNonMemberSale?1:await resellerMinimum(prisma)
     const productMap = new Map(products.map((p) => [p.id, p]))
     let total_amount = 0
 
@@ -173,7 +171,7 @@ export async function POST(req: NextRequest) {
       const product    = productMap.get(item.product_id)!
       const unit_price = pending || isNonMemberSale
         ? Number(product.price)
-        : Number(product.reseller_price || product.price)
+        : bottlePrice(product.type,Number(product.reseller_price || product.price),count,minimum)
       const unit_acquisition_cost = isBranch
         ? Number(product.branch_price) || Number(product.cost_price)
         : Number(product.city_price) || Number(product.cost_price)

@@ -249,7 +249,7 @@ export default function MemberHome({name,mobile,username,progress,logout}:{name:
             <PasskeySettings/>
             <a className="block rounded-2xl border border-slate-200 bg-white p-5 font-semibold" href="#verification">{v.emailVerified?'Email verified · View ID verification':'Verify your email and ID'} →</a>
           </>}
-          {page==='settings'&&<section className={card}><strong>{name}</strong><p>@{username} · {active?'Loyalty':'Registered'} Member</p><p className="my-4">{preview?'Profile changes are disabled in this preview.':'Contact support if your account details need updating.'}</p><button onClick={logout} className={action}>Sign out</button></section>}
+          {page==='settings'&&<section className={card}><strong>{name}</strong><p>@{username} · {v.tier==='reseller'?'Business Reseller':active?'Loyalty Member':'Registered Member'}</p><p className="my-4">{preview?'Profile changes are disabled in this preview.':'Contact support if your account details need updating.'}</p><button onClick={logout} className={action}>Sign out</button></section>}
         </div>}
       </div>
     </div>

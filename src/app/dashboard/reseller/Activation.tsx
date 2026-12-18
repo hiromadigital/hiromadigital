@@ -4,7 +4,7 @@ import Link from 'next/link'
 import AffiliateHistory from './AffiliateHistory'
 import AffiliateCard from './AffiliateCard'
 
-export type Progress = {bottles:number;goal:number;activated_at:string|null;v3?:{emailVerified?:boolean;preview?:boolean;link:string;directs:number;retail:number;loyalty:number;tier?:string|null;reseller:number}}
+export type Progress = {bottles:number;goal:number;activated_at:string|null;v3?:{minimum?:number;emailVerified?:boolean;preview?:boolean;link:string;directs:number;retail:number;loyalty:number;tier?:string|null;reseller:number}}
 
 import UsernameBadge from '@/app/components/UsernameBadge'
 export default function Activation({name,username,progress}:{username?:string;name:string;progress:Progress}) {

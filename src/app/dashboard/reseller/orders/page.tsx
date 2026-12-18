@@ -1,5 +1,6 @@
 'use client'
 
+import {bottlePrice} from '@/app/lib/bottlePrice'
 import { useState, useEffect, useCallback, useRef } from 'react'
 import Pagination, { PaginationMeta } from '@/app/components/ui/Pagination'
 import OrderConversation from '@/app/components/orders/OrderConversation'
@@ -153,6 +154,7 @@ function CreateOrderModal({
   })
   const [distSearch, setDistSearch]       = useState('')
   const [showDistDrop, setShowDistDrop]   = useState(false)
+  const [minimum,setMinimum]=useState(1)
   const [products, setProducts]           = useState<Product[]>([])
   const [loadingDists, setLoadingDists]   = useState(true)
   const [cart, setCart]                   = useState<CartItem[]>([])
@@ -338,6 +340,7 @@ function CreateOrderModal({
       })}`).then((r) => r.json()),
     ]).then(([prodData, pmData]) => {
       if(prodData.error) setError(prodData.error)
+      setMinimum(prodData.minimum??1)
       setProducts(prodData.products || [])
       setPaymentMethods(pmData.methods || [])
       setAcceptsCash(Boolean(pmData.accepts_cash_on_pickup))
@@ -372,7 +375,9 @@ function CreateOrderModal({
     }
   }
 
-  const total = cart.reduce((s, c) => s + c.product.price * c.quantity, 0)
+  const bottleCount=cart.reduce((n,c)=>n+(c.product.type==='physical'?c.quantity:0),0)
+  const priceFor=(p:{type:string;price:number})=>bottlePrice(p.type,p.price,bottleCount,minimum)
+  const total = cart.reduce((s, c) => s + priceFor(c.product) * c.quantity, 0)
   const cityDists = assignedDist ? [assignedDist] : []
 
   const proceedToOrder = async () => {
@@ -474,7 +479,7 @@ function CreateOrderModal({
         items: cart.map((c) => ({
           product_id: c.product.id,
           quantity:   c.quantity,
-          unit_price: c.product.price,
+          unit_price: priceFor(c.product),
         })),
       }),
     })
@@ -674,6 +679,7 @@ function CreateOrderModal({
             </div>
 
             <div className="flex-1 overflow-y-auto min-h-36 md:min-h-0 max-h-72 md:max-h-none">
+              {minimum>1&&<p className="px-4 py-2 text-sm">₱219 each · ₱199 each from {minimum} bottles</p>}
               {loadingProducts ? (
                 <div className="flex justify-center py-8">
                   <div className="w-5 h-5 border-2 border-[#C9A84C] border-t-transparent rounded-full animate-spin" />
@@ -698,7 +704,7 @@ function CreateOrderModal({
                           <span className={`text-[10px] px-1.5 py-0.5 rounded ${
                             product.type === 'physical' ? 'bg-[#eef0f8] text-[#0D1B3E]' : 'bg-[#f0f7ff] text-[#2563eb]'
                           }`}>{product.type}</span>
-                          <span className="text-xs text-gray-400">₱{Number(product.price).toLocaleString()}</span>
+                          <span className="text-xs text-gray-400">₱{priceFor(product).toLocaleString()}</span>
                           <span className="text-xs text-gray-300">· {product.available_quantity} in stock</span>
                         </div>
                       </div>
@@ -740,7 +746,7 @@ function CreateOrderModal({
                       <button onClick={() => { clearQuantityDraft(c.product.id); updateQty(c.product.id, c.quantity + 1) }}
                         disabled={c.quantity >= c.product.available_quantity}
                         className="w-5 h-5 bg-[#F0F2F8] rounded text-[#0D1B3E] font-bold flex items-center justify-center flex-shrink-0 disabled:opacity-40">+</button>
-                      <span className="ml-auto text-gray-400">₱{(c.product.price * c.quantity).toLocaleString()}</span>
+                      <span className="ml-auto text-gray-400">₱{(priceFor(c.product) * c.quantity).toLocaleString()}</span>
                     </div>
                     {quantityErrors[c.product.id] && <p className="mt-1.5 text-[10px] leading-4 text-[#C23B3B]" role="alert">{quantityErrors[c.product.id]}</p>}
                   </div>

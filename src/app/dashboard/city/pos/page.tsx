@@ -1,5 +1,6 @@
 "use client";
 
+import {bottlePrice} from '@/app/lib/bottlePrice'
 import {startMemberScanner} from '../startMemberScanner'
 import {resolveMember} from '../resolveMember'
 import Checkout from '../loyalty-pos/Checkout'
@@ -41,6 +42,7 @@ type Bootstrap = {
       fulfillment_outlet_name?: string | null;
     } | null;
   } | null;
+  minimum:number;
   catalog: Array<{
     product_id: string;
     barcode: string | null;
@@ -706,6 +708,8 @@ export default function PointOfSalePage() {
       ) || [],
     [data?.catalog, productSearch],
   );
+  const bottles=data?.catalog.reduce((n,p)=>n+(p.type==='physical'?(cart[p.product_id]||0):0),0)??0
+  const minimum=data?.minimum??1
   const cartRows = useMemo(
     () =>
       data?.catalog
@@ -714,7 +718,7 @@ export default function PointOfSalePage() {
           const quantity = cart[product.product_id];
           const unitPrice =
             customerType === "member" && !selectedMember?.pending
-              ? product.reseller_price
+              ? bottlePrice(product.type,product.reseller_price,bottles,minimum)
               : product.srp_price;
           return {
             ...product,
@@ -723,7 +727,7 @@ export default function PointOfSalePage() {
             subtotal: quantity * unitPrice,
           };
         }) || [],
-    [cart, customerType, data?.catalog,selectedMember?.pending],
+    [cart, customerType, data?.catalog,selectedMember?.pending,bottles,minimum],
   );
   const total = useMemo(
     () => cartRows.reduce((sum, row) => sum + row.subtotal, 0),
@@ -1360,7 +1364,7 @@ export default function PointOfSalePage() {
                   {filteredProducts.map((product) => {
                     const price =
                       customerType === "member" && !selectedMember?.pending
-                        ? product.reseller_price
+                        ? bottlePrice(product.type,product.reseller_price,bottles,minimum)
                         : product.srp_price;
                     const quantity = cart[product.product_id] || 0;
                     return (

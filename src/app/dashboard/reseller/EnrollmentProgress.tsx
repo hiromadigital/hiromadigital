@@ -5,7 +5,7 @@ import AffiliateCard from './AffiliateCard'
 
 import VerifiedBalances from './VerifiedBalances'
 
-export type Progress = {bottles:number;goal:number;activated_at:string|null;v3:{emailVerified?:boolean;link:string;directs:number;retail:number;loyalty:number;tier?:string|null;reseller:number}}
+export type Progress = {bottles:number;goal:number;activated_at:string|null;v3:{minimum?:number;emailVerified?:boolean;link:string;directs:number;retail:number;loyalty:number;tier?:string|null;reseller:number}}
 
 export default function EnrollmentProgress({name,username,progress}:{username:string;name:string;progress:Progress}) {
   const {bottles,goal,v3}=progress
@@ -28,7 +28,7 @@ export default function EnrollmentProgress({name,username,progress}:{username:st
       <span aria-hidden="true" className="text-amber-200">▶</span> How It Works · 4:32
     </a>
     <VerifiedBalances/>
-    {v3?.tier==='reseller'&&<p>Approved reseller price · ₱{v3.reseller} per bottle</p>}
+    {v3?.tier==='reseller'&&<p>₱{v3.reseller} each from {v3.minimum} bottles per order</p>}
     <div className="grid gap-5 lg:grid-cols-[1.45fr_1fr]">
       <div className="space-y-4">
         <section className={`rounded-3xl p-5 sm:p-7 ${styles.surface} ${styles.progress}`}>
@@ -55,15 +55,15 @@ export default function EnrollmentProgress({name,username,progress}:{username:st
               </li>
             })}
           </ol>
-          <div className="text-base font-semibold">{v3&&!remaining?'Loyalty pricing unlocked':remaining+' more '+(remaining===1?'bottle':'bottles')+' to unlock '+('₱'+member+' loyalty pricing')}</div>
+          <div className="text-base font-semibold">{v3.tier==='reseller'?'Business reseller pricing active':v3&&!remaining?'Loyalty pricing unlocked':remaining+' more '+(remaining===1?'bottle':'bottles')+' to unlock '+('₱'+member+' loyalty pricing')}</div>
           <p className="mt-1 text-xs leading-5 opacity-80">Show your Digital ID at Loyalty checkout. Stamps post after payment and handover are verified.</p>
         </section>
-        <p className="text-sm text-slate-600">Start a new receipt after bottle five for the loyalty price. Check My Purchases for receipt status.</p>
+        <p className="text-sm text-slate-600">{v3.tier==='reseller'?'Your price depends on the quantity in each order.':'Start a new receipt after bottle five for the loyalty price.'} Check My Purchases for receipt status.</p>
         <div className="grid grid-cols-2 gap-3">
-          {[(v3&&!remaining)?'Regular price':'Current price','Loyalty price'].map((label,i)=><div key={label} className={`rounded-2xl ${styles.surface} ${styles.price} ${i?styles.gold:''}`}>
+          {(v3.tier==='reseller'?(v3.minimum===1?['Wholesale']:['Below wholesale minimum',v3.minimum+' or more bottles']):[(v3&&!remaining)?'Regular price':'Current price','Loyalty price']).map((label,i)=><div key={label} className={`rounded-2xl ${styles.surface} ${styles.price} ${i?styles.gold:''}`}>
             <div className="text-xs font-medium">{label}</div>
-            <strong className="block py-1 text-2xl">{'₱'+(i?member:srp)}</strong>
-            <div className="text-xs">{i?`Save ₱${srp-member} per bottle`:'Per eligible bottle'}</div>
+            <strong className="block py-1 text-2xl">{'₱'+(v3.tier==='reseller'?(i||v3.minimum===1?v3.reseller:member):i?member:srp)}</strong>
+            <div className="text-xs">{v3.tier==='reseller'?'Per bottle':i?`Save ₱${srp-member} per bottle`:'Per eligible bottle'}</div>
           </div>)}
         </div>
       </div>

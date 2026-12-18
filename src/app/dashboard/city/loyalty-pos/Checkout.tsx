@@ -1,7 +1,7 @@
 'use client'
 
 import {useEffect,useRef,useState} from 'react'
-import type {PosQuote} from '@/app/lib/v3Pos'
+import {resellerTerms,type PosQuote} from '@/app/lib/v3Pos'
 
 const button='rounded-xl bg-[#0d2046] px-5 py-3 font-semibold text-white disabled:opacity-50'
 const input='block w-full rounded-xl border border-slate-300 bg-white px-3 py-3'
@@ -14,16 +14,18 @@ export default function Checkout({initial:quote,onClose}:{initial:PosQuote;onClo
   const [amount,setAmount]=useState('')
   const [retailChecked,checkRetail]=useState(false)
   const [product,setProduct]=useState('')
-  const minimum=quote.minimum??1
+  const minimum=1
   const [quantity,setQuantity]=useState(minimum)
   const [error,setError]=useState('')
   const [busy,setBusy]=useState(false)
   const [receipt,setReceipt]=useState('')
-  const debit=quote?.balance===undefined?0:(quote.price-199)*quantity
-  const reserveShort=quote.reserve!==undefined&&quote.reserve<20*quantity
+  const price=quote.minimum===undefined?quote.price:resellerTerms(quote.minimum,quantity).price
+  const wholesale=price===199
+  const debit=quote?.balance===undefined?0:(price-199)*quantity
+  const reserveShort=wholesale&&quote.reserve!==undefined&&quote.reserve<20*quantity
   const short=quote?.balance!==undefined&&quote.balance<debit
   const available=quote?.stock.find(s=>s.id===product)?.available??0
-  const total=quote.price*quantity
+  const total=price*quantity
   const cash=method==='cash'
   const received=Number(amount)
   const change=received-total
@@ -41,7 +43,7 @@ export default function Checkout({initial:quote,onClose}:{initial:PosQuote;onClo
     try{
       const response=await fetch('/api/city/loyalty-pos',{method:'POST',headers:{'Content-Type':'application/json'},
         body:JSON.stringify({step:'complete',memberId:quote.member_id,proof:quote.proof,
-          outletConfirmed:true,retailChecked,method,reference:cash?undefined:reference.trim().toUpperCase(),amount:Number(amount),price:quote.price,product,quantity,paidAndHandedOver:true})})
+          outletConfirmed:true,retailChecked,method,reference:cash?undefined:reference.trim().toUpperCase(),amount:Number(amount),price:price,product,quantity,paidAndHandedOver:true})})
       const data=await response.json()
       if(!response.ok){setError(data.error||"Sign in to the distributor portal as the outlet owner.");return}
       if(settlement&&!data.completed){setError('Check Sales & load for receipt status. Do not charge again.');return}
@@ -60,7 +62,7 @@ export default function Checkout({initial:quote,onClose}:{initial:PosQuote;onClo
       <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 pb-4">
         <div><h3 className="break-all text-lg font-bold">@{quote.username}</h3>
           <p className="text-xs text-slate-600">{quote.member_id} · {Math.min(quote.count+(receipt?quantity:0),5)}/5 verified</p></div>
-        <div className="text-sm"><strong className="block text-emerald-800">{tier}</strong>₱{quote.price} per bottle</div>
+        <div className="text-sm"><strong className="block text-emerald-800">{tier}</strong>₱{price} per bottle</div>
       </div>
       {receipt?<div role="status" className="space-y-3">
         <div className="rounded-2xl bg-emerald-50 p-5 text-emerald-900">
@@ -83,9 +85,9 @@ export default function Checkout({initial:quote,onClose}:{initial:PosQuote;onClo
             </select>
           </label>
         </div>:<p>No eligible bottles in stock. Do not take payment.</p>}
-        {quote.minimum!==undefined?<p className="text-xs">Minimum {minimum} bottles per reseller order.</p>:quote.count<5&&<p className="text-xs text-slate-600">Up to {quote.limit} at ₱249. Start a new sale for bottle 6 at ₱219.</p>}
+        {quote.minimum!==undefined?<p className="text-xs">₱199 each from {quote.minimum} bottles{quote.minimum>1?' · ₱219 each below that quantity':''}.</p>:quote.count<5&&<p className="text-xs text-slate-600">Up to {quote.limit} at ₱249. Start a new sale for bottle 6 at ₱219.</p>}
         {product&&<>
-          {quote.balance!==undefined&&<p className="text-sm">City load ₱{quote.balance} · Deduction ₱{debit}</p>}
+          {!wholesale&&quote.balance!==undefined&&<p className="text-sm">City load ₱{quote.balance} · Deduction ₱{debit}</p>}
           {(short||reserveShort)&&<p role="alert" className="text-red-700">{short?'Insufficient City load.':'Insufficient company reserve.'} Do not collect payment.</p>}
           {settlement&&<fieldset disabled={busy||short||reserveShort} className="min-w-0 space-y-3">
             <legend className="mb-2 text-sm font-semibold">Payment method</legend>
@@ -98,14 +100,14 @@ export default function Checkout({initial:quote,onClose}:{initial:PosQuote;onClo
               {cash&&<button className="self-end rounded-xl border border-slate-300 py-3 text-sm font-semibold" onClick={()=>setAmount(String(total))}>Exact cash · ₱{total}</button>}
             </div>
             {!cash&&amount&&change!==0&&<p className="text-sm text-red-700">GCash must match the total due.</p>}
-            {quote.minimum!==undefined&&<label className="block text-sm"><input type="checkbox" checked={retailChecked} onChange={e=>checkRetail(e.target.checked)}/> I verified the reseller’s retail sales evidence.</label>}
+            {wholesale&&<label className="block text-sm"><input type="checkbox" checked={retailChecked} onChange={e=>checkRetail(e.target.checked)}/> I verified the reseller’s retail sales evidence.</label>}
           </fieldset>}
           <div className="flex justify-between gap-2 rounded-2xl bg-slate-100 px-4 py-3 text-sm">
             <div>Total due<strong className="block text-2xl">{money(total)}</strong></div>
             {settlement&&cash&&<div className="text-right">{amount&&change<0?'Still due':'Change'}<strong className="block text-xl">{amount?money(Math.abs(change)):'—'}</strong></div>}
           </div>
           {settlement&&<p className="text-xs text-slate-600">Confirm only after receiving payment and handing over the bottles. Stock and rewards update immediately.</p>}
-          <button className={button+' w-full'} disabled={busy||short||reserveShort||quantity>available||(settlement&&(!validPayment||(quote.minimum!==undefined&&!retailChecked)))} onClick={()=>void send()}>
+          <button className={button+' w-full'} disabled={busy||short||reserveShort||quantity>available||(settlement&&(!validPayment||(wholesale&&!retailChecked)))} onClick={()=>void send()}>
             {busy?'Processing…':settlement?'Confirm sale · '+money(total):'Confirm test payment & handover'}
           </button>
         </>}

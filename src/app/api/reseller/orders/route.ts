@@ -1,3 +1,4 @@
+import {bottlePrice} from '@/app/lib/bottlePrice'
 import {bottleCount,resellerMinimum} from '@/app/lib/resellerMinimum'
 import {StarterUnavailable,starterPricing} from '@/app/lib/starterPricing'
 import {memberActivation,activationCheckout} from '@/app/lib/memberActivation'
@@ -216,11 +217,8 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: 'One or more products not found or inactive.' }, { status: 400 })
     }
 
-    if(!pending){
-      const count=bottleCount(items,products)
-      const minimum=await resellerMinimum(prisma)
-      if(count>0&&count<minimum)return NextResponse.json({error:`Reseller minimum is ${minimum} bottles.`},{status:409})
-    }
+    const count=bottleCount(items,products)
+    const minimum=pending?1:await resellerMinimum(prisma)
     const productMap = new Map(products.map((p) => [p.id, p]))
 
     const inventory = await prisma.inventory.findMany({
@@ -242,7 +240,7 @@ export async function POST(req: NextRequest) {
 
     const orderItems = items.map((item: { product_id: string; quantity: number }) => {
       const product    = productMap.get(item.product_id)!
-      const unit_price = pending ? Number(product.price) : Number(product.reseller_price) || Number(product.price)
+      const unit_price = pending ? Number(product.price) : bottlePrice(product.type,Number(product.reseller_price) || Number(product.price),count,minimum)
       const unit_acquisition_cost = sellerIsBranch
         ? Number(product.branch_price) || Number(product.cost_price)
         : Number(product.city_price) || Number(product.cost_price)

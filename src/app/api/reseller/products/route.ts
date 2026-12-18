@@ -1,3 +1,4 @@
+import {resellerMinimum} from '@/app/lib/resellerMinimum'
 import {StarterUnavailable,starterPricing} from '@/app/lib/starterPricing'
 import {memberActivation,cityHold} from '@/app/lib/memberActivation'
 import { NextRequest, NextResponse } from 'next/server'
@@ -62,7 +63,7 @@ export async function GET(req: NextRequest) {
       available_quantity: Math.max(0,i.quantity-i.reserved_quantity),
     }))
 
-    return NextResponse.json({ products, seller })
+    return NextResponse.json({ products, seller, minimum:pending?1:await resellerMinimum(prisma) })
   } catch (error) {
     if(error instanceof StarterUnavailable) return Response.json({error:error.message},{status:409})
     console.error('[RESELLER PRODUCTS GET ERROR]', error)
