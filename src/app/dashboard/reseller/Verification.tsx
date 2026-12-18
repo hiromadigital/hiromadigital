@@ -225,7 +225,7 @@ export default function Verification({onVerified}:{onVerified?:()=>void}){
      </fieldset>}
      {busy&&<p role="status">Processing…</p>}
      {error&&<p role="alert" className="rounded-xl bg-red-50 p-3 text-red-800">{error} {!status&&<button className="underline" onClick={()=>void run('reload')}>Retry</button>}</p>}
-     <p className="text-xs leading-5 text-slate-600">Withdrawals are not yet enabled. Email and identity verification will be required for withdrawals.</p>
+     <p className="text-xs leading-5 text-slate-600">Verified email and approved identity are required for withdrawals.</p>
    </div>
  </section>
 }

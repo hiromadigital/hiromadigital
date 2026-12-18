@@ -64,7 +64,7 @@ export async function GET(req:Request){
         return Response.json(rows,{headers:{'Cache-Control':'private, no-store'}})
       }
       const [balance]=await prisma.$queryRaw<object[]>`
-        SELECT b.earned::text,b.pending::text,b.available::text,b.verified_bottles,
+        SELECT EXISTS(SELECT FROM v3_memberships m WHERE m.user_id=b.user_id AND m.approved_tier IS NULL) loyalty,b.earned::text,b.pending::text,b.available::text,b.verified_bottles,
           coalesce((SELECT json_agg(c) FROM (
             SELECT bucket,amount,credited_at FROM public.v3_wallet_entries
             WHERE beneficiary=b.user_id AND bucket IN ('affiliate','override')

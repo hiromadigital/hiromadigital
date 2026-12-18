@@ -13,7 +13,8 @@ export async function GET() {
       where: { status: 'pending' },
     })
 
-    return NextResponse.json({ count })
+    const [loyalty]=await prisma.$queryRaw<{n:number}[]>`SELECT count(*)::int n FROM v3_withdrawals WHERE state='pending'`
+    return NextResponse.json({ count:count+loyalty.n })
   } catch (error) {
     console.error('[PENDING COUNT ERROR]', error)
     return NextResponse.json({ count: 0 })

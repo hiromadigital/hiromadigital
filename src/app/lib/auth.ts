@@ -194,8 +194,9 @@ export async function getCurrentUser(): Promise<JWTPayload | null> {
     const path = request.get('x-hiroma-request-path')
     if (path !== '/api/auth/me' && path !== '/api/auth/logout' && path !== '/api/v3/preview-orders' && path !== '/api/v3/affiliate-history' && path !== '/api/v3/member-notifications' && path !== '/api/v3/verification' && !memberPasskeyRequest(path,request.get('x-hiroma-request-method'))) {
       const method=request.get('x-hiroma-request-method')
+      const loyaltyTool=path==='/api/v3/withdrawals'||path==='/api/reseller/security-pin'||path==='/api/reseller/payment-policy'||path==='/api/payment-methods'
       if(!approvedToolApi(path,method)||payload.role!=='reseller'||payload.is_staff||payload.actor_id||payload.is_admin_delegate||
-        !resellerToolOrigin(request.get('host'),method,request.get('origin'))||!await isApprovedReseller(payload.id))return null
+        !resellerToolOrigin(request.get('host'),method,request.get('origin'))||(!loyaltyTool&&!await isApprovedReseller(payload.id)))return null
     }
   }
   if (payload.is_staff === true) {

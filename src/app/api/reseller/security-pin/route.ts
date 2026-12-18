@@ -52,8 +52,8 @@ export async function PATCH(req: NextRequest) {
           return NextResponse.json({ error: 'Incorrect PIN. Please try again.' }, { status: 400 })
         }
       }
-      await prisma.user.update({
-        where: { id: user.id },
+      const changed=await prisma.user.updateMany({
+        where: { id: user.id, two_factor_enabled: action==='change' },
         data: {
           two_factor_enabled: true,
           two_factor_pin_hash: await hashPassword(new_pin),
@@ -61,6 +61,7 @@ export async function PATCH(req: NextRequest) {
           two_factor_locked_until: null,
         },
       })
+      if(changed.count!==1)return NextResponse.json({error:'Refresh and confirm your current PIN.'},{status:409})
       return NextResponse.json({ success: true, enabled: true, message: action === 'enable' ? 'Security PIN enabled.' : 'Security PIN changed.' })
     }
 

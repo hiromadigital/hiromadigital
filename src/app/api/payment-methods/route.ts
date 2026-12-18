@@ -329,6 +329,10 @@ export async function DELETE(req: NextRequest) {
       }
     }
 
+    if(user.id.startsWith('v3_')){
+      const [held]=await prisma.$queryRaw<{id:string}[]>`SELECT id FROM v3_withdrawals WHERE method_id=${id} AND user_id=${user.id} AND state IN ('pending','processing') LIMIT 1`
+      if(held)return NextResponse.json({error:'Wait for your open withdrawal to be resolved.'},{status:409})
+    }
     await prisma.paymentMethod.deleteMany({
       where: { id, user_id: user.id },
     })

@@ -1,5 +1,6 @@
 'use client'
 
+import LoyaltyRequests from './LoyaltyRequests'
 import { useState, useEffect, useCallback } from 'react'
 import Link from 'next/link'
 import PayoutBatchTools from './PayoutBatchTools'
@@ -163,6 +164,7 @@ export default function AdminPayoutsPage() {
         </button>
       </div>
 
+      <LoyaltyRequests/>
       {/* Cutoff Settings Panel */}
       {showSettings && (
         <div className="bg-white rounded-xl border border-[#0D1B3E]/8 p-4 mb-5">

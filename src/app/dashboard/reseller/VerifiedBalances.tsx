@@ -1,11 +1,12 @@
 'use client'
+import Withdrawals from './Withdrawals'
 import {Purchases} from './DirectReferrals'
 import ReferralProgress from './ReferralProgress'
 import styles from './MemberCards.module.css'
 import {useEffect,useState} from 'react'
 
 type Report = {
-  earned:string; pending:string; available:string; verified_bottles:number
+  loyalty:boolean;earned:string; pending:string; available:string; verified_bottles:number
   history:{bucket:'affiliate'|'override';amount:number;credited_at:string}[]
 }
 const money=new Intl.NumberFormat('en-PH',{style:'currency',currency:'PHP'})
@@ -36,8 +37,8 @@ export default function VerifiedBalances({wallet=false}:{wallet?:boolean}){
   },[retry])
   const cards=[
     ['Total rewards',report?.earned,'Verified affiliate and sponsorship credits',styles.sapphire],
-    ['Pending balance',report?.pending,'Unlocks after your first 5 verified bottles',styles.bronze],
-    ['Available balance',report?.available,'Withdrawals are not yet enabled',styles.emerald]
+    ['Pending balance',report?.pending,report?.loyalty?'Reserved for withdrawal':'Reseller reward holds',styles.bronze],
+    ['Available balance',report?.available,report?.loyalty?'₱100 minimum · No bottles required':'Reseller wallet',styles.emerald]
   ] as const
   const Card=wallet?'div':'a'
   return <section aria-label="Rewards and balances" className="space-y-3">
@@ -63,6 +64,6 @@ export default function VerifiedBalances({wallet=false}:{wallet?:boolean}){
       {!wallet&&<ReferralProgress/>}
     </div>
     {failed&&<p role="alert" className="text-sm">Could not load your balances. <button className="underline" onClick={()=>setRetry(n=>n+1)}>Retry</button></p>}
-    {wallet&&<Purchases/>}
+    {wallet&&<><Withdrawals refresh={()=>setRetry(n=>n+1)}/><Purchases/></>}
   </section>
 }
