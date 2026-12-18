@@ -6,6 +6,7 @@ import Activation,{type Progress} from './Activation'
 import InviteBanner from './InviteBanner'
 import MemberHome from './MemberHome'
 import {MemberBell,useMemberAlerts} from './MemberAlerts'
+import {approvedToolPage,memberDestination} from '@/app/lib/approvedTools'
 import {accountMenu,memberSection} from './navigation'
 
 function watchHash(fn:()=>void){
@@ -43,7 +44,7 @@ const memberNav = [{section:'Membership',items:[
 ]}]
 
 function Sidebar({
-  memberPage,preview,
+  approved,memberPage,preview,
   limited,
   user,
   pathname,
@@ -54,6 +55,7 @@ function Sidebar({
   onThemeChange,
   onThemesToggle,
 }: {
+  approved?:boolean
   memberPage?:string
   preview?:boolean
   limited:boolean
@@ -68,7 +70,14 @@ function Sidebar({
 }) {
   const [themeMenuOpen, setThemeMenuOpen] = useState(false)
   const NavLink=memberPage?'a':Link
+  const itemsForAccount=approved?navItems.map(group=>({...group,items:group.items.map(item=>({
+    ...item,href:memberDestination(item.href)
+  }))})):memberPage?accountMenu(true,preview):limited?memberNav:navItems
   const isActive = (href: string) => {
+    if(approved){
+      if(pathname==='/dashboard/reseller')return href===(memberPage==='progress'?pathname:pathname+'#'+memberPage)
+      return pathname===href.split('#')[0]||pathname.startsWith(href+'/')
+    }
     if(memberPage)return href==='#'+memberPage
     if(href.endsWith('#place-order'))return pathname===href.split('#')[0]
     if (href === '/dashboard/reseller') return pathname === href
@@ -95,7 +104,7 @@ function Sidebar({
         className={`${styles.sidebarNav} scrollbar-hide min-h-0 flex-1 touch-pan-y overflow-y-auto overscroll-contain py-3 px-3`}
         style={{ scrollbarWidth: 'none', msOverflowStyle: 'none', WebkitOverflowScrolling: 'touch' }}
       >
-        {(memberPage?accountMenu(true,preview):limited?memberNav:navItems).map((group) => (
+        {itemsForAccount.map((group) => (
           <div key={group.section} className="mb-3">
             <p className="text-white/30 text-xs font-medium tracking-widest uppercase px-2 py-1">
               {group.section}
@@ -123,7 +132,7 @@ function Sidebar({
         ))}
       </nav>
 
-      {!memberPage&&<div className="relative px-3 pb-2 flex-shrink-0">
+      {(!memberPage||approved)&&<div className="relative px-3 pb-2 flex-shrink-0">
         <button
           type="button"
           onClick={() => setThemeMenuOpen((open) => !open)}
@@ -308,14 +317,16 @@ export default function ResellerLayout({ children }: { children: React.ReactNode
 
   const membership=user?.activation?.v3
   const hash=useSyncExternalStore(watchHash,()=>location.hash.slice(1),()=> 'progress')
+  const approved=membership?.tier==='reseller'&&!membership.preview
+  const tool=approved&&approvedToolPage(pathname)
   const section=membership?memberSection(hash,!!membership.preview):undefined
   const alerts=useMemberAlerts(!!membership&&!membership.preview,section?.id==='notifications')
-  const themedDashboard = !membership&&theme !== 'default'
+  const themedDashboard = (!membership||approved)&&theme !== 'default'
 
   const [loadError,setLoadError]=useState(false)
   const pending=!!user?.activation && !user.activation.activated_at
-  const limited=!user || pending
-  const showProgress=pending && !['orders','profile','settings','digital-id','support-center','notifications'].includes(pathname.split('/')[3])
+  const limited=!user || (pending&&!approved)
+  const showProgress=!approved&&pending && !['orders','profile','settings','digital-id','support-center','notifications'].includes(pathname.split('/')[3])
   useEffect(() => {
     let cancelled=false
     const load=()=>fetch('/api/auth/me', { cache: 'no-store' })
@@ -342,24 +353,24 @@ export default function ResellerLayout({ children }: { children: React.ReactNode
     router.push('/login')
   }
 
-  const currentLabel = section?.label ||
+  const currentLabel = (!tool&&section?.label) ||
     navItems
       .flatMap((g) => g.items)
       .find((i) =>
         i.href === '/dashboard/reseller'
           ? pathname === i.href
-          : pathname===i.href.split('#')[0]
+          : pathname===i.href.split('#')[0]||pathname.startsWith(i.href+'/')
       )?.label || (pathname === '/dashboard/reseller/notifications' ? 'Notifications' : 'Dashboard')
 
   const loyalty=membership && membership.tier==null
   const [loyaltyMenu,setLoyaltyMenu]=useState(false)
-  const memberContent=user?.activation?.v3&&section
+  const memberContent=!tool&&user?.activation?.v3&&section
     ? <MemberHome key={user.id} section={section} alerts={alerts} name={user.full_name} mobile={user.mobile??''} username={user.username} progress={user.activation} logout={handleLogout}/>
     : null
 
   return (
     <div
-      className={`${styles.shell} ${themedDashboard ? styles.dark : ''} ${!membership&&theme === 'testing' ? styles.testing : ''}`}
+      className={`${styles.shell} ${themedDashboard ? styles.dark : ''} ${(!membership||approved)&&theme === 'testing' ? styles.testing : ''}`}
       data-reseller-theme={theme}
       style={{
         display: 'flex',
@@ -414,7 +425,7 @@ export default function ResellerLayout({ children }: { children: React.ReactNode
       </div>:<>
       {/* Desktop Sidebar */}
       <div className="hidden md:block flex-shrink-0">
-        <Sidebar limited={limited} memberPage={section?.id} preview={membership?.preview}
+        <Sidebar approved={approved} limited={limited} memberPage={section?.id} preview={membership?.preview}
           user={user}
           pathname={pathname}
           onClose={() => {}}
@@ -434,7 +445,7 @@ export default function ResellerLayout({ children }: { children: React.ReactNode
             onClick={() => setSidebarOpen(false)}
           />
           <div ref={drawerRef} id="reseller-navigation" role="dialog" aria-modal="true" aria-label="Account navigation" className="fixed inset-y-0 left-0 z-30 max-h-[100dvh] overflow-hidden md:hidden">
-            <Sidebar limited={limited} memberPage={section?.id} preview={membership?.preview}
+            <Sidebar approved={approved} limited={limited} memberPage={section?.id} preview={membership?.preview}
               user={user}
               pathname={pathname}
               onClose={() => setSidebarOpen(false)}
@@ -479,7 +490,7 @@ export default function ResellerLayout({ children }: { children: React.ReactNode
             <span className="hidden sm:inline-flex bg-[#C9A84C]/20 text-[#C9A84C] text-xs font-semibold px-3 py-1 rounded-full border border-[#C9A84C]/30 tracking-wide">
               {membership?.tier==='reseller'?'RESELLER':limited?'MEMBER':'RESELLER'}
             </span>
-            {membership?<a href="#id" className="rounded-lg border border-white/20 px-2 py-2 text-xs text-white">Digital ID</a>:
+            {membership&&!approved?<a href="#id" className="rounded-lg border border-white/20 px-2 py-2 text-xs text-white">Digital ID</a>:
             <div className="relative">
               <button
                 aria-label="Open profile menu"
@@ -532,6 +543,9 @@ export default function ResellerLayout({ children }: { children: React.ReactNode
 
         {/* Page Content */}
         <main className={styles.pageContent}>
+          {tool&&pathname==='/dashboard/reseller/settings'&&<a className="mb-4 block rounded-xl bg-white p-4 font-semibold" href="/dashboard/reseller#verification">Email and identity verification (KYC) →</a>}
+          {tool&&pathname==='/dashboard/reseller/orders'&&<a className="mb-4 block font-semibold" href="/dashboard/reseller#purchases">View in-store purchases →</a>}
+          {tool&&pathname==='/dashboard/reseller/payouts'&&<p className="mb-4 rounded-xl bg-white p-4">Payout history · Referral withdrawals are not enabled. <a className="underline" href="/dashboard/reseller#wallet">View My Wallet</a></p>}
           {!membership && user?.activation && pathname === '/dashboard/reseller/orders' && (
             <div className="mx-auto mb-4 max-w-6xl">
               <Link className="text-sm font-semibold text-blue-700" href="/dashboard/reseller/orders/history">View purchase history →</Link>

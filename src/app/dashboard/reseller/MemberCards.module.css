@@ -17,7 +17,7 @@
   opacity: .065;
   pointer-events: none;
 }
-.balance {padding: 19px 21px; min-width: 0; border-radius: 18px}
+.balance {display: block; padding: 19px 21px; min-width: 0; border-radius: 18px}
 .sapphire {background: linear-gradient(115deg,#153568,#285599)}
 .bronze {background: linear-gradient(115deg,#70401f,#995d2c)}
 .emerald {background: linear-gradient(115deg,#07473f,#086e5c)}

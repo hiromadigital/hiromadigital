@@ -1,3 +1,5 @@
+import {approvedToolPage,approvedToolApi,memberDestination} from '@/app/lib/approvedTools'
+import {resellerToolOrigin} from '@/app/lib/toolOrigin'
 import {memberPasskeyRequest} from '@/app/lib/passkeyPolicy'
 import {joinOrigin,previewOrigin} from '@/app/lib/v3Stage'
 import {retiredApi, retiredPage} from '@/app/lib/v3Retirement'
@@ -216,10 +218,16 @@ export async function proxy(req: NextRequest) {
   }
 
   if (typeof payload?.id === 'string' && payload.id.startsWith('v3_')) {
-    if (pathname === '/dashboard/reseller/digital-id') return NextResponse.redirect(new URL('/dashboard/reseller#id',req.url))
-    if (pathname.startsWith('/dashboard/') && pathname !== '/dashboard/reseller')
-      return NextResponse.redirect(new URL('/dashboard/reseller',req.url))
+    if (pathname.startsWith('/dashboard/') && pathname !== '/dashboard/reseller') {
+      const destination=memberDestination(pathname)
+      if(destination!==pathname)return NextResponse.redirect(new URL(destination,req.url))
+      if(!approvedToolPage(pathname)||payload.role!=='reseller'||payload.is_staff||
+        !resellerToolOrigin(req.headers.get('host'),req.method,req.headers.get('origin'))||
+        !await (await import('@/app/lib/approvedReseller')).isApprovedReseller(payload.id))
+        return NextResponse.redirect(new URL('/dashboard/reseller',req.url))
+    }
     if (pathname.startsWith('/api/') && !['/api/auth/me','/api/auth/logout','/api/auth/login','/api/v3/preview-orders','/api/v3/affiliate-history','/api/v3/member-notifications','/api/v3/verification'].includes(pathname)
+      && !approvedToolApi(pathname,req.method)
       && !memberPasskeyRequest(pathname,req.method)
       && !(req.method === 'GET' && /^\/api\/public\/member-verification\/HRM-\d{4}-\d{6}$/.test(pathname))
       && !pathname.startsWith('/api/auth/join/'))

@@ -140,7 +140,7 @@ export async function GET() {
       const origin=memberOrigin()
       if(!origin) return NextResponse.json({error:'Membership unavailable.'},{status:403})
       const [member]=await prisma.$queryRaw<{minimum:number;approved_tier:string|null;verified_bottles:number;directs:number;email_verified:boolean;sponsor:string|null}[]>`
-        SELECT (SELECT minimum FROM v3_reseller_settings) minimum,approved_tier,verified_bottles,EXISTS(SELECT 1 FROM v3_referrals r JOIN users u ON u.id=r.user_id WHERE r.user_id=${user.id} AND r.verified_email=lower(trim(u.email))) AS email_verified,(SELECT u.username FROM v3_referrals r JOIN users u ON u.id=r.sponsor_id WHERE r.user_id=${user.id}) AS sponsor,(SELECT count(*)::int FROM v3_referrals WHERE sponsor_id=${user.id}) AS directs
+        SELECT (SELECT minimum FROM v3_reseller_settings) minimum,CASE WHEN approved_at<=now() THEN approved_tier END approved_tier,verified_bottles,EXISTS(SELECT 1 FROM v3_referrals r JOIN users u ON u.id=r.user_id WHERE r.user_id=${user.id} AND r.verified_email=lower(trim(u.email))) AS email_verified,(SELECT u.username FROM v3_referrals r JOIN users u ON u.id=r.sponsor_id WHERE r.user_id=${user.id}) AS sponsor,(SELECT count(*)::int FROM v3_referrals WHERE sponsor_id=${user.id}) AS directs
         FROM v3_memberships WHERE user_id=${user.id}`
       if(!member)return NextResponse.json({error:'Membership unavailable.'},{status:403})
       return NextResponse.json({user:{id:user.id,username:user.username,full_name:user.full_name,

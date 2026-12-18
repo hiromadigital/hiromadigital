@@ -77,14 +77,14 @@ type Alerts=ReturnType<typeof useMemberAlerts>
 export function MemberBell({alerts:a,close}:{alerts:Alerts;close:()=>void}){
   const label=a.failed?'Notifications unavailable':a.count===undefined?'Notifications':a.count+' unread notifications'
   return <>
-    <a href="#notifications" onClick={close} aria-label={label} title={label} className="relative grid h-9 w-9 shrink-0 place-items-center rounded-full bg-white/10 hover:bg-white/20">
+    <a href="/dashboard/reseller#notifications" onClick={close} aria-label={label} title={label} className="relative grid h-9 w-9 shrink-0 place-items-center rounded-full bg-white/10 hover:bg-white/20">
       <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
         <path d="M18 9a6 6 0 0 0-12 0c0 6-3 6-3 8h18c0-2-3-2-3-8M10 21h4"/>
       </svg>
       {(a.failed||!!a.count)&&<span className="absolute -right-1 -top-1 min-w-4 rounded-full bg-red-600 px-1 text-center text-[10px] font-bold leading-4">{a.failed?'!':(a.count??0)>99?'99+':a.count}</span>}
     </a>
     <div role="status" className="fixed right-3 top-20 z-50 w-[min(22rem,92vw)]">
-      {a.toast&&<a href="#notifications" onClick={close} className="block rounded-xl border border-slate-200 bg-white p-4 text-[#0d2046] shadow-xl">
+      {a.toast&&<a href="/dashboard/reseller#notifications" onClick={close} className="block rounded-xl border border-slate-200 bg-white p-4 text-[#0d2046] shadow-xl">
         <strong>{a.toast.title}</strong><p className="mt-1 break-words">{a.toast.message}</p></a>}
     </div>
   </>

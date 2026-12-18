@@ -129,8 +129,8 @@ export default function ResellerDashboard({member}:{member?:MemberDashboard}) {
     '/dashboard/reseller/profile':'#settings',
     '/dashboard/reseller/orders/history':'#purchases',
     '/dashboard/reseller/digital-id':'#id',
-    '/dashboard/reseller/settings':'#settings',
-    '/dashboard/reseller/orders#place-order':'#id',
+    '/dashboard/reseller/settings':'/dashboard/reseller/settings',
+    '/dashboard/reseller/orders#place-order':'/dashboard/reseller/orders#place-order',
   } as Record<string,string>)[path]??'#progress':path
   const {data:rewards,status:rewardStatus}=useSponsorRewards(!!member)
   const [legacyStats, setStats]     = useState<Stats | null>(null)
@@ -254,7 +254,7 @@ export default function ResellerDashboard({member}:{member?:MemberDashboard}) {
 
   return (
     <>
-      {!member&&<div className={styles.premiumDashboard}>
+      <div className={styles.premiumDashboard}>
         <section className={styles.premiumHero}>
           <div className={styles.heroTechnology} aria-hidden="true">
             <i /><i /><i /><i /><i /><i /><i />
@@ -321,15 +321,17 @@ export default function ResellerDashboard({member}:{member?:MemberDashboard}) {
             <article className={styles.balanceCard}>
               <span>▣ Available Wallet Balance</span>
               <strong>{fmt(walletBal)}</strong>
-              <Link href="/dashboard/reseller/wallet">Withdraw</Link>
+              <Link href="/dashboard/reseller/wallet">{member?'My Wallet':'Withdraw'}</Link>
               <div className={styles.walletSignal} aria-hidden="true"><i /><i /><i /></div>
             </article>
           </div>
         </section>
 
         <section className={styles.statusRibbon}>
+          {member?<><article><span>Account</span><strong>Reseller</strong><a href="/dashboard/reseller/rank-advancement">Rank Advancement →</a></article>
+          <article><span>Verified bottles</span><strong>{member.bottles}</strong><a href="#purchases">My Purchases →</a></article></>:<>
           <article><i>🏅</i><span>Active Rank</span><strong>{currentRankObj?.name || stats.package?.name || 'Starter'}</strong><small>Next Rank: {nextRank?.name || 'Maximum'}</small></article>
-          <article><i>◔</i><span>Rank Progress</span><strong>{progressPct}%</strong><small>{puToNext ? `${puToNext} PU remaining` : 'Goal completed'}</small><em><b style={{ width: `${progressPct}%` }} /></em></article>
+          <article><i>◔</i><span>Rank Progress</span><strong>{progressPct}%</strong><small>{puToNext ? `${puToNext} PU remaining` : 'Goal completed'}</small><em><b style={{ width: `${progressPct}%` }} /></em></article></>}
           <article><i>✓</i><span>Account Status</span><strong className={styles.green}>Verified</strong><small>All systems operational</small></article>
         </section>
 
@@ -433,7 +435,7 @@ export default function ResellerDashboard({member}:{member?:MemberDashboard}) {
         </div>
 
         <section className={`${styles.premiumPanel} ${styles.achievements}`}>
-          <header><h2>Achievements</h2><Link href="/dashboard/reseller/points">View All →</Link></header>
+          <header><h2>Achievements</h2><Link href={member?"/dashboard/reseller/rank-advancement":"/dashboard/reseller/points"}>View All →</Link></header>
           <div>
             {[
               ['✓', 'First Sale', 'Completed', true],
@@ -448,11 +450,11 @@ export default function ResellerDashboard({member}:{member?:MemberDashboard}) {
             ))}
           </div>
         </section>
-      </div>}
+      </div>
 
       <div className={`w-full space-y-5 ${styles.dashboard} ${styles.classicDashboard}`}>
 
-      {!member&&<div className={styles.testingHeroRow}>
+      <div className={styles.testingHeroRow}>
         <section className={styles.testingIdentityCard}>
           <div className={styles.testingIdentityCopy}>
             <span>Welcome back,</span>
@@ -476,9 +478,9 @@ export default function ResellerDashboard({member}:{member?:MemberDashboard}) {
           <div className={styles.testingMetricIcon} aria-hidden="true">💳</div>
           <span>Available Wallet<br />Balance</span>
           <strong>{fmt(walletBal)}</strong>
-          <Link href="/dashboard/reseller/wallet">Withdraw →</Link>
+          <Link href="/dashboard/reseller/wallet">{member?'My Wallet':'Withdraw'} →</Link>
         </section>
-      </div>}
+      </div>
 
       {/* ── Welcome Banner ── */}
       <div className={`bg-[#010521] rounded-2xl p-6 flex flex-col md:flex-row items-start md:items-center justify-between gap-4 overflow-hidden relative ${styles.welcome}`}>
@@ -543,7 +545,7 @@ export default function ResellerDashboard({member}:{member?:MemberDashboard}) {
         <div><h2 className="font-bold">{reseller?'Business Reseller':unlocked?'Loyalty Member':'Registered Member'}</h2>
         <p>{pricing}</p></div>
         <div className="flex flex-wrap gap-2">
-          {!member&&<Link href="/dashboard/reseller/orders#place-order" className="rounded-xl border border-amber-400 px-5 py-3 font-semibold">Place an Order →</Link>}
+          <Link href="/dashboard/reseller/orders#place-order" className="rounded-xl border border-amber-400 px-5 py-3 font-semibold">Place an Order →</Link>
           <Link className="rounded-xl bg-[#0D1B3E] px-5 py-3 font-semibold text-white" href={dashboardLink('/dashboard/reseller/digital-id')}>Show Digital ID →</Link>
         </div>
       </section>
@@ -602,8 +604,7 @@ export default function ResellerDashboard({member}:{member?:MemberDashboard}) {
         {/* Team Overview */}
         <section className={`rounded-2xl border bg-white p-5 ${styles.panel}`}>
           <h2 className="font-semibold">My Referrals</h2>
-          <ReferralProgress member={!!member}/>
-          <p className="mt-4 text-sm">{rewards?.directs??"—"} direct registrations</p>
+          <div className="mt-3"><ReferralProgress member={!!member}/></div>
           <Link href={dashboardLink('/dashboard/reseller/genealogy')} className="mt-5 block rounded-xl bg-[#0d2046] p-3 text-center text-sm font-semibold text-white">View referrals →</Link>
         </section>
 
@@ -707,7 +708,10 @@ export default function ResellerDashboard({member}:{member?:MemberDashboard}) {
         </div>
       </div>
 
-      {!member&&
+      {member?<section className="rounded-2xl bg-[#0d2046] p-5 text-white">
+        <h2 className="text-lg font-bold">Rank Advancement</h2>
+        <a href="/dashboard/reseller/rank-advancement" className="mt-3 block font-semibold text-amber-200">View quarterly milestones and awards →</a>
+      </section>:
         <div className={`${styles.panel} ${styles.rankPanel} ${styles.rankCommandCard}`}>
           <div className={styles.rankGlow} aria-hidden="true" />
           <div className="relative z-[1] flex items-center justify-between gap-3">

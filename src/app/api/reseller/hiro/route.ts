@@ -46,7 +46,7 @@ async function loadBusinessBrief(userId: string) {
         reseller_profile: { select: { total_points: true, left_points: true, right_points: true, package: { select: { pairing_bonus_value: true } } } },
       },
     }),
-    prisma.wallet.findUnique({ where: { user_id: userId }, select: { balance: true } }),
+    userId.startsWith('v3_') ? memberWallet(userId) : prisma.wallet.findUnique({ where: { user_id: userId }, select: { balance: true } }),
     prisma.binaryTreeNode.findUnique({ where: { user_id: userId }, select: { left_count: true, right_count: true } }),
     prisma.payout.count({ where: { user_id: userId, status: 'pending' } }),
     prisma.order.aggregate({
@@ -164,7 +164,7 @@ async function loadSafeContext(userId: string): Promise<HiroAccountContext | nul
         },
       },
     }),
-    prisma.wallet.findUnique({ where: { user_id: userId }, select: { balance: true, total_earned: true, total_withdrawn: true } }),
+    userId.startsWith('v3_') ? memberWallet(userId) : prisma.wallet.findUnique({ where: { user_id: userId }, select: { balance: true, total_earned: true, total_withdrawn: true } }),
     prisma.binaryTreeNode.findUnique({ where: { user_id: userId }, select: { left_count: true, right_count: true } }),
     prisma.order.groupBy({ by: ['status'], where: { buyer_id: userId }, _count: { status: true } }),
     prisma.payout.count({ where: { user_id: userId, status: 'pending' } }),
@@ -395,4 +395,11 @@ export async function POST(req: NextRequest) {
     console.error('[HIRO ASSISTANT ERROR]', error)
     return NextResponse.json({ error: 'Hiro is temporarily unavailable. Please try again.' }, { status: 500 })
   }
+}
+
+async function memberWallet(id:string){
+  const [row]=await prisma.$queryRaw<{balance:number,total_earned:number,total_withdrawn:number}[]>`
+    SELECT available::float8 balance,earned::float8 total_earned,0::float8 total_withdrawn
+    FROM v3_member_balances WHERE user_id=${id}`
+  return row??null
 }

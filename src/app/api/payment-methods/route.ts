@@ -1,3 +1,4 @@
+import {pickupDefault} from '@/app/lib/approvedReseller'
 import { withAdminActivity } from '@/app/lib/adminActivity'
 import { NextRequest, NextResponse } from 'next/server'
 import { getCurrentUser } from '@/app/lib/auth'
@@ -30,10 +31,11 @@ async function resolveAuthorizedSupplier(user: { id: string; role: string }, req
   }
   if (user.role === 'reseller') {
     const profile = await prisma.resellerProfile.findUnique({ where: { user_id: user.id }, select: { city_dist_id: true } })
-    if (!profile?.city_dist_id) return null
+    const preferred=await pickupDefault(user.id,profile?.city_dist_id)
+    if (!preferred&&!user.id.startsWith('v3_')) return null
     const candidates = await prisma.distributorProfile.findMany({ where: { dist_level: { in: ['city', 'branch'] }, is_active: true, user: { status: 'active' } }, select: { user_id: true, coverage_area: true, region_name: true, province_name: true, city_muni_name: true, barangay_name: true, user: { select: { full_name: true } } } })
     const params = req.nextUrl.searchParams
-    return recommendFulfillmentDistributor(candidates.map((candidate) => ({ id: candidate.user_id, full_name: candidate.user.full_name, coverage_area: candidate.coverage_area, region_name: candidate.region_name, province_name: candidate.province_name, city_muni_name: candidate.city_muni_name, barangay_name: candidate.barangay_name })), profile.city_dist_id, { address: params.get('delivery_address') || '', region: params.get('region') || '', province: params.get('province') || '', city: params.get('city') || '', barangay: params.get('barangay') || '' })?.distributor.id || null
+    return recommendFulfillmentDistributor(candidates.map((candidate) => ({ id: candidate.user_id, full_name: candidate.user.full_name, coverage_area: candidate.coverage_area, region_name: candidate.region_name, province_name: candidate.province_name, city_muni_name: candidate.city_muni_name, barangay_name: candidate.barangay_name })), preferred, { address: params.get('delivery_address') || '', region: params.get('region') || '', province: params.get('province') || '', city: params.get('city') || '', barangay: params.get('barangay') || '' })?.distributor.id || null
   }
   return null
 }

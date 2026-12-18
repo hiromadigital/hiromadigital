@@ -1,3 +1,6 @@
+import {approvedToolApi} from './approvedTools'
+import {isApprovedReseller} from './approvedReseller'
+import {resellerToolOrigin} from '@/app/lib/toolOrigin'
 import {memberPasskeyRequest} from './passkeyPolicy'
 import bcrypt from 'bcryptjs'
 import { SignJWT, jwtVerify } from 'jose'
@@ -189,7 +192,11 @@ export async function getCurrentUser(): Promise<JWTPayload | null> {
   if (payload.id.startsWith('v3_')) {
     const request = await headers()
     const path = request.get('x-hiroma-request-path')
-    if (path !== '/api/auth/me' && path !== '/api/auth/logout' && path !== '/api/v3/preview-orders' && path !== '/api/v3/affiliate-history' && path !== '/api/v3/member-notifications' && path !== '/api/v3/verification' && !memberPasskeyRequest(path,request.get('x-hiroma-request-method'))) return null
+    if (path !== '/api/auth/me' && path !== '/api/auth/logout' && path !== '/api/v3/preview-orders' && path !== '/api/v3/affiliate-history' && path !== '/api/v3/member-notifications' && path !== '/api/v3/verification' && !memberPasskeyRequest(path,request.get('x-hiroma-request-method'))) {
+      const method=request.get('x-hiroma-request-method')
+      if(!approvedToolApi(path,method)||payload.role!=='reseller'||payload.is_staff||payload.actor_id||payload.is_admin_delegate||
+        !resellerToolOrigin(request.get('host'),method,request.get('origin'))||!await isApprovedReseller(payload.id))return null
+    }
   }
   if (payload.is_staff === true) {
     if (!payload.actor_id || !payload.owner_id) return null

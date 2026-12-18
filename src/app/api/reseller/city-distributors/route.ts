@@ -1,3 +1,4 @@
+import {pickupDefault} from '@/app/lib/approvedReseller'
 import { pendingActivation } from '@/app/lib/pendingActivation'
 import { NextRequest, NextResponse } from 'next/server'
 import { getCurrentUser } from '@/app/lib/auth'
@@ -44,7 +45,8 @@ export async function GET(req: NextRequest) {
       where: { user_id: user.id },
       select: { city_dist_id: true, city_dist: { select: distributorSelect } },
     })
-    if (!profile?.city_dist || profile.city_dist.status !== 'active') {
+    const preferred=await pickupDefault(user.id,profile?.city_dist_id)
+    if (!user.id.startsWith('v3_') && (!profile?.city_dist || profile.city_dist.status !== 'active')) {
       return NextResponse.json({
         distributors: [],
         assigned_distributor: null,
@@ -72,7 +74,7 @@ export async function GET(req: NextRequest) {
     }
     const outlets = new Map(outletRows.map((row) => [row.user_id, row]))
     const distributors = rawDistributors.map((distributor) => withFulfillmentAddress(distributor, outlets))
-    const assignedDistributor = withFulfillmentAddress(profile.city_dist, outlets)
+    const assignedDistributor = profile?.city_dist ? withFulfillmentAddress(profile.city_dist, outlets) : distributors.find(d=>d.id===preferred) || null
     const address = (req.nextUrl.searchParams.get('address') || registeredAddress).trim()
     const region = req.nextUrl.searchParams.get('region') || ''
     const province = req.nextUrl.searchParams.get('province') || ''
@@ -86,10 +88,10 @@ export async function GET(req: NextRequest) {
       province_name: distributor.distributor_profile?.province_name,
       city_muni_name: distributor.distributor_profile?.city_muni_name,
       barangay_name: distributor.distributor_profile?.barangay_name,
-    })), profile.city_dist_id, { address, region, province, city, barangay })
+    })), preferred, { address, region, province, city, barangay })
     const recommendedDistributor = distributors.find(({ id }) => id === recommendation?.distributor.id) || assignedDistributor
     let informationalDistance: number | null = null
-    const partnerAddress = recommendedDistributor.fulfillment_address?.trim()
+    const partnerAddress = recommendedDistributor?.fulfillment_address?.trim()
     if (address && partnerAddress) {
       try {
         const [customerPoint, partnerPoint] = await Promise.all([
@@ -105,7 +107,7 @@ export async function GET(req: NextRequest) {
         console.warn('[FULFILLMENT DISTANCE UNAVAILABLE]', geocodingError)
       }
     }
-    return NextResponse.json({ distributors, assigned_distributor: assignedDistributor, default_city_dist_id: profile.city_dist_id, registered_address: registeredAddress, recommended_distributor: recommendedDistributor, recommendation_basis: recommendation?.basis || 'assigned_fallback', distance_km: informationalDistance === null ? null : Math.round(informationalDistance * 10) / 10, distance_type: informationalDistance === null ? null : 'straight_line', distance_source: informationalDistance === null ? null : 'mapped_addresses', nationwide_seller: nationwideSeller }, { headers: { 'Cache-Control': 'private, no-store, max-age=0' } })
+    return NextResponse.json({ distributors, assigned_distributor: assignedDistributor, default_city_dist_id: preferred, registered_address: registeredAddress, recommended_distributor: recommendedDistributor, recommendation_basis: recommendation?.basis || 'assigned_fallback', distance_km: informationalDistance === null ? null : Math.round(informationalDistance * 10) / 10, distance_type: informationalDistance === null ? null : 'straight_line', distance_source: informationalDistance === null ? null : 'mapped_addresses', nationwide_seller: nationwideSeller }, { headers: { 'Cache-Control': 'private, no-store, max-age=0' } })
   } catch (error) {
     console.error('[RESELLER CITY DISTS ERROR]', error)
     return NextResponse.json({ error: 'Something went wrong.' }, { status: 500 })

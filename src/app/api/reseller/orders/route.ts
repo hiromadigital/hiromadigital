@@ -1,3 +1,4 @@
+import {pickupDefault} from '@/app/lib/approvedReseller'
 import {bottlePrice} from '@/app/lib/bottlePrice'
 import {bottleCount,resellerMinimum} from '@/app/lib/resellerMinimum'
 import {StarterUnavailable,starterPricing} from '@/app/lib/starterPricing'
@@ -164,7 +165,8 @@ export async function POST(req: NextRequest) {
       select: { id: true, full_name: true, username: true, distributor_profile: { select: { coverage_area: true, region_name: true, province_name: true, city_muni_name: true, barangay_name: true, fulfillment_latitude: true, fulfillment_longitude: true } } },
     }) : []
     const location = delivery_location && typeof delivery_location === 'object' ? delivery_location as Record<string, unknown> : {}
-    const recommendation = fulfillment_method === 'partner_pickup' && profile?.city_dist_id ? recommendFulfillmentDistributor(activeDistributors.map((distributor) => ({
+    const preferred=await pickupDefault(user.id,profile?.city_dist_id)
+    const recommendation = fulfillment_method === 'partner_pickup' && (preferred||user.id.startsWith('v3_')) ? recommendFulfillmentDistributor(activeDistributors.map((distributor) => ({
       id: distributor.id,
       full_name: distributor.full_name,
       coverage_area: distributor.distributor_profile?.coverage_area,
@@ -172,7 +174,7 @@ export async function POST(req: NextRequest) {
       province_name: distributor.distributor_profile?.province_name,
       city_muni_name: distributor.distributor_profile?.city_muni_name,
       barangay_name: distributor.distributor_profile?.barangay_name,
-    })), profile.city_dist_id, {
+    })), preferred, {
       address: delivery_address.trim(),
       region: typeof location.region === 'string' ? location.region : '',
       province: typeof location.province === 'string' ? location.province : '',

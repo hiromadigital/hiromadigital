@@ -51,6 +51,7 @@ export async function GET(req: NextRequest) {
       ...(commissionType ? { type: commissionType } : {}),
       ...(dateRange ? { created_at: dateRange } : {}),
     }
+    if(user.id.startsWith('v3_')&&tab!=='payouts')return NextResponse.json({error:'Use My Wallet.'},{status:403})
     const payoutHistoryWhere = {
       user_id: user.id,
       ...(dateRange ? { requested_at: dateRange } : {}),
