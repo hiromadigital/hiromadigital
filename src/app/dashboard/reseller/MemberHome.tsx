@@ -1,5 +1,6 @@
 'use client'
 import {MemberBell,MemberInbox,useMemberAlerts} from './MemberAlerts'
+import PasskeySettings from '@/app/components/security/PasskeySettings'
 import Verification from './Verification'
 import OutletReceipts from './OutletReceipts'
 import DirectReferrals from './DirectReferrals'
@@ -186,7 +187,8 @@ import UsernameBadge from '@/app/components/UsernameBadge'
 export default function MemberHome({name,mobile,username,progress,logout}:{name:string;mobile:string;username:string;progress:Progress;logout:()=>void}){
   const hash=useSyncExternalStore(watch,()=>location.hash.slice(1),()=> 'progress')
   const [open,setOpen]=useState(false)
-  const v=progress.v3!
+  const [verifiedUser,setVerifiedUser]=useState('')
+  const v=verifiedUser===username?{...progress.v3!,emailVerified:true}:progress.v3!
   const preview=v.preview===true
   const alerts=useMemberAlerts(!preview,hash==='notifications')
   const [page,title]=!preview&&hash==='notifications'?['notifications','Notifications']:sections.flatMap(([, ...items])=>items).find(([id])=>id===hash)??sections[0][1]
@@ -208,7 +210,7 @@ export default function MemberHome({name,mobile,username,progress,logout}:{name:
         {page==='id'?<MembershipContext.Provider value={progress}><MemberCard/></MembershipContext.Provider>:page==='progress'?(preview?<Activation username={username} name={name} progress={progress}/>:<EnrollmentProgress name={name} username={username} progress={{...progress,v3:v}}/>):<div className="mx-auto max-w-4xl space-y-5">
           <p className="text-xs font-semibold uppercase tracking-widest text-slate-500">{preview?'V3 local preview':'HIROMA DIGITAL'}</p><UsernameBadge username={username}/>
           <h1 className="text-2xl font-bold">{title}</h1>
-          {!preview&&page==='verification'&&<Verification/>}
+          {!preview&&page==='verification'&&<Verification onVerified={()=>setVerifiedUser(username)}/>}
           {page==='notifications'&&<MemberInbox alerts={alerts}/>}
           {page==='guide'&&<section className="overflow-hidden rounded-3xl bg-[#091934] text-white shadow-lg">
             <video className="aspect-video w-full bg-black" controls playsInline preload="none"
@@ -243,6 +245,10 @@ export default function MemberHome({name,mobile,username,progress,logout}:{name:
             ['Can I share my link now?', 'Yes. Check My Referrals for your direct registration count. Registration alone earns no commission.']
           ]).map(([q,a])=><details key={q} className="border-b py-4"><summary className="cursor-pointer font-semibold">{q}</summary><p className="mt-3">{a}</p></details>)}</section>}
           {page==='help'&&<section className={card}>Missing a stamp? Check that payment and delivery are confirmed. Keep your receipt and contact the selling outlet. Never share your password.<p className="mt-5">{preview?<a href="#purchases">View purchase history →</a>:<a className="underline" href="/support">Contact support →</a>}</p></section>}
+          {!preview&&page==='settings'&&<>
+            <PasskeySettings/>
+            <a className="block rounded-2xl border border-slate-200 bg-white p-5 font-semibold" href="#verification">{v.emailVerified?'Email verified · View ID verification':'Verify your email and ID'} →</a>
+          </>}
           {page==='settings'&&<section className={card}><strong>{name}</strong><p>@{username} · {active?'Loyalty':'Registered'} Member</p><p className="my-4">{preview?'Profile changes are disabled in this preview.':'Contact support if your account details need updating.'}</p><button onClick={logout} className={action}>Sign out</button></section>}
         </div>}
       </div>

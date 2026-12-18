@@ -46,7 +46,7 @@ function Photo({blob}:{blob:Blob}){
  return src?<img src={src} alt="Selected photo" className="mt-2 max-h-52 rounded-lg"/>:null
 }
 
-export default function Verification(){
+export default function Verification({onVerified}:{onVerified?:()=>void}){
  const [status,set]=useState<Status>()
  const [email,address]=useState('')
  const [ticket,issued]=useState('')
@@ -63,6 +63,7 @@ export default function Verification(){
  async function load(){
    const data:Status=await call()
    set(data);address(data.email);choose(data.locked_type||'')
+   if(data.verified)onVerified?.()
  }
  useEffect(()=>{void load().catch(e=>fail(e.message));return ()=>{generation.current++}},[])
  async function run(step:string){

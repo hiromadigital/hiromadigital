@@ -5,7 +5,7 @@ import AffiliateCard from './AffiliateCard'
 
 import VerifiedBalances from './VerifiedBalances'
 
-export type Progress = {bottles:number;goal:number;activated_at:string|null;v3:{link:string;directs:number;retail:number;loyalty:number;tier?:string|null;reseller:number}}
+export type Progress = {bottles:number;goal:number;activated_at:string|null;v3:{emailVerified?:boolean;link:string;directs:number;retail:number;loyalty:number;tier?:string|null;reseller:number}}
 
 export default function EnrollmentProgress({name,username,progress}:{username:string;name:string;progress:Progress}) {
   const {bottles,goal,v3}=progress
@@ -13,6 +13,13 @@ export default function EnrollmentProgress({name,username,progress}:{username:st
   const member=v3.loyalty
   const remaining=goal-bottles
   return <div className="mx-auto max-w-6xl space-y-5 py-2">
+    {v3.emailVerified===false&&<aside className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-amber-200 bg-amber-50 px-5 py-4 text-[#0d2046]">
+      <div><h2 className="font-bold">Verify your email</h2>
+        <p className="mt-1 text-sm">Keep using your dashboard. You can verify later, before withdrawal.</p>
+        <p className="mt-1 text-xs">Use <strong className="break-all">{username}</strong> to sign in until you verify your email.</p>
+      </div>
+      <a href="#verification" className="rounded-xl bg-[#0d2046] px-4 py-2.5 text-sm font-semibold text-white">Verify email →</a>
+    </aside>}
     <header className="flex flex-wrap items-center justify-between gap-2">
       <div><h1 className="text-2xl font-bold tracking-tight">Welcome, {name.split(' ')[0]}!</h1><UsernameBadge username={username}/></div>
       <span className="rounded-full bg-amber-100 px-3 py-1 text-xs font-semibold text-amber-900">{v3?.tier==='reseller'?'Business Reseller':v3?.tier==='dealer'?'Authorized Dealer':v3?(remaining?'Registered Member':'Loyalty Member'):'Activation in progress'}</span>
@@ -20,7 +27,6 @@ export default function EnrollmentProgress({name,username,progress}:{username:st
     <a href="#guide" className="inline-flex items-center gap-2 rounded-full bg-[#0d2046] px-5 py-3 text-sm font-semibold text-white">
       <span aria-hidden="true" className="text-amber-200">▶</span> How It Works · 4:32
     </a>
-    <p className="rounded-xl border border-slate-200 bg-white p-4 text-sm">Save your username for sign-in. <a className="font-semibold text-blue-800 underline" href="#verification">Check email and ID verification →</a></p>
     <VerifiedBalances/>
     {v3?.tier==='reseller'&&<p>Approved reseller price · ₱{v3.reseller} per bottle</p>}
     <div className="grid gap-5 lg:grid-cols-[1.45fr_1fr]">
