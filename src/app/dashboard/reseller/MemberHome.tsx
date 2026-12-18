@@ -184,10 +184,10 @@ export default function MemberHome({name,mobile,username,progress,logout,section
   const preview=v.preview===true
   const active=progress.bottles>=progress.goal
   return <>
-        {page==='id'?<MembershipContext.Provider value={progress}><MemberCard/></MembershipContext.Provider>:page==='progress'&&!preview&&v.tier!=='dealer'?(
+        {page==='id'?<MembershipContext.Provider value={progress}><MemberCard/></MembershipContext.Provider>:page==='progress'&&!preview&&v.tier==='reseller'?(
           <div>
             <InviteBanner link={v.link} member/>
-            <ResellerDashboard key={username} member={{username,name,reseller:v.tier==='reseller',minimum:v.minimum!,emailVerified:!!v.emailVerified,bottles:progress.bottles,goal:progress.goal}}/>
+            <ResellerDashboard key={username} member={{username,name,reseller:true,minimum:v.minimum!,emailVerified:!!v.emailVerified,bottles:progress.bottles,goal:progress.goal}}/>
           </div>
         ):page==='progress'?(preview?<Activation username={username} name={name} progress={progress}/>:<EnrollmentProgress name={name} username={username} progress={{...progress,v3:v}}/>):<div className="mx-auto max-w-4xl space-y-5">
           <p className="text-xs font-semibold uppercase tracking-widest text-slate-500">{preview?'V3 local preview':'HIROMA DIGITAL'}</p><UsernameBadge username={username}/>

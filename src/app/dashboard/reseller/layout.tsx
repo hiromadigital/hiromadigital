@@ -351,9 +351,11 @@ export default function ResellerLayout({ children }: { children: React.ReactNode
           : pathname===i.href.split('#')[0]
       )?.label || (pathname === '/dashboard/reseller/notifications' ? 'Notifications' : 'Dashboard')
 
-
-
-
+  const loyalty=membership && membership.tier==null
+  const [loyaltyMenu,setLoyaltyMenu]=useState(false)
+  const memberContent=user?.activation?.v3&&section
+    ? <MemberHome key={user.id} section={section} alerts={alerts} name={user.full_name} mobile={user.mobile??''} username={user.username} progress={user.activation} logout={handleLogout}/>
+    : null
 
   return (
     <div
@@ -389,6 +391,27 @@ export default function ResellerLayout({ children }: { children: React.ReactNode
         </div>
       )}
 
+      {loyalty&&section?<div className="h-full w-full overflow-y-auto bg-[#f0f2f8] text-[#0d2046]">
+        <header className="flex items-center justify-between bg-[#010521] px-2 py-3 text-xs text-white sm:px-5 sm:text-sm">
+          <button onClick={()=>setLoyaltyMenu(!loyaltyMenu)} aria-expanded={loyaltyMenu} className="md:hidden">☰ Menu</button>
+          <strong className="tracking-widest md:mr-auto">HIROMA</strong>
+          {!membership.preview&&<MemberBell alerts={alerts} close={()=>setLoyaltyMenu(false)}/>}
+          <a className="text-amber-200 md:hidden" href="#id" onClick={()=>setLoyaltyMenu(false)}>Digital ID</a>
+          <button className="md:ml-4" onClick={handleLogout}>Sign out</button>
+        </header>
+        <div className="md:flex">
+          <nav className={(loyaltyMenu?'block':'hidden')+' bg-[#010521] px-3 pb-8 text-sm text-slate-300 md:block md:min-h-[95vh] md:w-56 md:shrink-0'}>
+            {accountMenu(true,!!membership.preview).map(group=><div key={group.section}>
+              <h2 className="px-3 pb-1 pt-5 text-xs font-semibold uppercase tracking-widest text-slate-400">{group.section}</h2>
+              {group.items.map(({href,icon,label})=><a key={href} href={href} onClick={()=>setLoyaltyMenu(false)} aria-current={href==='#'+section.id?'page':undefined}
+                className="flex items-center gap-3 rounded-lg px-3 py-2.5 hover:bg-white/10 aria-[current=page]:bg-white/10 aria-[current=page]:text-amber-200">
+                <span aria-hidden="true" className="w-5 shrink-0 text-center">{icon}</span>{href==='#progress'?'My Dashboard':label}
+              </a>)}
+            </div>)}
+          </nav>
+          <main className="min-w-0 flex-1 p-4 sm:p-8">{memberContent}</main>
+        </div>
+      </div>:<>
       {/* Desktop Sidebar */}
       <div className="hidden md:block flex-shrink-0">
         <Sidebar limited={limited} memberPage={section?.id} preview={membership?.preview}
@@ -516,12 +539,11 @@ export default function ResellerLayout({ children }: { children: React.ReactNode
           )}
           {user?.referral_link&&pathname==='/dashboard/reseller'&&<InviteBanner key={user.referral_link} link={user.referral_link}/>}
           {user?.referral_link&&pathname==='/dashboard/reseller/digital-id'&&<div className="mx-auto mb-3 max-w-3xl rounded-xl bg-blue-50 p-3 text-sm text-blue-950">Use your Digital ID for purchases. <Link href="/dashboard/reseller/affiliate-link" className="font-bold underline">Open registration QR to invite members →</Link></div>}
-            {!user && loadError ? <button onClick={()=>window.location.reload()}>Unable to load your membership. Retry</button> : !user ? <p role="status">Loading your membership…</p> : section&&user.activation?.v3?
-            <MemberHome key={user.id} section={section} alerts={alerts} name={user.full_name} mobile={user.mobile??''} username={user.username} progress={user.activation} logout={handleLogout}/>
-            : showProgress && user.activation
+            {!user && loadError ? <button onClick={()=>window.location.reload()}>Unable to load your membership. Retry</button> : !user ? <p role="status">Loading your membership…</p> : memberContent ? memberContent : showProgress && user.activation
             ? <Activation name={user.full_name} progress={user.activation}/> : <MembershipContext.Provider value={user.activation ?? null}>{children}</MembershipContext.Provider>}
         </main>
       </div>
+      </>}
     </div>
   )
 }
