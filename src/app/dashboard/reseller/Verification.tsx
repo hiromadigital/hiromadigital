@@ -16,7 +16,7 @@ async function call(body?:FormData|object){
  return result
 }
 
-async function resize(file:File){
+async function resize(file:Blob){
  const image=await createImageBitmap(file)
  const scale=Math.min(1,1500/Math.max(image.width,image.height))
  const c=document.createElement('canvas')
@@ -63,6 +63,7 @@ export default function Verification({onVerified}:{onVerified?:()=>void}){
  const [error,fail]=useState('')
  const [hint,note]=useState('')
  const [consent,agree]=useState(false)
+ const [camera,setCamera]=useState<'id'|'selfie'|null>(null)
  const [stage,stepTo]=useState(1)
  const heading=useRef<HTMLHeadingElement>(null)
  function go(next:number){
@@ -95,7 +96,7 @@ export default function Verification({onVerified}:{onVerified?:()=>void}){
    }catch(e){fail((e as Error).message)}
    finally{wait(false)}
  }
- async function pick(file:File,isId:boolean){
+ async function pick(file:Blob,isId:boolean){
    if(busy)return
    wait(true);fail('')
    agree(false)
@@ -141,17 +142,20 @@ export default function Verification({onVerified}:{onVerified?:()=>void}){
      <p className="mt-3 font-bold text-[#102549]">{blob?'Check that everything is clear':isId?'Show the front of your ID':'Hold the ID beside your face'}</p>
      <p className="mt-1 text-sm text-slate-600">{isId?'Include all four corners. Avoid glare and keep the number readable.':'Look at the camera in good light. Keep your face and the same ID fully visible.'}</p>
      <div className="mt-4 grid justify-center gap-2 sm:flex sm:flex-wrap">
-       {[true,false].map(camera=><label key={String(camera)} className={'cursor-pointer focus-within:ring-2 focus-within:ring-blue-400 '+(camera?button:outline)}>
-         <svg aria-hidden="true" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
-           {camera?<><path d="M3 6h4l2-3h6l2 3h4q1 0 1 2v10q0 2-2 2H4q-2 0-2-2V8q0-2 1-2Z"/><circle cx="12" cy="13" r="4"/></>:<path d="M12 16V3m-5 5 5-5 5 5M3 15v5h18v-5"/>}
-         </svg>
-         {camera?(blob?'Retake ':'Take ')+name:'Upload '+name}
-         <input type="file" accept="image/*" capture={camera?(isId?'environment':'user'):undefined} className="sr-only" onChange={e=>{const file=e.target.files?.[0];if(file)void pick(file,isId);e.target.value=''}}/>
-       </label>)}
+       <button type="button" className={button} onClick={()=>setCamera(isId?'id':'selfie')}>
+         <svg aria-hidden="true" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8"><path d="M3 6h4l2-3h6l2 3h4q1 0 1 2v10q0 2-2 2H4q-2 0-2-2V8q0-2 1-2Z"/><circle cx="12" cy="13" r="4"/></svg>
+         {(blob?'Retake ':'Take ')+name}
+       </button>
+       <label className={'cursor-pointer '+outline}>
+         <svg aria-hidden="true" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="M12 16V3m-5 5 5-5 5 5M3 15v5h18v-5"/></svg>
+         Upload {name}
+         <input type="file" accept="image/*" className="sr-only" onChange={e=>{const file=e.target.files?.[0];if(file)void pick(file,isId);e.target.value=''}}/>
+       </label>
      </div>
    </div>
  }
  return <section aria-busy={busy} className="overflow-hidden rounded-3xl border border-slate-200 bg-white text-sm text-[#102549] shadow-[0_10px_36px_rgba(13,32,70,.07)]">
+   {camera&&<Camera isId={camera==='id'} close={()=>setCamera(null)} onPhoto={photo=>{setCamera(null);void pick(photo,camera==='id')}}/>}
    <header className="bg-gradient-to-br from-[#091938] to-[#1a416d] p-5 text-white sm:p-7">
      <div className="flex items-center gap-3">
        <svg className="shrink-0 rounded-2xl bg-white/10 p-2.5 text-[#ffdc80]" aria-hidden="true" width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinejoin="round" strokeLinecap="round"><path d="M12 2 3.5 5v6q0 7 8.5 11 8.5-4 8.5-11V5Z"/><path d="m8 12 3 3 5-6"/></svg>
@@ -189,7 +193,7 @@ export default function Verification({onVerified}:{onVerified?:()=>void}){
            </div>
            <p className="mt-2 text-xs text-slate-600">Need a correction? <a className="font-semibold underline" href="#help">Contact support</a> before continuing.</p>
          </div>
-         <label className="block font-semibold">ID type<select className={input} value={type} disabled={!!status.locked_type} onChange={e=>{generation.current++;choose(e.target.value);edit('');front(undefined);face(undefined);note('');fail('')}}>
+         <label className="block font-semibold">ID type<select className={input} value={type} onChange={e=>{generation.current++;choose(e.target.value);edit('');front(undefined);face(undefined);note('');fail('')}}>
            <option value="">Choose a valid photo ID</option>{IDENTITY_DOCUMENT_TYPES.map(t=><option key={t}>{t}</option>)}</select></label>
          {type&&picker(true)}
          {id&&<div><label className="block font-semibold">ID number<input className={input} autoComplete="off" maxLength={64} value={number} onChange={e=>{generation.current++;edit(e.target.value);note('')}}/></label>
@@ -238,4 +242,96 @@ function Illustration({card}:{card:boolean}){
      <circle cx="82" cy="48" r="11" fill="#ffd46b"/><path d="m77 48 4 4 6-8" stroke="#102549" strokeWidth="2.5"/>
    </g>
  </svg>
+}
+
+function Camera({isId,close,onPhoto}:{isId:boolean;close:()=>void;onPhoto:(photo:Blob)=>void}){
+ const dialog=useRef<HTMLDialogElement>(null)
+ const video=useRef<HTMLVideoElement>(null)
+ const [front,setFront]=useState(!isId)
+ const [attempt,retry]=useState(0)
+ const [ready,setReady]=useState(false)
+ const [error,setError]=useState('')
+ const [multiple,setMultiple]=useState(false)
+ const active=useRef(false)
+ useEffect(()=>{
+   const modal=dialog.current!
+   modal.showModal()
+   active.current=true
+   const hide=()=>{if(document.hidden)modal.close()}
+   document.addEventListener('visibilitychange',hide)
+   return ()=>{
+     active.current=false
+     document.removeEventListener('visibilitychange',hide)
+     modal.close()
+   }
+ },[])
+ useEffect(()=>{
+   const player=video.current!
+   let stream:MediaStream|undefined
+   let cancelled=false
+   function stop(){
+     stream?.getTracks().forEach(t=>t.stop())
+     player.srcObject=null
+   }
+   async function start(){
+     setError('');setReady(false)
+     if(!navigator.mediaDevices?.getUserMedia){
+       setError('Live camera is unavailable here. Open the portal in Safari or Chrome, or upload a photo.')
+       return
+     }
+     try{
+       const result=await navigator.mediaDevices.getUserMedia({audio:false,video:{
+         facingMode:{ideal:front?'user':'environment'},width:{ideal:1920},height:{ideal:1080}
+       }})
+       if(cancelled){result.getTracks().forEach(t=>t.stop());return}
+       stream=result
+       player.srcObject=stream
+       const track=stream.getVideoTracks()[0]
+       track.onended=()=>{if(!cancelled){stop();setReady(false);setError('Camera disconnected. Please try again.')}}
+       await player.play()
+       if(cancelled)return
+       setReady(true)
+       const devices=await navigator.mediaDevices.enumerateDevices().catch(()=>[])
+       if(!cancelled)setMultiple(devices.filter(d=>d.kind==='videoinput').length>1)
+     }catch(e){
+       if(cancelled)return
+       stop()
+       setError((e as Error).name==='NotAllowedError'
+         ?'Camera access is blocked. Allow camera access in your browser settings, then try again.'
+         :'Could not start the camera. Close other apps using it, or upload a photo instead.')
+     }
+   }
+   void start()
+   return ()=>{cancelled=true;stop()}
+ },[front,attempt])
+ function capture(){
+   const player=video.current!
+   if(!ready||!player.videoWidth||!player.videoHeight)return
+   setReady(false)
+   const canvas=document.createElement('canvas')
+   const scale=Math.min(1,1500/Math.max(player.videoWidth,player.videoHeight))
+   canvas.width=player.videoWidth*scale;canvas.height=player.videoHeight*scale
+   canvas.getContext('2d')!.drawImage(player,0,0,canvas.width,canvas.height)
+   canvas.toBlob(blob=>{
+     if(!active.current)return
+     if(blob)onPhoto(blob)
+     else setError('Unable to take a photo. Try again.')
+   },'image/jpeg',.94)
+ }
+ return <dialog ref={dialog} aria-labelledby="camera-title" onClose={e=>{if(!e.currentTarget.open)close()}}
+   className="fixed inset-0 m-auto max-h-[95dvh] w-[94vw] max-w-xl overflow-y-auto rounded-3xl bg-[#0d2046] p-4 text-white backdrop:bg-slate-950/80">
+   <div className="mb-3 flex items-center justify-between gap-3">
+     <h3 id="camera-title" className="text-lg font-bold">{isId?'Take ID photo':'Take selfie'}</h3>
+     <button type="button" className="rounded-xl border border-white/40 px-4 py-2" onClick={close}>Cancel</button>
+   </div>
+   <p className="mb-3 text-sm text-slate-200">{isId?'Fit all four corners in view. Keep the text in focus.':'Hold the same ID beside your face. Keep both visible.'}</p>
+   <video ref={video} autoPlay muted playsInline className={error?'hidden':'mx-auto max-h-[54dvh] w-full rounded-xl bg-black object-contain'}/>
+   {error?<div className="space-y-4">
+     <p role="alert" className="rounded-xl bg-white/10 p-4">{error}</p>
+     <button type="button" className="rounded-xl bg-white px-4 py-3 font-semibold text-slate-900" onClick={()=>retry(n=>n+1)}>Try camera again</button>
+   </div>:<div className="mt-4 flex flex-wrap items-center justify-center gap-3">
+     {multiple&&<button type="button" disabled={!ready} onClick={()=>setFront(!front)} className="rounded-xl border border-white/50 px-4 py-3">Switch camera</button>}
+     <button type="button" disabled={!ready} onClick={capture} className="rounded-full bg-amber-300 px-6 py-3 font-bold text-slate-950 disabled:opacity-60">{ready?'Capture photo':'Starting camera…'}</button>
+   </div>}
+ </dialog>
 }
