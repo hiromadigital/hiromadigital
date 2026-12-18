@@ -12,7 +12,7 @@ export default async function Page(){
  const [outlet]=await prisma.$queryRaw<{balance:string|null}[]>`SELECT balance::text FROM v3_checkout_outlets WHERE id=${user.id}`
  if(!outlet)notFound()
  const rows=await prisma.$queryRaw<{method:string;tendered:number|null;payment_ref:string;units:number;price:number;approved:boolean|null;name:string;submitted_at:Date}[]>`
- SELECT s.method,s.tendered::float8,s.payment_ref,s.units,s.price,s.approved,p.name,s.submitted_at FROM v3_sale_submissions s
+ SELECT s.method,s.tendered::float8,s.payment_ref,s.units,s.price,s.approved,p.name,s.submitted_at FROM v3_sales_history s
  JOIN products p ON p.id=s.product_id WHERE s.outlet_id=${user.id} ORDER BY submitted_at DESC LIMIT 50`
  return <main className="mx-auto max-w-3xl space-y-3 p-5 text-slate-900">
  <h1 className="text-2xl font-bold">Sales & load</h1>

@@ -25,6 +25,7 @@ const navItems = [
       },
       { label: 'Branches', href: '/dashboard/admin/branches', icon: '🏢' },
       { label: 'Resellers', href: '/dashboard/admin/resellers', icon: '👥' },
+      { label: 'Reseller Minimum', href: '/dashboard/admin/reseller-settings', icon: '⚙' },
       {
         label: 'Top Performers',
         href: '/dashboard/admin/top-performers',

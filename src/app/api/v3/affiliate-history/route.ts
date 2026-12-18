@@ -41,7 +41,7 @@ export async function GET(req:Request){
       }
       if(view==='receipts'){
         const rows=await prisma.$queryRaw`SELECT p.name,s.units,s.price,s.submitted_at,s.approved
-          FROM v3_sale_submissions s JOIN products p ON p.id=s.product_id WHERE s.buyer_id=${user.id}
+          FROM v3_sales_history s JOIN products p ON p.id=s.product_id WHERE s.buyer_id=${user.id}
           ORDER BY s.submitted_at DESC LIMIT 50`
         return Response.json(rows,{headers:{'Cache-Control':'private, no-store'}})
       }
@@ -57,7 +57,7 @@ export async function GET(req:Request){
       const [balance]=await prisma.$queryRaw<object[]>`
         SELECT b.earned::text,b.pending::text,b.available::text,b.verified_bottles,
           coalesce((SELECT json_agg(c) FROM (
-            SELECT bucket,amount,credited_at FROM public.v3_reward_credits
+            SELECT bucket,amount,credited_at FROM public.v3_wallet_entries
             WHERE beneficiary=b.user_id AND bucket IN ('affiliate','override')
             ORDER BY credited_at DESC,bucket LIMIT 30
           ) c),'[]'::json) AS history

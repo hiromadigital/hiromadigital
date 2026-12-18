@@ -1,3 +1,4 @@
+import {bottleCount,resellerMinimum} from '@/app/lib/resellerMinimum'
 import {StarterUnavailable,starterPricing} from '@/app/lib/starterPricing'
 import { randomUUID as newOrderId } from 'node:crypto'
 import { chargeCityLoad, LoadConflict } from '@/app/lib/cityLoad'
@@ -493,6 +494,11 @@ export async function POST(req: NextRequest) {
           },
         })
         if (products.length !== items.length) throw new Error('POS_PRODUCT_INVALID')
+        if(customerType==='member'&&!pending){
+          const count=bottleCount(items,products)
+          const minimum=await resellerMinimum(tx)
+          if(count>0&&count<minimum)throw Error('MIN_BOTTLES_'+minimum)
+        }
         const productMap = new Map(products.map((product) => [product.id, product]))
         const orderItems = items.map((item) => {
           const product = productMap.get(item.product_id)!
@@ -729,6 +735,7 @@ export async function POST(req: NextRequest) {
     if(error instanceof LoadConflict) return NextResponse.json({error:error.message},{status:409})
     console.error('[POS FINALIZE]', error)
     const code = error instanceof Error ? error.message : ''
+    if(/^MIN_BOTTLES_\d+$/.test(code))return NextResponse.json({error:`Reseller minimum is ${code.split('_')[2]} bottles.`},{status:409})
     if (code === 'POS_REPLAY' || (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2002')) {
       const receipt = await receiptFor(
         submittedClientTransactionId,

@@ -20,8 +20,8 @@ async function processSale(b:Record<string,any>|null,owner:string,origin:string,
  const key=typeof raw==='string'&&posLookup(raw)
  if(!key|| (raw.includes('/')&&![origin,'https://portal.hiromadigital.com','https://hiromadigital.com'].some(host=>raw.startsWith(host+'/verify/member/'))))
    return fail('Scan a Hiroma Digital ID or enter the exact username.')
- const [outlet]=await prisma.$queryRaw<{username:string;channel:string;balance:number|null;reserve:number|null}[]>`
- SELECT username,channel,balance::float8,company_available::float8 AS reserve FROM v3_checkout_outlets WHERE id=${owner}`
+ const [outlet]=await prisma.$queryRaw<{username:string;channel:string;balance:number|null;minimum:number;reserve:number|null}[]>`
+ SELECT minimum,username,channel,balance::float8,company_available::float8 AS reserve FROM v3_checkout_outlets CROSS JOIN v3_reseller_settings WHERE id=${owner}`
  if(!outlet)return fail('This outlet is not enabled for loyalty checkout.')
  const [m]=await prisma.$queryRaw<{id:string;username:string;member_id:string;count:number;tier:string|null}[]>`
  SELECT u.id,u.username,u.member_id,m.verified_bottles AS count,CASE WHEN m.approved_tier='reseller' AND (m.approved_at IS NULL OR m.approved_at>clock_timestamp() OR m.verified_bottles<5) THEN 'invalid' ELSE m.approved_tier END AS tier FROM users u
@@ -32,8 +32,8 @@ async function processSale(b:Record<string,any>|null,owner:string,origin:string,
  if(!m||(username&&m.username.toLowerCase()!==username.toLowerCase()))return fail('No eligible registered or loyalty member found.')
  if(m.tier!==null&&m.tier!=='reseller')return fail('This account is not eligible for outlet checkout. Do not collect payment.')
  const reseller=m.tier==='reseller'
- const terms=reseller?resellerTerms():posTerms(m.count)
- const minimum=reseller?5:1
+ const terms=reseller?resellerTerms(outlet.minimum):posTerms(m.count)
+ const minimum=reseller?outlet.minimum:1
  if(reseller&&outlet.channel==='city'&&(outlet.reserve??0)<minimum*20)
    return fail('Business reseller recognized. Insufficient company reserve. Contact HQ before collecting payment.')
  if(lookup){
@@ -54,7 +54,7 @@ async function processSale(b:Record<string,any>|null,owner:string,origin:string,
  if(b.step!=='complete'||!key.member_id||b.paidAndHandedOver!==true||typeof proof!=='string'||!/^[\w-]{43}$/.test(proof)
  ||typeof product!=='string'
  ||!['cash','gcash'].includes(method)||!Number.isSafeInteger(quantity)||quantity<minimum||quantity>terms.limit
- ||price!==terms.price||(method==='cash'?amount<price*quantity:amount!==price*quantity))return fail(reseller?'Check the receipt and amount for 5 to 10 bottles.':'Check receipt, amount and bottle count. Split purchases after bottle five.')
+ ||price!==terms.price||(method==='cash'?amount<price*quantity:amount!==price*quantity))return fail(reseller?`Check the receipt and amount for ${minimum} to 10 bottles.`:'Check receipt, amount and bottle count. Split purchases after bottle five.')
  const hash=hashWalkInScanProof(proof)
  const reference=method==='cash'?'CASH-'+hash.slice(0,20).toUpperCase():b.reference
  try{

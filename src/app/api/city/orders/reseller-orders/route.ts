@@ -1,3 +1,4 @@
+import {bottleCount,resellerMinimum} from '@/app/lib/resellerMinimum'
 import {lookupDigitalId} from '../../loyalty-pos/checkout'
 import {settlementOrigin} from '@/app/lib/v3Stage'
 import {StarterUnavailable,starterPricing,loadPerBottle} from '@/app/lib/starterPricing'
@@ -72,7 +73,7 @@ export async function GET(req: NextRequest) {
       if (load!==null && rate!==null && load<rate) return NextResponse.json({error:shortfall(load,rate)},{status:409})
       const proof = await issueWalkInScanProof(prisma, user.id, reseller.id)
       return NextResponse.json({
-        reseller:{...reseller,pending,load,rate},
+        reseller:{...reseller,pending,load,rate,minimum:pending?1:await resellerMinimum(prisma)},
         scan_proof: proof.token,
         scan_proof_expires_at: proof.expiresAt.toISOString(),
       },{headers:{'Cache-Control':'private, no-store'}})
@@ -152,7 +153,7 @@ export async function POST(req: NextRequest) {
     const products   = await prisma.product.findMany({
       where:  { id: { in: productIds }, is_active: true, ...(pending?{...await starterPricing(prisma),binary_eligible:true,pu_value:1}:{}) },
       select: {
-        id: true, name: true, price: true, reseller_price: true,
+        id: true, name: true, type:true, price: true, reseller_price: true,
         cost_price: true, city_price: true, branch_price: true,
       },
     })
@@ -160,6 +161,11 @@ export async function POST(req: NextRequest) {
     if (products.length !== productIds.length)
       return NextResponse.json({ error: 'One or more products not found.' }, { status: 400 })
 
+    if(reseller && !isNonMemberSale && !pending){
+      const count=bottleCount(items,products)
+      const minimum=await resellerMinimum(prisma)
+      if(count>0&&count<minimum)return NextResponse.json({error:`Reseller minimum is ${minimum} bottles.`},{status:409})
+    }
     const productMap = new Map(products.map((p) => [p.id, p]))
     let total_amount = 0
 

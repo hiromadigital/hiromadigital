@@ -14,7 +14,7 @@ export function purchaseHistory(buyer:string,page:number){
       SELECT CASE WHEN s.method='cash' THEN s.payment_ref ELSE s.ticket::text END receipt,
         p.name,s.units,s.price,s.submitted_at,s.approved,s.channel,u.username outlet,s.method,
         CASE WHEN s.approved AND s.price=219 THEN (249-219)*s.units ELSE 0 END savings
-      FROM v3_sale_submissions s
+      FROM v3_sales_history s
       JOIN products p ON p.id=s.product_id JOIN users u ON u.id=s.outlet_id
       WHERE s.buyer_id=${buyer}
     )

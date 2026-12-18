@@ -12,7 +12,7 @@ test('direct registrations include non-buyers and scope receipts and rewards to 
       CREATE TABLE v3_memberships(user_id text,approved_tier text,verified_bottles int);
       CREATE TABLE v3_retail_receipts(member_id text,sponsor_id text,settled_at date,units int,affiliate int,sponsor_override int,payment_ref text);
       CREATE TABLE v3_member_balances(user_id text,verified_bottles int);
-      CREATE TABLE v3_sale_submissions(payment_ref text,buyer_id text,outlet_id text,product_id text,approved boolean,price int,channel text);
+      CREATE TABLE v3_sales_history(payment_ref text,buyer_id text,outlet_id text,product_id text,approved boolean,price int,channel text);
       CREATE TABLE products(id text,name text);
       INSERT INTO products VALUES ('p','VICTORIA');
       INSERT INTO users VALUES ('shop','branch.sogod','Branch');
@@ -22,7 +22,7 @@ test('direct registrations include non-buyers and scope receipts and rewards to 
       INSERT INTO v3_retail_receipts VALUES ('1','a',current_date,4,200,0,'private1'),('1','a',current_date,2,50,10,'private2'),('3','b',current_date,1,50,0,'private3');
       ALTER TABLE v3_retail_receipts ADD COLUMN outlet_id text DEFAULT 'shop', ADD COLUMN nationwide_pool int DEFAULT 0;
       UPDATE v3_retail_receipts SET nationwide_pool=10 WHERE sponsor_override=10;
-      INSERT INTO v3_sale_submissions SELECT payment_ref,member_id,outlet_id,'p',true,249,'branch' FROM v3_retail_receipts;
+      INSERT INTO v3_sales_history SELECT payment_ref,member_id,outlet_id,'p',true,249,'branch' FROM v3_retail_receipts;
     `)
     async function query(q:ReturnType<typeof referralReport>){
       return (await db.query<{report:{total:number;registered:number;bottles:number;earned:number;rows:{username:string;product:string;price:number;available:boolean;nationwide_pool:number;outlet:string}[]};earned:string;directs:number}>(q.text,q.values)).rows[0]

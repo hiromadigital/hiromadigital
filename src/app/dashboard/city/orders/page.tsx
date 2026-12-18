@@ -443,6 +443,7 @@ function CreateResellerOrderModal({ onClose, onSuccess }: { onClose: () => void;
   const [resellers, setResellers]           = useState<Reseller[]>([])
   const [rate,setRate]=useState(0)
   const [load,setLoad]=useState<number|null>(null)
+  const [minimum,setMinimum]=useState(1)
   const [activationPending,setActivationPending]=useState(false)
   const [selectedResellerId, setResellerId] = useState('')
   const [selectedResellerName, setSelectedResellerName] = useState('')
@@ -523,6 +524,9 @@ function CreateResellerOrderModal({ onClose, onSuccess }: { onClose: () => void;
     if (!customerType) { setError('Choose whether the customer is a reseller/member or non-member.'); return }
     if (customerType === 'member' && !selectedResellerId) { setError('Scan or select the reseller before creating the order.'); return }
     if (cart.length === 0)   { setError('Add at least one item.'); return }
+    if(customerType==='member'&&!activationPending&&cart.reduce((sum,i)=>sum+i.quantity,0)<minimum){
+      setError(`Reseller minimum is ${minimum} bottles.`);return
+    }
     if (!hasSufficientPayment) {
       setError('Enter cash received equal to or greater than the order total.')
       return
@@ -574,6 +578,7 @@ function CreateResellerOrderModal({ onClose, onSuccess }: { onClose: () => void;
       const reseller = data.reseller as Reseller
       setRate(data.reseller.rate ?? 0)
       setLoad(data.reseller.load ?? null)
+      setMinimum(data.reseller.minimum)
       setActivationPending(!!data.reseller.pending)
       setResellerId(reseller.id)
       setScanProof(data.scan_proof)
@@ -692,6 +697,7 @@ function CreateResellerOrderModal({ onClose, onSuccess }: { onClose: () => void;
               <p className="text-xs font-semibold leading-5 text-[#8a641b]">
                 Customer: {customerType === 'member' ? selectedResellerId ? `Verified member · ${selectedResellerName}` : 'Member identification required' : 'Non-member'} · Pricing: {customerType === 'member' && !activationPending ? 'Reseller Price' : 'SRP'}
               </p>
+              {customerType==='member'&&selectedResellerId&&!activationPending&&<p className="text-sm font-semibold">Minimum {minimum} bottles per reseller order</p>}
               {(customerType === 'non_member' || selectedResellerId) && <input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search products..."
                 className="min-h-12 w-full rounded-lg border border-[#0D1B3E]/15 bg-[#F0F2F8] px-4 py-3 text-base text-[#0D1B3E] outline-none placeholder:text-gray-500 focus:border-[#C9A84C]" />
               }

@@ -30,7 +30,7 @@ export default function Checkout({initial:quote,onClose}:{initial:PosQuote;onClo
   const validPayment=/^\d+(?:\.\d{1,2})?$/.test(amount)&&received<=9999999999&&
     (cash?change>=0:change===0&&/^[a-z0-9_-]{6,100}$/i.test(reference.trim()))
   const scent=quote.stock.find(s=>s.id===product)?.name
-  const tier=minimum===5?'Business reseller':quote.count>=5?'Loyalty member':'Registered member'
+  const tier=quote.minimum!==undefined?'Business reseller':quote.count>=5?'Loyalty member':'Registered member'
   const money=(n:number)=>n.toLocaleString('en-PH',{style:'currency',currency:'PHP'})
   function clearPayment(){
     setAmount('');setReference('');checkRetail(false);setError('')
@@ -83,7 +83,7 @@ export default function Checkout({initial:quote,onClose}:{initial:PosQuote;onClo
             </select>
           </label>
         </div>:<p>No eligible bottles in stock. Do not take payment.</p>}
-        {minimum===5?<p className="text-xs">Minimum 5 bottles per reseller order.</p>:quote.count<5&&<p className="text-xs text-slate-600">Up to {quote.limit} at ₱249. Start a new sale for bottle 6 at ₱219.</p>}
+        {quote.minimum!==undefined?<p className="text-xs">Minimum {minimum} bottles per reseller order.</p>:quote.count<5&&<p className="text-xs text-slate-600">Up to {quote.limit} at ₱249. Start a new sale for bottle 6 at ₱219.</p>}
         {product&&<>
           {quote.balance!==undefined&&<p className="text-sm">City load ₱{quote.balance} · Deduction ₱{debit}</p>}
           {(short||reserveShort)&&<p role="alert" className="text-red-700">{short?'Insufficient City load.':'Insufficient company reserve.'} Do not collect payment.</p>}
@@ -98,14 +98,14 @@ export default function Checkout({initial:quote,onClose}:{initial:PosQuote;onClo
               {cash&&<button className="self-end rounded-xl border border-slate-300 py-3 text-sm font-semibold" onClick={()=>setAmount(String(total))}>Exact cash · ₱{total}</button>}
             </div>
             {!cash&&amount&&change!==0&&<p className="text-sm text-red-700">GCash must match the total due.</p>}
-            {minimum===5&&<label className="block text-sm"><input type="checkbox" checked={retailChecked} onChange={e=>checkRetail(e.target.checked)}/> I verified the reseller’s retail sales evidence.</label>}
+            {quote.minimum!==undefined&&<label className="block text-sm"><input type="checkbox" checked={retailChecked} onChange={e=>checkRetail(e.target.checked)}/> I verified the reseller’s retail sales evidence.</label>}
           </fieldset>}
           <div className="flex justify-between gap-2 rounded-2xl bg-slate-100 px-4 py-3 text-sm">
             <div>Total due<strong className="block text-2xl">{money(total)}</strong></div>
             {settlement&&cash&&<div className="text-right">{amount&&change<0?'Still due':'Change'}<strong className="block text-xl">{amount?money(Math.abs(change)):'—'}</strong></div>}
           </div>
           {settlement&&<p className="text-xs text-slate-600">Confirm only after receiving payment and handing over the bottles. Stock and rewards update immediately.</p>}
-          <button className={button+' w-full'} disabled={busy||short||reserveShort||quantity>available||(settlement&&(!validPayment||(minimum===5&&!retailChecked)))} onClick={()=>void send()}>
+          <button className={button+' w-full'} disabled={busy||short||reserveShort||quantity>available||(settlement&&(!validPayment||(quote.minimum!==undefined&&!retailChecked)))} onClick={()=>void send()}>
             {busy?'Processing…':settlement?'Confirm sale · '+money(total):'Confirm test payment & handover'}
           </button>
         </>}

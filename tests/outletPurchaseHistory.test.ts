@@ -9,11 +9,11 @@ test('lifetime totals span pages, exclude other buyers and unverified sales, and
   await db.exec(`
     create table users(id text,username text);
     create table products(id text,name text);
-    create table v3_sale_submissions(ticket text,method text,payment_ref text,units int,price int,submitted_at timestamptz,approved boolean,channel text,outlet_id text,product_id text,buyer_id text);
+    create table v3_sales_history(ticket text,method text,payment_ref text,units int,price int,submitted_at timestamptz,approved boolean,channel text,outlet_id text,product_id text,buyer_id text);
     insert into users values('branch','branch.sogod');
     insert into products values('p','VICTORIA');
-    insert into v3_sale_submissions select n::text,'cash','CASH-'||n,1,249,now(),true,'branch','branch','p','mary' from generate_series(1,11) n;
-    insert into v3_sale_submissions values
+    insert into v3_sales_history select n::text,'cash','CASH-'||n,1,249,now(),true,'branch','branch','p','mary' from generate_series(1,11) n;
+    insert into v3_sales_history values
       ('loyal','gcash','SECRET',2,219,now(),true,'branch','branch','p','mary'),
       ('resell','cash','R',5,199,now(),true,'branch','branch','p','mary'),
       ('pending','cash','P',4,219,now(),null,'branch','branch','p','mary'),

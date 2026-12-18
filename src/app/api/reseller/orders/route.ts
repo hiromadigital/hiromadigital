@@ -1,3 +1,4 @@
+import {bottleCount,resellerMinimum} from '@/app/lib/resellerMinimum'
 import {StarterUnavailable,starterPricing} from '@/app/lib/starterPricing'
 import {memberActivation,activationCheckout} from '@/app/lib/memberActivation'
 import { NextRequest, NextResponse } from 'next/server'
@@ -206,7 +207,7 @@ export async function POST(req: NextRequest) {
     const products = await prisma.product.findMany({
       where: { id: { in: productIds }, is_active: true, ...(pending?{...await starterPricing(prisma),binary_eligible:true,pu_value:1}:{}) },
       select: {
-        id: true, name: true, price: true, reseller_price: true,
+        id: true, name: true, type:true, price: true, reseller_price: true,
         cost_price: true, city_price: true, branch_price: true,
       },
     })
@@ -215,6 +216,11 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: 'One or more products not found or inactive.' }, { status: 400 })
     }
 
+    if(!pending){
+      const count=bottleCount(items,products)
+      const minimum=await resellerMinimum(prisma)
+      if(count>0&&count<minimum)return NextResponse.json({error:`Reseller minimum is ${minimum} bottles.`},{status:409})
+    }
     const productMap = new Map(products.map((p) => [p.id, p]))
 
     const inventory = await prisma.inventory.findMany({

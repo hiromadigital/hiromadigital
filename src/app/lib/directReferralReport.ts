@@ -11,7 +11,7 @@ export function referralReport(userId:string,page:number,search:string,buyer:str
         d.username,d.full_name,p.name product,s.price,s.channel,outlet.username outlet,
         coalesce(b.verified_bottles>=5,false) available
       FROM (${scope}) d JOIN v3_retail_receipts o ON o.member_id=d.user_id AND o.sponsor_id=${userId}
-      JOIN v3_sale_submissions s ON s.payment_ref=o.payment_ref AND s.buyer_id=o.member_id
+      JOIN v3_sales_history s ON s.payment_ref=o.payment_ref AND s.buyer_id=o.member_id
         AND s.outlet_id=o.outlet_id AND s.approved
       JOIN products p ON p.id=s.product_id
       JOIN users outlet ON outlet.id=o.outlet_id

@@ -5,7 +5,7 @@ function feed(id:string){
   return Prisma.sql`
     WITH sales AS (
       SELECT s.ticket,s.units,s.price,s.approved,coalesce(s.reviewed_at,s.submitted_at) stamp,p.name
-      FROM v3_sale_submissions s JOIN products p ON p.id=s.product_id WHERE buyer_id=${id}
+      FROM v3_sales_history s JOIN products p ON p.id=s.product_id WHERE buyer_id=${id}
     ), events(key,stamp,title,message,target,seen) AS (
       SELECT 'ref:'||r.user_id,r.verified_at,'New direct referral',
         '@'||u.username||' registered through your affiliate link.','referrals',false
@@ -19,7 +19,7 @@ function feed(id:string){
       SELECT 'reward:'||s.ticket,o.settled_at,
         CASE WHEN o.affiliate>0 THEN 'Affiliate reward' ELSE 'Sponsorship override' END,
         'You earned ₱'||(o.affiliate+o.sponsor_override)||' from a verified purchase. View your balance in My Wallet.',
-        'wallet',false FROM v3_retail_receipts o JOIN v3_sale_submissions s ON s.payment_ref=o.payment_ref
+        'wallet',false FROM v3_retail_receipts o JOIN v3_sales_history s ON s.payment_ref=o.payment_ref
         WHERE o.sponsor_id=${id} AND s.approved AND o.affiliate+o.sponsor_override>0
       UNION ALL
       SELECT 'loyalty',min(stamp),'Loyalty pricing unlocked',

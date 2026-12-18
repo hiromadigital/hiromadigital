@@ -20,8 +20,8 @@ export async function POST(req:NextRequest){
    const rows=await prisma.$queryRaw`SELECT sms.status sms_status,${rewardSmsEnabled()}::boolean sms_enabled,r.payment_ref,r.units,r.affiliate,r.sponsor_override,r.nationwide_pool,
     r.load_debit::int,r.settled_at,o.username outlet,u.username buyer,a.username sponsor
     FROM v3_retail_receipts r JOIN users o ON o.id=r.outlet_id JOIN users u ON u.id=r.member_id
-    JOIN users a ON a.id=r.sponsor_id LEFT JOIN v3_sale_submissions sale ON sale.payment_ref=r.payment_ref
-    LEFT JOIN v3_reward_sms sms ON sms.ticket=sale.ticket ORDER BY r.settled_at DESC LIMIT 50`
+    JOIN users a ON a.id=r.sponsor_id LEFT JOIN v3_sales_history sale ON sale.payment_ref=r.payment_ref
+    LEFT JOIN v3_receipt_sms sms ON sms.ticket=sale.ticket ORDER BY r.settled_at DESC LIMIT 50`
    return Response.json(rows,{headers:{'Cache-Control':'private, no-store'}})
   }
   if(b?.step==='list'){

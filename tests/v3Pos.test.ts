@@ -17,6 +17,6 @@ test('fifth bottle stays at retail and the next starts loyalty pricing',()=>{
  assert.equal(posTerms(6).price,219)
 })
 
-test('approved reseller receipt uses the five-bottle minimum and existing ten-unit cap',()=>{
- assert.deepEqual(resellerTerms(),{price:199,minimum:5,limit:10})
+test('approved reseller receipt uses the configured minimum and existing ten-unit cap',()=>{
+ assert.deepEqual(resellerTerms(3),{price:199,minimum:3,limit:10})
 })
