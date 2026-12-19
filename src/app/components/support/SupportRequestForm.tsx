@@ -26,16 +26,16 @@ export default function SupportRequestForm({ member = false, mode = 'feedback', 
 
   const refreshCaptcha = useCallback(async () => {
     if (member) return
-    const response = await fetch('/api/public/support-captcha', { cache: 'no-store' })
+    const response = await fetch('/api/public/support-captcha', { credentials: recovery ? 'omit' : 'same-origin', cache: 'no-store' })
     const data = await response.json()
     if (!response.ok) throw new Error(data.error || 'Unable to load human verification.')
     setCaptcha({ id: data.id, question: data.question })
-  }, [member])
+  }, [member, recovery])
 
   useEffect(() => {
     if (member) return
     let active = true
-    fetch('/api/public/support-captcha', { cache: 'no-store' })
+    fetch('/api/public/support-captcha', { credentials: recovery ? 'omit' : 'same-origin', cache: 'no-store' })
       .then(async (response) => {
         const data = await response.json()
         if (!response.ok) throw new Error(data.error || 'Unable to load human verification.')
@@ -43,7 +43,7 @@ export default function SupportRequestForm({ member = false, mode = 'feedback', 
       })
       .catch((cause) => { if (active) setError(cause instanceof Error ? cause.message : 'Unable to load human verification.') })
     return () => { active = false }
-  }, [member])
+  }, [member, recovery])
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
@@ -67,7 +67,7 @@ export default function SupportRequestForm({ member = false, mode = 'feedback', 
         })
       }
       const response = await fetch('/api/public/support-requests', {
-        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        method: 'POST', credentials: recovery ? 'omit' : 'same-origin', headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ ...data, captcha_id: captcha?.id, screenshot, screenshot_name: file?.name }),
       })
       const result = await response.json()
