@@ -1,8 +1,9 @@
+import {headquarters,hqLevel} from './headquarters'
 import { Prisma } from '@prisma/client'
 
 export type OrderingRole = 'city' | 'provincial' | 'regional'
 export type OrderingSupplier = { id: string; full_name: string; username: string; level: string }
-type SupplierDb = Pick<Prisma.TransactionClient, 'distributorProfile' | 'user'>
+type SupplierDb = Partial<Pick<Prisma.TransactionClient,'$queryRaw'>> & Pick<Prisma.TransactionClient, 'distributorProfile' | 'user'>
 
 export class OrderingSupplierChangedError extends Error {
   constructor() { super('The ordering supplier has changed. Reload the order form before placing this order.') }
@@ -25,6 +26,11 @@ export async function resolveOrderingSupplier(db: SupplierDb, buyerId: string, r
     const regional = await db.distributorProfile.findFirst({ where: { dist_level: 'regional', region_code: profile.region_code, is_active: true, user: { role: 'regional', status: 'active' } },
       select: { user: { select: { id: true, full_name: true, username: true } } }, orderBy: { id: 'asc' } })
     if (regional) return { ...regional.user, level: 'Regional Distributor' }
+  }
+  if(role==='city'&&profile.dist_level==='city'&&db.$queryRaw){
+    const hq=await headquarters(db as Pick<Prisma.TransactionClient,'$queryRaw'>)
+    if(!hq)return null
+    return {id:hq.id,full_name:hq.full_name,username:hq.username,level:hqLevel}
   }
   const admin = await db.user.findFirst({ where: { role: 'admin', status: 'active' }, orderBy: [{ created_at: 'asc' }, { id: 'asc' }], select: { id: true, full_name: true, username: true } })
   return admin ? { ...admin, level: 'Admin' } : null

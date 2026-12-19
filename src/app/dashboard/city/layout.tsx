@@ -185,6 +185,7 @@ function Sidebar({
     username: string;
     profile_photo?: string | null;
     distributor_profile?: { coverage_area: string; dist_level: string };
+    hq_site?: boolean
     v3_preview?: boolean
     v3_settlement?: boolean
     is_staff?: boolean;
@@ -258,6 +259,7 @@ function Sidebar({
       >
         {navItems.map((group) => {
           const visibleItems = [
+              ...(user?.hq_site&&!user.is_staff&&group.section==='Distribution'?[{label:'Sogod HQ',href:'/dashboard/city/headquarters',icon:'◆'}]:[]),
               ...((user?.v3_preview||user?.v3_settlement) && (user.v3_settlement||user.id==='preview_tacloban') && !user.is_staff && group.section==="Point of Sale" ? [{label:user.v3_settlement?"Sales & load":"City load wallet",href:"/dashboard/city/loyalty-wallet",icon:"💳"}] : []),
               ...group.items.filter(item=>!user?.v3_preview || !retiredPage(item.href)).filter(item=>item.href!=="/dashboard/city/load" || (!user?.is_staff && user?.distributor_profile?.dist_level==="city")),
               ...(group.section === "Main" && !user?.is_staff
@@ -596,7 +598,7 @@ export default function CityLayout({
     router.push("/login");
   };
 
-  const currentLabel =
+  const currentLabel = pathname==='/dashboard/city/headquarters'?'Sogod HQ':
     navItems
       .flatMap((g) => g.items)
       .sort((a, b) => b.href.length - a.href.length)

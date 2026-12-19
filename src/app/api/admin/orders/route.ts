@@ -1,3 +1,4 @@
+import {hqOrder} from '@/app/lib/headquarters'
 import { withAdminActivity } from '@/app/lib/adminActivity'
 import { NextRequest, NextResponse } from 'next/server'
 import { getCurrentUser } from '@/app/lib/auth'
@@ -99,8 +100,10 @@ export async function GET(req: NextRequest) {
       if (row.status === 'cancelled')  summary.cancelled  = count
     }
 
+    const tags=orders.length?await prisma.$queryRaw<{order_id:string}[]>`SELECT order_id FROM hq_dispatch WHERE order_id=ANY(${orders.map(o=>o.id)}::text[])`:[]
+    const hqIds=new Set(tags.map(t=>t.order_id))
     return NextResponse.json({
-      orders, summary,
+      orders:orders.map(o=>({...o,hq:hqIds.has(o.id)})), summary,
       meta: { total, page, pageSize, totalPages: Math.max(1, Math.ceil(total / pageSize)) },
     })
   } catch (error) {
@@ -119,6 +122,7 @@ export async function PATCH(req: NextRequest) {
     }
 
     const { order_id, status, payment_status, cancellation_reason } = await req.json()
+    if(typeof order_id==='string'&&await hqOrder(prisma,order_id))return NextResponse.json({error:'Sogod HQ processes this order. Open Headquarters to monitor it.'},{status:409})
     const allowed = ['pending', 'processing', 'delivered', 'cancelled']
 
     if (!order_id || (!status && !payment_status)) {

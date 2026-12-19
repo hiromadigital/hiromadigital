@@ -1,3 +1,4 @@
+import {headquarters} from '@/app/lib/headquarters'
 import {memberActivation} from '@/app/lib/memberActivation'
 import { guideEligible } from '@/app/lib/resellerGuide'
 import {joinOrigin,memberOrigin,previewOrigin,settlementOrigin} from '@/app/lib/v3Stage'
@@ -163,6 +164,7 @@ export async function GET() {
         v3_settlement: Boolean(settlementOrigin()),
         v3_preview: Boolean(previewOrigin()),
         activation,
+        hq_site: user.role==='city'&&!currentUser.is_staff&&distributor?.dist_level==='branch'&&(await headquarters(prisma))?.id===user.id,
         guide_enabled: user.role === 'reseller' && !currentUser.is_staff && guideEligible(user.reseller_profile, activation),
         pos_receipt_identity: posReceiptIdentity,
         password_change_required: passwordReviewDue,

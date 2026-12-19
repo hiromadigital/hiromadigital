@@ -1,8 +1,14 @@
+import {headquarters} from '@/app/lib/headquarters'
+import {getCurrentUser} from '@/app/lib/auth'
+import prisma from '@/app/lib/prisma'
 import DepositReconciliationPanel from '../reports/DepositReconciliationPanel'
 
-export default function BranchDepositsPage() {
+export default async function BranchDepositsPage() {
+  const u=await getCurrentUser()
+  const hq=u?.role==='city'&&!u.is_staff&&(await headquarters(prisma))?.id===u.id
   return (
     <div className="mx-auto w-full max-w-[1500px] space-y-5">
+      {hq&&<a className="block rounded-xl bg-white p-5 font-bold underline" href="/dashboard/city/headquarters#liquidation">Open Sogod HQ daily liquidation · Report each deposit only once →</a>}
       <header>
         <p className="text-xs font-bold uppercase tracking-[.18em] text-[#9a741d]">
           Cash control

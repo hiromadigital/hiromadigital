@@ -1,5 +1,6 @@
 'use client'
 import {MemberInbox,type useMemberAlerts} from './MemberAlerts'
+import Headquarters from '@/app/components/Headquarters'
 import PasskeySettings from '@/app/components/security/PasskeySettings'
 import Verification from './Verification'
 import OutletReceipts from './OutletReceipts'
@@ -205,7 +206,8 @@ export default function MemberHome({name,mobile,username,progress,logout,section
               {!preview&&<p>Online ordering is not yet available. Contact your HIROMA outlet to buy.</p>}
             </div>
           </section>}
-          {!preview&&page==='shop'&&<section className={card}>Online ordering is not yet available. Contact your HIROMA outlet for product availability.</section>}
+          {!preview&&page==='shop'&&v.tier==='dealer'&&<Headquarters/>}
+          {!preview&&page==='shop'&&v.tier!=='dealer'&&<section className={card}>Online ordering is not yet available. Contact your HIROMA outlet for product availability.</section>}
           {!preview&&page==='purchases'&&<>{v.tier==='reseller'&&<a className={action} href="/dashboard/reseller/orders">Online orders →</a>}<OutletReceipts/></>}
           {!preview&&page==='wallet'&&<><VerifiedBalances wallet/>{v.tier==='reseller'&&<a className={action+' mr-3'} href="/dashboard/reseller/payouts">Payouts →</a>}<a className={action} href="#verification">Verify email and identity →</a></>}
           {preview&&page==='shop'&&(v.tier==='dealer'?<p>Dealer wholesale checkout is unavailable in this preview.</p>:<Shop key={progress.bottles+'-'+v.tier} remaining={Math.max(0,progress.goal-progress.bottles)} name={name} mobile={mobile} price={v.tier==='reseller'?v.reseller:active?v.loyalty:v.retail}/>)}

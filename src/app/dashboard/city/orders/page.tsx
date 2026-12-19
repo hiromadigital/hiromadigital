@@ -24,6 +24,7 @@ interface OrderItem {
 }
 
 interface Order {
+  hq?:boolean
   id: string
   order_number: string | null
   order_type: string
@@ -189,7 +190,7 @@ function CreateOrderModal({ supplier, onClose, onSuccess }: {
           </div>
           <button onClick={onClose} className="text-gray-400 hover:text-[#0D1B3E] text-lg leading-none">✕</button>
         </div>
-        {replacement.picker}
+        {supplier.level!=='Sogod HQ'&&replacement.picker}
 
         <div className="flex items-center justify-between gap-3 border-b bg-slate-50 px-5 py-2 text-xs">
           <span role="status" className={stockError || invalidCart ? 'text-red-600' : 'text-gray-500'}>{stockError || (stockLoading ? 'Checking supplier stock…' : invalidCart ? 'Supplier stock changed. Adjust quantities before placing the order.' : 'Available quantities exclude stock reserved for other orders.')}</span>
@@ -909,6 +910,7 @@ export default function CityOrdersPage() {
               : 'Orders from your resellers'}
           </p>
         </div>
+        {tab==='my_orders'&&supplier?.level==='Sogod HQ'&&<a className="text-sm font-semibold underline" href="/dashboard/city/headquarters">HQ receipts</a>}
         {tab === 'my_orders' && (
           <button onClick={() => {
             if (!supplier) { alert('No supplier found. Please contact admin to set up your distribution chain.'); return }
@@ -999,7 +1001,7 @@ export default function CityOrdersPage() {
             const counterparty = order.is_non_member_sale && tab === 'reseller_orders'
               ? { full_name: order.customer_name || 'Walk-in Customer', username: 'non-member', role: 'Non-member' }
               : tab === 'my_orders' ? order.seller : order.buyer
-            const nextStatuses = tab === 'reseller_orders' ? STATUS_NEXT[order.status] : (order.status === 'pending' ? ['cancelled'] : [])
+            const nextStatuses = order.hq?[]:tab === 'reseller_orders' ? STATUS_NEXT[order.status] : (order.status === 'pending' ? ['cancelled'] : [])
             return (
               <div key={order.id}>
                 <div
@@ -1013,8 +1015,9 @@ export default function CityOrdersPage() {
                     <p className="text-xs text-gray-400 capitalize">@{counterparty.username} · {counterparty.role}</p>
                   </div>
 
+                  {order.hq&&<a className="font-semibold text-blue-800 underline" href="/dashboard/city/headquarters">{tab==='my_orders'?'Track HQ order / confirm receipt':'Process in HQ'}</a>}
                   {/* Payment info — only for reseller orders */}
-                  {tab === 'reseller_orders' && (
+                  {!order.hq&&tab === 'reseller_orders' && (
                     <div>
                       <p className="text-[10px] text-gray-500">{PAYMENT_LABEL[order.payment_method || 'cash_on_pickup'] || order.payment_method}</p>
                       {order.payment_reference && (

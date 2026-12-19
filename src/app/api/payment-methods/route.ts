@@ -1,3 +1,5 @@
+import {resolveOrderingSupplier} from '@/app/lib/orderingSupplier'
+import {hqLevel,headquarters} from '@/app/lib/headquarters'
 import {pickupDefault} from '@/app/lib/approvedReseller'
 import { withAdminActivity } from '@/app/lib/adminActivity'
 import { NextRequest, NextResponse } from 'next/server'
@@ -79,6 +81,13 @@ export async function GET(req: NextRequest) {
     if (user.role === 'city') {
       // If user_id param — return that user's approved methods (supplier's methods)
       // Otherwise — return own methods
+      const supplier=user_id?await resolveOrderingSupplier(prisma,user.id,'city'):null
+      if(supplier?.level===hqLevel&&supplier.id===user_id){
+        const site=await headquarters(prisma)
+        if(!site)return NextResponse.json({methods:[]})
+        return NextResponse.json({methods:await prisma.paymentMethod.findMany({where:{user_id:site.company,status:'approved',is_enabled:true},
+          select:{id:true,type:true,account_name:true,account_number:true,bank_name:true}})})
+      }
       const targetId = user_id || user.id
       const authorizedSupplierId = await resolveAuthorizedSupplier(user, req)
       if (!canReadPaymentMethodTarget(user.id, user.role, targetId, authorizedSupplierId)) return NextResponse.json({ error: 'Payment method access denied.' }, { status: 403 })

@@ -60,6 +60,7 @@ const navItems = [
   {
     section: 'Finance',
     items: [
+      { label: 'Sogod HQ', href: '/dashboard/admin/headquarters', icon: '◆' },
       { label: 'Orders', href: '/dashboard/admin/orders', icon: '🛒' },
       { label: 'Load Management', href: '/dashboard/admin/load', icon: '💳' },
         { label: 'Member ID review', href: '/dashboard/admin/member-kyc', icon: '🪪' },

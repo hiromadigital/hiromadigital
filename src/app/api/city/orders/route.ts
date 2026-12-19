@@ -1,3 +1,4 @@
+import {hqOrder,hqLevel,headquarters} from '@/app/lib/headquarters'
 import { createRequestIdentity, readRequestReceipt, lockRequestReceipt, saveRequestReceipt, RequestReceiptError } from '@/app/lib/requestReceipt'
 import { parseOrderReplacements, reserveOrderReplacements, orderReplacementError } from '@/app/lib/orderReplacements'
 import { NextRequest, NextResponse } from 'next/server'
@@ -123,8 +124,10 @@ export async function GET(req: NextRequest) {
       if (row.status === 'cancelled')  summary.cancelled  = count
     }
 
+    const tags=orders.length?await prisma.$queryRaw<{order_id:string}[]>`SELECT order_id FROM hq_dispatch WHERE order_id=ANY(${orders.map(o=>o.id)}::text[])`:[]
+    const hqIds=new Set(tags.map(t=>t.order_id))
     return NextResponse.json({
-      orders,
+      orders:orders.map(o=>({...o,hq:hqIds.has(o.id)})),
       summary,
       supplier,
       meta: { total, page, pageSize, totalPages: Math.max(1, Math.ceil(total / pageSize)) },
@@ -172,8 +175,17 @@ export async function POST(req: NextRequest) {
     }
 
     assertOrderingSupplier(supplier_id, supplier)
+    const hq=supplier.level===hqLevel
+    if(hq&&!['cash','gcash','bank_transfer'].includes(payment_method))return NextResponse.json({error:'Select a payment method.'},{status:400})
+    if(hq&&payment_method!=='cash'){
+      const site=await headquarters(prisma)
+      if(!site||typeof payment_reference!=='string'||payment_reference.trim().length<4||
+        !await prisma.paymentMethod.findFirst({where:{user_id:site.company,type:payment_method,is_enabled:true,status:'approved'}}))
+        return NextResponse.json({error:'Use an approved HQ account and enter your payment reference.'},{status:400})
+    }
     const replacementSelection = parseOrderReplacements(replacements)
 
+    if(hq&&replacementSelection.length)return NextResponse.json({error:'Submit replacements separately from HQ orders.'},{status:400})
     const productIds = items.map((i: { product_id: string }) => i.product_id)
     const buyerProfile = await prisma.distributorProfile.findUnique({
       where: { user_id: user.id },
@@ -200,7 +212,7 @@ export async function POST(req: NextRequest) {
       const unit_price = configuredPrice
       const subtotal   = unit_price * item.quantity
       total_amount    += subtotal
-      return { product_id: item.product_id, quantity: item.quantity, unit_price, subtotal }
+      return { product_id: item.product_id, quantity: item.quantity, unit_price, subtotal,...(hq?{unit_acquisition_cost:product.cost_price}:{}) }
     })
 
     const stockErrors: string[] = []
@@ -248,15 +260,17 @@ export async function POST(req: NextRequest) {
         id: true, status: true, total_amount: true, created_at: true,
         seller: { select: { full_name: true, username: true } },
       } })
-      const supplierActionUrl = supplier.level === 'Admin'
+      if(hq)await tx.$executeRaw`INSERT INTO hq_dispatch(order_id,kind) VALUES(${created.id},'City')`
+      const supplierActionUrl = hq?'/dashboard/city/headquarters':supplier.level === 'Admin'
         ? '/dashboard/admin/orders'
         : supplier.level === 'Regional Distributor'
           ? '/dashboard/regional/orders'
           : '/dashboard/provincial/orders'
       await reserveOrderReplacements(tx, created.id, user.actor_id || user.id, replacementSelection)
-      const recipients = supplier.level === 'Admin'
+      const recipients = hq||supplier.level === 'Admin'
         ? await tx.user.findMany({ where: { role: 'admin' }, select: { id: true } })
         : [{ id: supplier.id }]
+      if(hq)recipients.push({id:supplier.id})
       await tx.notification.createMany({ data: recipients.map((recipient) => ({
         user_id: recipient.id,
         type: 'order_pending',
@@ -265,7 +279,7 @@ export async function POST(req: NextRequest) {
         amount: total_amount,
         entity_type: 'order',
         entity_id: created.id,
-        action_url: supplierActionUrl,
+        action_url: hq&&recipient.id!==supplier.id?'/dashboard/admin/headquarters':supplierActionUrl,
       })) })
       await saveRequestReceipt(tx, request, created)
       return { result: created, replayed: false as const }
@@ -337,6 +351,7 @@ export async function PATCH(req: NextRequest) {
     if (!order) {
       return NextResponse.json({ error: 'Order not found or action not allowed.' }, { status: 404 })
     }
+    if(await hqOrder(prisma,order.id))return NextResponse.json({error:'Use HQ Orders for this wholesale order.'},{status:409})
     if (payment_status && !canUpdateOrderPaymentStatus(user.id, order)) {
       return NextResponse.json({ error: 'Only the seller can confirm payment.' }, { status: 403 })
     }

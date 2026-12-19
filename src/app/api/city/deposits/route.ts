@@ -1,3 +1,4 @@
+import {headquarters} from '@/app/lib/headquarters'
 import { randomBytes } from 'crypto'
 import { NextRequest, NextResponse } from 'next/server'
 import { Prisma } from '@prisma/client'
@@ -45,6 +46,7 @@ export async function POST(req: NextRequest) {
   try {
     const user = await branchUser()
     if (!user) return NextResponse.json({ error: 'Branch access required.' }, { status: 403 })
+    const isHQ=(await headquarters(prisma))?.id===user.id
     if (user.is_staff && !user.permissions?.includes('deposit_submit')) return NextResponse.json({ error: 'Deposit Submitter permission is required.' }, { status: 403 })
     const body = await req.json(), periodStart = validDate(body.period_start), periodEndInclusive = validDate(body.period_end), depositedAt = validDate(body.deposited_at)
     const amount = Number(body.deposit_amount), bankName = String(body.bank_name || '').trim(), bankReference = String(body.bank_reference || '').trim(), lastFour = String(body.bank_account_last_four || '').trim(), proofData = String(body.proof_data_url || '')
@@ -57,6 +59,9 @@ export async function POST(req: NextRequest) {
       // Serialize deposit-period claims per branch so concurrent submissions
       // cannot both pass the overlap check and freeze the same cash twice.
       await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${user.id}))`
+      if(isHQ&&(await tx.$queryRaw<object[]>`SELECT FROM hq_close WHERE state<>'rejected' AND
+        (lower(bank_ref)=lower(${bankReference}) OR business_day BETWEEN (${periodStart}::timestamptz AT TIME ZONE 'Asia/Manila')::date AND (${periodEndInclusive}::timestamptz AT TIME ZONE 'Asia/Manila')::date)`).length)
+        throw new DepositPeriodConflictError('This period or deposit is already recorded under Sogod HQ liquidation.')
       const overlapping = await tx.branchCashDeposit.findFirst({
         where: {
           branch_id: user.id,

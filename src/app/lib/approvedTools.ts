@@ -21,6 +21,7 @@ export function memberDestination(path:string){
 const methods:Record<string,readonly string[]>={
   '/api/public/support-captcha':['GET'],
   '/api/public/support-requests':['POST'],
+  '/api/headquarters':['GET','POST'],
   '/api/v3/withdrawals':['GET','POST'],
   '/api/reseller/search':['GET'],
   '/api/reseller/rank-bonuses':['GET'],

@@ -19,6 +19,7 @@ interface OrderItem {
 
 interface Order {
   id: string
+  hq?:boolean
   order_number: string | null
   order_type: string
   status: string
@@ -315,7 +316,8 @@ export default function AdminOrdersPage() {
                       <circle cx="12" cy="12" r="3"/>
                     </svg>
                   </button>
-                    {order.payment_status !== 'paid' && order.status !== 'cancelled' && (
+                    {order.hq&&<a href="/dashboard/admin/headquarters" className="underline">Monitor HQ</a>}
+                    {!order.hq&&order.payment_status !== 'paid' && order.status !== 'cancelled' && (
                       <button
                         disabled={updatingId === order.id}
                         onClick={async () => {
@@ -345,7 +347,7 @@ export default function AdminOrdersPage() {
                       </svg>
                     </button>
                     )}
-                  {STATUS_NEXT[order.status]?.map((next) => (
+                  {!order.hq&&STATUS_NEXT[order.status]?.map((next) => (
                     <button key={next}
                       disabled={updatingId === order.id || (next === 'processing' && !canProcess(order))}
                       onClick={() => next === 'cancelled' ? setCancelConfirm(order.id) : handleStatusUpdate(order.id, next)}

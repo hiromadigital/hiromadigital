@@ -1,0 +1,20 @@
+import type {Prisma} from '@prisma/client'
+type Db=Pick<Prisma.TransactionClient,'$queryRaw'>
+export async function headquarters(db:Db){
+ const [site]=await db.$queryRaw<{id:string;company:string;username:string;full_name:string}[]>`
+   SELECT u.id,h.company,u.username,u.full_name FROM hq_site h
+   JOIN users u ON u.id=h.outlet JOIN distributor_profiles d ON d.user_id=u.id
+   WHERE u.role='city' AND u.status='active' AND NOT u.login_disabled AND d.is_active AND d.dist_level='branch'`
+ return site
+}
+export async function hqOrder(db:Db,id:string){
+ const [row]=await db.$queryRaw<{found:boolean}[]>`SELECT EXISTS(SELECT FROM hq_dispatch WHERE order_id=${id}) found`
+ return row.found
+}
+export const hqLevel='Sogod HQ'
+export function allowedNext(current:string,action:string){
+ return (action==='prepare'&&current==='pending')||
+ (action==='ready'&&current==='processing')||
+ (action==='release'&&current==='ready_for_pickup')||
+ (action==='cancel'&&['pending','processing','ready_for_pickup'].includes(current))
+}
