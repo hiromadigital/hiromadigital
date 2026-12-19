@@ -73,3 +73,14 @@ export async function resetLoginAccountFailures(username: string) {
   const accountKey = bucketKey('account', normalizeLoginIdentifier(username))
   await prisma.loginRateLimit.deleteMany({ where: { bucket_key: accountKey } })
 }
+
+export async function allowRecoveryRequest(headers: Headers, key: string) {
+  const ip = bucketKey('ip', 'recovery:' + getSupportClientAddress(headers))
+  if (await consumeBucket(ip, 15) > 15) return false
+  return await consumeBucket(bucketKey('account', 'recover-input:' + key), 15) <= 5
+}
+
+export async function allowRecoveryMail(id: string) {
+  const key = bucketKey('account', 'recover-mail:' + id)
+  return await consumeBucket(key, 15) <= 3
+}

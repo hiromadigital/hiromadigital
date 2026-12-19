@@ -41,3 +41,8 @@ async function deliver(email:string,subject:string,text:string,keyId:string,code
     return !error && Boolean(data?.id)
   } catch {return false}
 }
+
+export function sendPasswordCode(email:string,code:string,id:string){
+  const text = 'Your HIROMA Digital password reset code is '+code+'. It expires in 10 minutes. Never share this code, even with support. If you did not request this, ignore this message.'
+  return deliver(email,'Reset your HIROMA Digital password',text,'password-'+id,null,process.env)
+}
