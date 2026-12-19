@@ -36,7 +36,7 @@ interface IncomingTransfer {
   totals: { expected: number; accepted: number; damaged: number; missing: number }
 }
 
-const PAGE_SIZE = 15
+const PAGE_SIZE = 50
 
 const fmt  = (n: number) => `₱${Number(n).toLocaleString('en-PH', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
 const fmtS = (n: number) => {
@@ -170,7 +170,7 @@ export default function CityInventoryPage() {
       <div className="flex items-center justify-between">
         <div>
           <h1 className="text-xl font-bold text-[#0D1B3E]">Inventory</h1>
-          <p className="text-xs text-gray-400 mt-0.5">Manage your city stock levels and product movement</p>
+          <p className="text-xs text-gray-400 mt-0.5">Manage stock levels and product movement at this outlet</p>
         </div>
         <div className="text-xs text-gray-400 bg-white border border-[#0D1B3E]/8 px-3 py-2 rounded-xl">
           Last updated: {new Date().toLocaleTimeString('en-PH', { hour: '2-digit', minute: '2-digit' })}
@@ -331,15 +331,15 @@ export default function CityInventoryPage() {
         <div className="bg-white rounded-2xl border border-[#0D1B3E]/8 overflow-hidden">
           {/* Filters */}
           <div className="flex flex-wrap items-center gap-2 px-4 py-3 border-b border-[#0D1B3E]/8">
-            <div className="flex items-center gap-2 flex-1 min-w-[200px] bg-[#f8f9fc] border border-[#0D1B3E]/10 rounded-xl px-3 py-2">
+            <div className="flex items-center gap-2 flex-1 min-w-0 basis-56 bg-[#f8f9fc] border border-[#0D1B3E]/10 rounded-xl px-3 py-2">
               <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" className="text-gray-300">
                 <circle cx="11" cy="11" r="8"/><path d="m21 21-4.35-4.35"/>
               </svg>
               <input value={searchInput} onChange={e => setSearchInput(e.target.value)}
-                placeholder="Search products..."
-                className="flex-1 bg-transparent text-sm text-[#0D1B3E] outline-none placeholder:text-gray-300" />
+                aria-label="Search inventory products" placeholder="Search products..."
+                className="min-w-0 flex-1 bg-transparent text-sm text-[#0D1B3E] outline-none placeholder:text-gray-300" />
             </div>
-            <div className="flex gap-1">
+            <div className="flex flex-wrap gap-1">
               {(['all', 'physical', 'digital'] as const).map(f => (
                 <button key={f} onClick={() => setTypeFilter(f)}
                   className={`text-xs px-3 py-1.5 rounded-lg capitalize transition-colors ${typeFilter === f ? 'bg-[#010521] text-white' : 'bg-[#f8f9fc] text-gray-400 hover:text-[#0D1B3E]'}`}>
@@ -347,7 +347,7 @@ export default function CityInventoryPage() {
                 </button>
               ))}
             </div>
-            <div className="flex gap-1">
+            <div className="flex flex-wrap gap-1">
               {[
                 { key: 'all', label: 'All' },
                 { key: 'out', label: '❌ Out' },
@@ -362,8 +362,9 @@ export default function CityInventoryPage() {
             </div>
           </div>
 
+          <p className="px-4 py-2 text-xs font-medium text-slate-600" aria-live="polite">{loading ? "Loading..." : `${items.length} of ${meta.total} products`}</p>
           {/* Column headers */}
-          <div className="grid grid-cols-6 px-4 py-2.5 bg-[#f8f9fc] border-b border-[#0D1B3E]/8">
+          <div className="hidden xl:grid xl:grid-cols-[minmax(0,2fr)_1fr_1fr_1fr_120px_1fr] gap-3 px-4 py-2.5 bg-[#f8f9fc] border-b border-[#0D1B3E]/8">
             {['Product', 'Type', 'Stock', 'Level', 'Threshold', 'Status'].map(h => (
               <p key={h} className="text-[10px] text-gray-400 uppercase tracking-wide font-semibold">{h}</p>
             ))}
@@ -383,10 +384,10 @@ export default function CityInventoryPage() {
             const status = getStockStatus(item.quantity, item.low_stock_threshold)
             const isEditing = editingId === item.id
             return (
-              <div key={item.id} className={`grid grid-cols-6 px-4 py-3.5 border-b border-[#0D1B3E]/5 hover:bg-[#f8f9fc] transition-colors items-center ${!item.product.is_active ? 'opacity-50' : ''}`}>
+              <div key={item.id} className={`grid grid-cols-2 xl:grid-cols-[minmax(0,2fr)_1fr_1fr_1fr_120px_1fr] gap-3 px-4 py-3.5 border-b border-[#0D1B3E]/5 hover:bg-[#f8f9fc] transition-colors items-center ${!item.product.is_active ? 'opacity-50' : ''}`}>
                 {/* Product */}
-                <div>
-                  <p className="text-xs font-semibold text-[#0D1B3E] truncate">{item.product.name}</p>
+                <div className="min-w-0 col-span-2 xl:col-span-1">
+                  <p className="text-xs font-semibold text-[#0D1B3E] [overflow-wrap:anywhere]">{item.product.name}</p>
                   {item.product.city_price != null && <p className="text-[10px] text-gray-400">{fmt(item.product.city_price)} / unit</p>}
                 </div>
                 {/* Type */}
@@ -401,7 +402,8 @@ export default function CityInventoryPage() {
                 {/* Level bar */}
                 <StockBar quantity={item.quantity} threshold={item.low_stock_threshold} />
                 {/* Threshold (editable) */}
-                <div>
+                <div className="col-span-2 xl:col-span-1">
+                  <span className="mr-2 text-xs text-slate-500 xl:hidden">Low stock threshold</span>
                   {isEditing ? (
                     <div className="flex items-center gap-1">
                       <input type="number" value={editThreshold}
@@ -428,7 +430,7 @@ export default function CityInventoryPage() {
                   )}
                 </div>
                 {/* Status */}
-                <span className="text-[10px] px-2 py-0.5 rounded-full font-semibold w-fit"
+                <span className="text-[10px] px-2 py-0.5 rounded-full font-semibold w-fit max-xl:col-start-2 max-xl:row-start-2"
                   style={{ background: status.bg, color: status.color }}>
                   {status.label}
                 </span>
@@ -447,7 +449,7 @@ export default function CityInventoryPage() {
             <p className="text-sm font-bold text-[#0D1B3E]">Product Movement</p>
             <p className="text-xs text-gray-400 mt-0.5">Based on delivered orders</p>
           </div>
-          <div className="grid grid-cols-6 px-5 py-2.5 bg-[#f8f9fc]">
+          <div className="overflow-x-auto"><div className="min-w-[760px]"><div className="grid grid-cols-[2fr_repeat(5,1fr)] gap-2 px-5 py-2.5 bg-[#f8f9fc]">
             {['Product', 'Type', 'Units Sold', 'Revenue', 'Cost', 'Profit'].map(h => (
               <p key={h} className="text-[10px] text-gray-400 uppercase tracking-wide font-semibold">{h}</p>
             ))}
@@ -462,13 +464,13 @@ export default function CityInventoryPage() {
             const maxUnits = productSales[0]?.units_sold || 1
             const barPct = Math.round((p.units_sold / maxUnits) * 100)
             return (
-              <div key={p.product_id || i} className="grid grid-cols-6 px-5 py-3.5 border-b border-[#0D1B3E]/5 hover:bg-[#f8f9fc] items-center transition-colors">
+              <div key={p.product_id || i} className="grid grid-cols-[2fr_repeat(5,1fr)] gap-2 px-5 py-3.5 border-b border-[#0D1B3E]/5 hover:bg-[#f8f9fc] items-center transition-colors">
                 <div className="flex items-center gap-2">
                   <div className="w-6 h-6 rounded-full flex items-center justify-center text-[10px] font-bold flex-shrink-0"
                     style={{ background: i === 0 ? '#C9A84C' : i === 1 ? '#9ca3af' : i === 2 ? '#cd7f32' : '#f1f5f9', color: i < 3 ? 'white' : '#9ca3af' }}>
                     {i + 1}
                   </div>
-                  <p className="text-xs font-semibold text-[#0D1B3E] truncate">{p.name}</p>
+                  <p className="text-xs font-semibold text-[#0D1B3E] [overflow-wrap:anywhere]">{p.name}</p>
                 </div>
                 <span className="text-[10px] bg-[#eef0f8] text-[#0D1B3E] px-2 py-0.5 rounded-full capitalize font-medium w-fit">{p.type}</span>
                 <div>
@@ -488,6 +490,7 @@ export default function CityInventoryPage() {
               </div>
             )
           })}
+          </div></div>
         </div>
       )}
 
