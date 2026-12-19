@@ -211,7 +211,7 @@ export default function ResellersPage() {
         <div>
           <h1 className="text-xl font-semibold text-[#0D1B3E]">Resellers</h1>
           <p className="text-sm text-gray-400 mt-0.5">
-            Manage all MLM resellers in the network
+            Manage reseller accounts, including approved member upgrades
           </p>
         </div>
         <div className="max-w-xs rounded-lg border border-[#C9A84C]/30 bg-[#C9A84C]/10 px-4 py-2 text-right">

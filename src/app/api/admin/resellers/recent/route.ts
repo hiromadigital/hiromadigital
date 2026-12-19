@@ -1,3 +1,4 @@
+import { adminMemberGroups } from '@/app/lib/adminMemberGroups'
 import { NextRequest, NextResponse } from 'next/server'
 import { getCurrentUser } from '@/app/lib/auth'
 import prisma from '@/app/lib/prisma'
@@ -20,9 +21,10 @@ export async function GET(req: NextRequest) {
       )
     }
 
+    const {sellers} = await adminMemberGroups(prisma)
     const resellers = await prisma.user.findMany({
       where: {
-        role: 'reseller',
+        ...sellers,
         created_at: { gte: period.start, lt: period.end },
       },
       orderBy: { created_at: 'desc' },

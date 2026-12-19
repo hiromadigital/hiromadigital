@@ -85,7 +85,7 @@ export function adminStaffPermissionForPath(pathname: string, method = 'GET'): A
     [pathname.startsWith('/dashboard/admin/support-center') || pathname.startsWith('/api/admin/support-requests') || pathname.startsWith('/api/support/tickets'), 'support_center', 'reply'],
     [pathname.startsWith('/dashboard/admin/audit-logs') || pathname.startsWith('/api/admin/audit-logs'), 'audit_logs', null],
     [pathname.startsWith('/dashboard/admin/distributors') || pathname.startsWith('/api/admin/distributors'), 'distributors', 'manage'],
-    [pathname.startsWith('/dashboard/admin/resellers') || pathname.startsWith('/api/admin/resellers') || pathname.startsWith('/dashboard/admin/top-performers') || pathname.startsWith('/api/admin/top-performers') || pathname.startsWith('/dashboard/admin/network') || pathname.startsWith('/api/admin/network'), 'resellers', 'manage'],
+    [pathname.startsWith('/dashboard/admin/loyalty-members') || pathname.startsWith('/api/admin/loyalty-members') || pathname.startsWith('/dashboard/admin/resellers') || pathname.startsWith('/api/admin/resellers') || pathname.startsWith('/dashboard/admin/top-performers') || pathname.startsWith('/api/admin/top-performers') || pathname.startsWith('/dashboard/admin/network') || pathname.startsWith('/api/admin/network'), 'resellers', 'manage'],
     [pathname.startsWith('/dashboard/admin/products') || pathname.startsWith('/api/admin/products'), 'products', 'manage'],
     [pathname.startsWith('/dashboard/admin/ranks') || pathname.startsWith('/api/admin/ranks'), 'ranks', 'manage'],
     [pathname.startsWith('/dashboard/admin/packages') || pathname.startsWith('/api/admin/packages'), 'packages', 'manage'],

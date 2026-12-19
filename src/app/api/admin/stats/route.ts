@@ -1,3 +1,4 @@
+import { adminMemberGroups } from '@/app/lib/adminMemberGroups'
 import { NextRequest, NextResponse } from 'next/server'
 import { getCurrentUser } from '@/app/lib/auth'
 import prisma from '@/app/lib/prisma'
@@ -67,10 +68,12 @@ export async function GET(req: NextRequest) {
       where:  { role: 'admin' },
       select: { id: true },
     })
+    const {loyalty,sellers} = await adminMemberGroups(prisma)
     const adminId = adminUser?.id
 
     // ── Run all independent queries in parallel ──
     const [
+      totalLoyaltyMembers,
       totalResellers,
       totalDistributors,
       pendingPayoutsAgg,
@@ -104,12 +107,13 @@ export async function GET(req: NextRequest) {
       commissionExpenseBreakdown,
       distributionProfitBreakdown,
     ] = await Promise.all([
-      prisma.user.count({ where: { role: 'reseller' } }),
+      prisma.user.count({where:loyalty}),
+      prisma.user.count({where:sellers}),
       prisma.distributorProfile.count({ where: { is_active: true } }),
       prisma.payout.aggregate({ where: { status: 'pending' }, _sum: { amount: true }, _count: { id: true } }),
-      prisma.user.count({ where: { role: 'reseller', created_at: { gte: periodStart, lt: periodEnd } } }),
-      prisma.user.count({ where: { role: 'reseller', created_at: { gte: previousStart, lt: previousEnd } } }),
-      prisma.user.count({ where: { role: 'reseller', created_at: { gte: monthStart } } }),
+      prisma.user.count({ where: { ...sellers, created_at: { gte: periodStart, lt: periodEnd } } }),
+      prisma.user.count({ where: { ...sellers, created_at: { gte: previousStart, lt: previousEnd } } }),
+      prisma.user.count({ where: { ...sellers, created_at: { gte: monthStart } } }),
       prisma.product.count({ where: { is_active: true } }),
       prisma.pin.count({ where: { status: 'unused' } }),
       adminId ? prisma.order.groupBy({
@@ -374,6 +378,7 @@ export async function GET(req: NextRequest) {
         FROM users u
         JOIN commissions c ON c.user_id = u.id
         WHERE u.role = 'reseller' AND u.status = 'active'
+          AND (left(u.id,3)<>'v3_' OR EXISTS (SELECT FROM v3_memberships m WHERE m.user_id=u.id AND m.approved_tier='reseller' AND m.approved_at<=now()))
           AND c.is_pair_overflow = false
           AND c.created_at >= ${periodStart} AND c.created_at < ${periodEnd}
         GROUP BY u.id, u.full_name
@@ -508,7 +513,7 @@ export async function GET(req: NextRequest) {
         digitalNetToday, distributionGrossProfitToday,
         orderRevenueToday, totalUnitsSoldToday,
         newResellersToday, newResellersYesterday, newResellersThisMonth,
-        totalResellers, totalDistributors,
+        totalResellers, totalLoyaltyMembers, totalDistributors,
         pendingPayouts:       pendingPayoutsAgg._count.id,
         pendingPayoutsAmount: Number(pendingPayoutsAgg._sum.amount || 0),
         totalProducts, activePins,

@@ -1,3 +1,4 @@
+import { adminMemberGroups } from '@/app/lib/adminMemberGroups'
 import { NextRequest, NextResponse } from 'next/server'
 import { Prisma, UserStatus } from '@prisma/client'
 import { getCurrentUser } from '@/app/lib/auth'
@@ -45,8 +46,9 @@ export async function GET(req: NextRequest) {
           ? [{ created_at: 'asc' }, { id: 'asc' }]
           : [{ created_at: 'desc' }, { id: 'asc' }]
 
+    const {sellers} = await adminMemberGroups(prisma)
     const where: Prisma.UserWhereInput = {
-      role: 'reseller',
+      AND: [sellers],
       ...(status && { status }),
       ...(search && {
         OR: [
@@ -90,7 +92,7 @@ export async function GET(req: NextRequest) {
 
       prisma.user.groupBy({
         by: ['status'],
-        where: { role: 'reseller' },
+        where: sellers,
         _count: { status: true },
       }),
     ])

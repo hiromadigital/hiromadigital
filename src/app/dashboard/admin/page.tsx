@@ -27,6 +27,7 @@ interface Stats {
   newResellersToday: number
   newResellersYesterday: number
   newResellersThisMonth: number
+  totalLoyaltyMembers: number
   totalResellers: number
   totalDistributors: number
   pendingPayouts: number
@@ -363,8 +364,9 @@ export default function AdminDashboardPage() {
       </div>
 
       {/* Row 2 — Sales breakdown */}
-      <div className="grid grid-cols-2 md:grid-cols-5 gap-3">
-        <StatCard label={`Registrations — ${period?.label || 'Today'}`} value={stats?.newResellersToday || 0} color="#842FE0" icon="👥" sub={`${period?.comparisonLabel || 'vs yesterday'}: ${stats?.newResellersYesterday || 0}`} href="/dashboard/admin/resellers" badge="Selected period" />
+      <div className="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-6 gap-3">
+        <StatCard label="Loyalty Members" value={(stats?.totalLoyaltyMembers || 0).toLocaleString()} color="#087960" icon="💳" sub="Includes registered members" href="/dashboard/admin/loyalty-members" badge="As of now" />
+        <StatCard label={`Reseller registrations — ${period?.label || 'Today'}`} value={stats?.newResellersToday || 0} color="#842FE0" icon="👥" sub={`${period?.comparisonLabel || 'vs yesterday'}: ${stats?.newResellersYesterday || 0}`} href="/dashboard/admin/resellers" badge="Selected period" />
         <StatCard label="Pending Payouts" value={stats?.pendingPayouts || 0} color="#D82332" icon="💸" sub={fmt(stats?.pendingPayoutsAmount || 0)} href="/dashboard/admin/payouts" badge={stats?.pendingPayouts ? 'Action needed' : 'As of now'} />
         <StatCard label="Total Resellers" value={(stats?.totalResellers || 0).toLocaleString()} color="#1759CE" icon="👤" sub={`+${stats?.newResellersThisMonth || 0} this calendar month`} href="/dashboard/admin/resellers" badge="As of now" />
         <StatCard label="Active Distributors" value={stats?.totalDistributors || 0} color="#E84D0E" icon="🗺️" sub="Current active distributor profiles" href="/dashboard/admin/distributors" badge="As of now" />

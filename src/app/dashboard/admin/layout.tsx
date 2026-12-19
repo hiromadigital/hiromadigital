@@ -24,6 +24,7 @@ const navItems = [
         icon: '🗺️',
       },
       { label: 'Branches', href: '/dashboard/admin/branches', icon: '🏢' },
+      { label: 'Loyalty Members', href: '/dashboard/admin/loyalty-members', icon: '💳' },
       { label: 'Resellers', href: '/dashboard/admin/resellers', icon: '👥' },
       { label: 'Reseller Minimum', href: '/dashboard/admin/reseller-settings', icon: '⚙' },
       {
