@@ -1,5 +1,6 @@
 'use client'
 
+import HQStock from '@/app/components/HQStock'
 import RewardStockReplacementPanel from '@/app/components/inventory/RewardStockReplacementPanel'
 
 import { useState, useEffect, useCallback } from 'react'
@@ -116,177 +117,6 @@ const displayLevel = (user: { role: string; distributor_profile?: { dist_level: 
   user.distributor_profile?.dist_level === 'branch'
     ? 'branch'
     : user.distributor_profile?.dist_level || user.role
-
-// ============================================================
-// ADD PRODUCTION MODAL — admin adds to their own stock
-// ============================================================
-
-function AddProductionModal({
-  products,
-  onClose,
-  onSuccess,
-}: {
-  products:  ProductStock[]
-  onClose:   () => void
-  onSuccess: () => void
-}) {
-  const [cart, setCart]             = useState<CartItem[]>([])
-  const [notes, setNotes]           = useState('')
-  const [sourceType, setSourceType] = useState<'production' | 'supplier_purchase' | 'approved_adjustment'>('production')
-  const [sourceReference, setSourceReference] = useState('')
-  const [submitting, setSubmitting] = useState(false)
-  const [error, setError]           = useState('')
-  const [success, setSuccess]       = useState('')
-  const [search, setSearch]         = useState('')
-
-  const filtered = products.filter((p) =>
-    p.name.toLowerCase().includes(search.toLowerCase())
-  )
-
-  const addToCart = (product: ProductStock) => {
-    setCart((prev) => {
-      const ex = prev.find((c) => c.product.id === product.id)
-      if (ex) return prev.map((c) => c.product.id === product.id ? { ...c, quantity: c.quantity + 1 } : c)
-      return [...prev, { product, quantity: 1 }]
-    })
-  }
-
-  const updateQty = (productId: string, qty: number) => {
-    if (qty <= 0) setCart((prev) => prev.filter((c) => c.product.id !== productId))
-    else setCart((prev) => prev.map((c) => c.product.id === productId ? { ...c, quantity: qty } : c))
-  }
-
-  const handleSubmit = async () => {
-    if (cart.length === 0) { setError('Add at least one product.'); return }
-    if (sourceReference.trim().length < 3) { setError('Enter the batch, supplier receipt, or approval reference.'); return }
-    if (sourceType === 'approved_adjustment' && notes.trim().length < 3) { setError('Enter the approved adjustment reason.'); return }
-    setSubmitting(true); setError('')
-    const res = await fetch('/api/admin/inventory', {
-      method:  'PUT',
-      credentials: 'same-origin',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        notes,
-        source_type: sourceType,
-        source_reference: sourceReference.trim(),
-        items: cart.map((c) => ({ product_id: c.product.id, quantity: c.quantity })),
-      }),
-    })
-    const data = await res.json()
-    setSubmitting(false)
-    if (res.ok) {
-      setSuccess(data.message || 'Stock added successfully.')
-      setTimeout(() => { onSuccess(); onClose() }, 1500)
-    } else {
-      setError(
-        res.status === 401
-          ? 'Your admin session has expired. Please sign in again, then retry.'
-          : data.error || 'Something went wrong.'
-      )
-    }
-  }
-
-  return (
-    <div className="fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-4">
-      <div className="bg-white rounded-2xl w-full max-w-2xl max-h-[90vh] flex flex-col">
-        <div className="px-5 py-4 border-b border-[#0D1B3E]/8 flex items-center justify-between flex-shrink-0">
-          <div>
-            <h2 className="text-sm font-semibold text-[#0D1B3E]">Add Production / Received Stock</h2>
-            <p className="text-xs text-gray-400 mt-0.5">Add to your own inventory — stock you manufactured or received</p>
-          </div>
-          <button onClick={onClose} className="text-gray-400 hover:text-[#0D1B3E] text-lg leading-none">✕</button>
-        </div>
-
-        <div className="flex flex-1 min-h-0">
-          {/* Left — products */}
-          <div className="flex-1 flex flex-col border-r border-[#0D1B3E]/8 min-w-0">
-            <div className="px-4 py-3 border-b border-[#0D1B3E]/8 flex-shrink-0">
-              <input value={search} onChange={(e) => setSearch(e.target.value)}
-                placeholder="Search products..."
-                className="w-full bg-[#F0F2F8] border border-[#0D1B3E]/15 rounded-lg px-3 py-2 text-sm text-[#0D1B3E] outline-none focus:border-[#C9A84C] placeholder:text-gray-400" />
-            </div>
-            <div className="flex-1 overflow-y-auto">
-              {filtered.map((product) => {
-                const inCart = cart.find((c) => c.product.id === product.id)
-                return (
-                  <div key={product.id}
-                    className="flex items-center justify-between px-4 py-3 border-b border-[#0D1B3E]/5 hover:bg-[#F0F2F8]/50">
-                    <div>
-                      <p className="text-xs font-medium text-[#0D1B3E]">{product.name}</p>
-                      <div className="flex items-center gap-2 mt-0.5">
-                        <span className={`text-[10px] px-1.5 py-0.5 rounded ${product.type === 'physical' ? 'bg-[#eef0f8] text-[#0D1B3E]' : 'bg-[#f0f7ff] text-[#2563eb]'}`}>{product.type}</span>
-                        <span className="text-[10px] text-gray-400">Cost: ₱{Number(product.cost_price).toLocaleString()}</span>
-                        <span className="text-[10px] text-gray-300">· In stock: {product.admin_stock}</span>
-                      </div>
-                    </div>
-                    <button onClick={() => addToCart(product)}
-                      className={`text-xs px-3 py-1.5 rounded-lg transition-colors ${inCart ? 'bg-[#e8f7ef] text-[#1a7a4a]' : 'bg-[#010521] text-white hover:bg-[#162850]'}`}>
-                      {inCart ? `✓ ${inCart.quantity}` : '+ Add'}
-                    </button>
-                  </div>
-                )
-              })}
-            </div>
-          </div>
-
-          {/* Right — cart */}
-          <div className="w-56 flex flex-col flex-shrink-0">
-            <div className="px-4 py-3 border-b border-[#0D1B3E]/8 flex-shrink-0">
-              <p className="text-xs font-semibold text-[#0D1B3E]">Stock to Add</p>
-            </div>
-            <div className="flex-1 overflow-y-auto px-4 py-2 space-y-2">
-              {cart.length === 0 ? (
-                <p className="text-xs text-gray-400 text-center pt-4">No items yet</p>
-              ) : (
-                cart.map((c) => (
-                  <div key={c.product.id} className="text-xs">
-                    <p className="font-medium text-[#0D1B3E] truncate">{c.product.name}</p>
-                    <div className="flex items-center gap-1 mt-1">
-                      <button onClick={() => updateQty(c.product.id, c.quantity - 1)}
-                        className="w-5 h-5 bg-[#F0F2F8] rounded font-bold flex items-center justify-center flex-shrink-0">−</button>
-                      <input type="number" min={1} value={c.quantity}
-                        onChange={(e) => { const v = parseInt(e.target.value); if (!isNaN(v) && v > 0) updateQty(c.product.id, v) }}
-                        className="w-10 text-center text-xs bg-[#F0F2F8] rounded border border-[#0D1B3E]/15 outline-none focus:border-[#C9A84C] py-0.5" />
-                      <button onClick={() => updateQty(c.product.id, c.quantity + 1)}
-                        className="w-5 h-5 bg-[#F0F2F8] rounded font-bold flex items-center justify-center flex-shrink-0">+</button>
-                      <span className="ml-auto text-gray-400">{c.quantity} units</span>
-                    </div>
-                  </div>
-                ))
-              )}
-            </div>
-            <div className="px-4 py-3 border-t border-[#0D1B3E]/8 flex-shrink-0 space-y-3">
-              <div className="flex justify-between text-xs font-semibold text-[#0D1B3E]">
-                <span>Total Units</span>
-                <span>{cart.reduce((s, c) => s + c.quantity, 0).toLocaleString()}</span>
-              </div>
-              <select value={sourceType} onChange={(e) => setSourceType(e.target.value as typeof sourceType)}
-                className="w-full bg-[#F0F2F8] border border-[#0D1B3E]/15 rounded-lg px-2 py-1.5 text-xs outline-none focus:border-[#C9A84C]">
-                <option value="production">Production batch</option>
-                <option value="supplier_purchase">Supplier purchase</option>
-                <option value="approved_adjustment">Approved adjustment</option>
-              </select>
-              <input value={sourceReference} onChange={(e) => setSourceReference(e.target.value)}
-                maxLength={120}
-                placeholder={sourceType === 'production' ? 'Batch reference' : sourceType === 'supplier_purchase' ? 'Supplier receipt / invoice' : 'Approval reference'}
-                className="w-full bg-[#F0F2F8] border border-[#0D1B3E]/15 rounded-lg px-2 py-1.5 text-xs outline-none focus:border-[#C9A84C] placeholder:text-gray-400" />
-              <textarea value={notes} onChange={(e) => setNotes(e.target.value)}
-                maxLength={500}
-                placeholder={sourceType === 'approved_adjustment' ? 'Required adjustment reason' : 'Optional notes'} rows={2}
-                className="w-full bg-[#F0F2F8] border border-[#0D1B3E]/15 rounded-lg px-2 py-1.5 text-xs outline-none focus:border-[#C9A84C] resize-none placeholder:text-gray-400" />
-              {error   && <p className="text-xs text-[#a03030]">{error}</p>}
-              {success && <p className="text-xs text-[#1a7a4a] bg-[#e8f7ef] px-2 py-1.5 rounded-lg">{success}</p>}
-              <button onClick={handleSubmit} disabled={submitting || cart.length === 0}
-                className="w-full bg-[#010521] text-white text-xs py-2 rounded-lg hover:bg-[#162850] transition-colors disabled:opacity-50 font-medium">
-                {submitting ? 'Adding...' : 'Add to My Stock'}
-              </button>
-            </div>
-          </div>
-        </div>
-      </div>
-    </div>
-  )
-}
 
 // ============================================================
 // ASSIGN STOCK MODAL
@@ -785,12 +615,12 @@ export default function AdminInventoryPage() {
       <div className="flex items-center justify-between mb-6">
         <div>
           <h1 className="text-xl font-semibold text-[#0D1B3E]">Inventory Management</h1>
-          <p className="text-sm text-gray-400 mt-0.5">Assign stock to distributors and resellers — Hiroma Branch assignments are internal no-sale transfers</p>
+          <p className="text-sm text-gray-400 mt-0.5">Admin and Sogod HQ share one inventory. Enter each delivery once.</p>
         </div>
         <div className="flex gap-2">
           <button onClick={() => setShowProduction(true)}
             className="bg-[#010521] text-white text-sm px-4 py-2 rounded-lg hover:bg-[#162850] transition-colors font-medium">
-            + Add Production
+            + Add Stock
           </button>
           <button onClick={() => setStockWorkflow('branch_transfer')}
             className="bg-[#010521] text-white text-sm px-4 py-2 rounded-lg hover:bg-[#162850] transition-colors font-medium">
@@ -856,7 +686,7 @@ export default function AdminInventoryPage() {
             <div>
               <p className="text-sm font-semibold text-[#0D1B3E]">Product Stock Summary</p>
               <p className="text-xs text-gray-400 mt-0.5">
-                Company, network, and reseller records shown separately — <span className="text-[#e05252] font-medium">red = low Admin stock</span>
+                Company, network, and reseller records shown separately — <span className="text-[#e05252] font-medium">red = low HQ stock</span>
               </p>
             </div>
             <input
@@ -867,7 +697,7 @@ export default function AdminInventoryPage() {
             />
           </div>
           <div className="grid min-w-[1300px] grid-cols-11 px-4 py-2 bg-[#F0F2F8]">
-            {['Product', 'Cost', 'Regional ₱', 'Provincial ₱', 'City ₱', 'Branch ₱', 'Reseller ₱', 'SRP ₱', 'Admin Stock', 'Network Stock', 'Reseller Purchases'].map((h) => (
+            {['Product', 'Cost', 'Regional ₱', 'Provincial ₱', 'City ₱', 'Branch ₱', 'Reseller ₱', 'SRP ₱', 'HQ Stock', 'Network Stock', 'Reseller Purchases'].map((h) => (
               <p key={h} className="text-xs text-gray-400 uppercase tracking-wide font-medium">{h}</p>
             ))}
           </div>
@@ -936,7 +766,7 @@ export default function AdminInventoryPage() {
       {tab === 'receipts' && (
         <div className="bg-white rounded-xl border border-[#0D1B3E]/8 overflow-hidden">
           <div className="px-5 py-4 border-b border-[#0D1B3E]/8">
-            <p className="text-sm font-semibold text-[#0D1B3E]">Admin Stock Receipt Ledger</p>
+            <p className="text-sm font-semibold text-[#0D1B3E]">Shared HQ Stock Receipt Ledger</p>
             <p className="text-xs text-gray-400 mt-0.5">Append-only proof for every product quantity entering Admin custody.</p>
           </div>
           <div className="grid grid-cols-[1fr_1fr_1.4fr_0.8fr_1fr] px-4 py-2 bg-[#F0F2F8]">
@@ -998,7 +828,7 @@ export default function AdminInventoryPage() {
 
           {/* Header */}
           <div className="grid min-w-[1380px] grid-cols-[180px_180px_100px_110px_130px_120px_150px_170px_110px] px-4 py-2 bg-[#F0F2F8]">
-            {['Distributor', 'Product', 'Current Stock', 'Last Transfer', 'Sale / Value', 'Admin Net', 'Admin Stock', 'Recipient Stock', 'Action'].map((h) => (
+            {['Distributor', 'Product', 'Current Stock', 'Last Transfer', 'Sale / Value', 'Admin Net', 'HQ Stock', 'Recipient Stock', 'Action'].map((h) => (
               <p key={h} className="text-xs text-gray-400 uppercase tracking-wide font-medium">{h}</p>
             ))}
           </div>
@@ -1103,8 +933,7 @@ export default function AdminInventoryPage() {
 
       {/* Add Production Modal */}
       {showProduction && (
-        <AddProductionModal
-          products={productStock}
+        <HQStock admin
           onClose={() => setShowProduction(false)}
           onSuccess={() => fetchData()}
         />

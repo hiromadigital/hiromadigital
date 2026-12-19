@@ -1,5 +1,6 @@
 'use client'
 
+import HQStock from '@/app/components/HQStock'
 import RewardStockReplacementPanel from '@/app/components/inventory/RewardStockReplacementPanel'
 
 import { useState, useEffect, useCallback } from 'react'
@@ -61,6 +62,8 @@ function StockBar({ quantity, threshold }: { quantity: number; threshold: number
 }
 
 export default function CityInventoryPage() {
+  const [hq,setHQ]=useState(false)
+  const [adding,add]=useState(false)
   const [items, setItems]       = useState<InventoryItem[]>([])
   const [meta, setMeta]         = useState<PaginationMeta>({ total: 0, page: 1, pageSize: PAGE_SIZE, totalPages: 1 })
   const [loading, setLoading]   = useState(true)
@@ -114,6 +117,7 @@ export default function CityInventoryPage() {
     fetch(`/api/city/inventory?${params}`)
       .then(r => r.json())
       .then(d => {
+        setHQ(d.hq===true)
         setItems(d.items || [])
         setMeta(d.meta || { total: 0, page: 1, pageSize: PAGE_SIZE, totalPages: 1 })
         setSummary(d.summary || {})
@@ -173,6 +177,8 @@ export default function CityInventoryPage() {
         </div>
       </div>
 
+      {hq&&<div className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-2xl bg-[#102449] p-4 text-sm text-white"><strong>Shared stock · Admin & Sogod HQ</strong><button className="rounded-xl bg-amber-200 px-4 py-3 font-semibold text-slate-900" onClick={()=>add(true)}>+ Add Stock</button></div>}
+      {hq&&adding&&<HQStock onClose={()=>add(false)} onSuccess={fetchInventory}/>}
       {/* Inventory overview */}
       <div className={`grid grid-cols-2 gap-3 md:grid-cols-3 ${canViewFinancials ? 'xl:grid-cols-6' : ''}`}>
         {[

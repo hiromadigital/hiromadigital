@@ -1,3 +1,4 @@
+import {stockOwner} from '@/app/lib/headquarters'
 import {hqOrder,hqLevel,headquarters} from '@/app/lib/headquarters'
 import { createRequestIdentity, readRequestReceipt, lockRequestReceipt, saveRequestReceipt, RequestReceiptError } from '@/app/lib/requestReceipt'
 import { parseOrderReplacements, reserveOrderReplacements, orderReplacementError } from '@/app/lib/orderReplacements'
@@ -215,10 +216,11 @@ export async function POST(req: NextRequest) {
       return { product_id: item.product_id, quantity: item.quantity, unit_price, subtotal,...(hq?{unit_acquisition_cost:product.cost_price}:{}) }
     })
 
+    const stockId=await stockOwner(prisma,supplier.id)
     const stockErrors: string[] = []
     for (const item of items) {
       const inventoryItem = await prisma.inventory.findFirst({
-        where: { owner_id: supplier.id, product_id: item.product_id },
+        where: { owner_id: stockId, product_id: item.product_id },
         select: { quantity: true, reserved_quantity: true },
       })
       const available = Math.max(0, (inventoryItem?.quantity || 0) - (inventoryItem?.reserved_quantity || 0))
@@ -242,7 +244,7 @@ export async function POST(req: NextRequest) {
       if (previous) return { result: previous, replayed: true as const }
       const currentSupplier = await resolveOrderingSupplier(tx, user.id, 'city')
       if (currentSupplier?.id !== supplier.id) throw new OrderingSupplierChangedError()
-      await reserveOrderStock(tx, supplier.id, items)
+      await reserveOrderStock(tx, stockId, items)
       const created = await tx.order.create({ data: {
         buyer_id:          user.id,
         seller_id:         supplier.id,

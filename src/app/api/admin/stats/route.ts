@@ -209,7 +209,7 @@ export async function GET(req: NextRequest) {
           COALESCE(SUM(quantity), 0)::int AS total_stock,
           COUNT(CASE WHEN quantity <= low_stock_threshold THEN 1 END)::int AS critical,
           COUNT(*)::int AS total_items
-        FROM inventory WHERE owner_id::text = ${adminId}
+        FROM inventory WHERE owner_id::text = (SELECT outlet FROM hq_site)
       ` : Promise.resolve([{ total_stock: 0, critical: 0, total_items: 0 }]),
       // Monthly digital PIN revenue from completed registrations.
       prisma.$queryRaw<{ month: string; pin_rev: number; prod_rev: number }[]>`

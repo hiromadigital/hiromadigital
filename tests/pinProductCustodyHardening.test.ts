@@ -60,17 +60,20 @@ test('PIN cancellation records one exact disposition per PIN', () => {
 })
 
 test('Admin stock increases require append-only source-backed receipt evidence', () => {
+  const receipt = readFileSync('src/app/lib/hqStockReceipt.ts','utf8')
+  assert.match(adminInventory, /receiveStock\(req,true\)/)
+  assert.match(receipt, /owner_id: site\.id/)
   assert.match(schema, /model AdminStockReceipt \{/)
   assert.match(schema, /model AdminStockReceiptItem \{/)
-  assert.match(adminInventory, /\['production', 'supplier_purchase', 'approved_adjustment'\]\.includes\(sourceType\)/)
-  assert.match(adminInventory, /tx\.adminStockReceipt\.create/)
-  assert.match(adminInventory, /tx\.adminStockReceiptItem\.create/)
-  assert.match(adminInventory, /createRequiredAuditLog\(tx,/)
+  assert.match(receipt, /\['production', 'supplier_purchase', 'approved_adjustment'\]\.includes\(sourceType\)/)
+  assert.match(receipt, /tx\.adminStockReceipt\.create/)
+  assert.match(receipt, /tx\.adminStockReceiptItem\.create/)
+  assert.match(receipt, /createRequiredAuditLog\(tx,/)
   assert.match(migration, /Admin stock receipt evidence is append-only/)
   assert.match(migration, /Admin stock receipt header does not match its item quantities/)
   assert.match(schema, /@@unique\(\[admin_id, source_type, source_reference_key\], map: "admin_stock_receipts_source_reference_key"\)/)
   assert.match(migration, /CONSTRAINT "admin_stock_receipts_source_reference_key"[\s\S]*UNIQUE \("admin_id", "source_type", "source_reference_key"\)/)
-  assert.match(adminInventory, /sourceReference\.replace\(\/\\s\+\/g, ' '\)\.toUpperCase\(\)/)
+  assert.match(receipt, /sourceReference\.replace\(\/\\s\+\/g, ' '\)\.toUpperCase\(\)/)
 })
 
 test('product receiving permits one legitimate stock-after update then seals it', () => {

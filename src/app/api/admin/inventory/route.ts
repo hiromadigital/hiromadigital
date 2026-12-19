@@ -1,3 +1,5 @@
+import {headquarters} from '@/app/lib/headquarters'
+import {receiveStock} from '@/app/lib/hqStockReceipt'
 import { withAdminActivity } from '@/app/lib/adminActivity'
 import { NextRequest, NextResponse } from 'next/server'
 import { Prisma } from '@prisma/client'
@@ -24,6 +26,8 @@ export async function GET(req: NextRequest) {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
     }
 
+    const site=await headquarters(prisma)
+    if(!site)return NextResponse.json({error:'HQ unavailable'},{status:503})
     const { searchParams } = req.nextUrl
     const owner_id          = searchParams.get('owner_id')          || ''
     const recipient_search  = searchParams.get('recipient_search')  || ''
@@ -47,6 +51,7 @@ export async function GET(req: NextRequest) {
 
     const where: Record<string, unknown> = {
       owner: { role: { in: ['regional', 'provincial', 'city', 'reseller'] } },
+      NOT: {owner_id:site.id},
       ...(owner_id && { owner_id }),
       ...(Object.keys(productFilter).length > 0 && { product: productFilter }),
     }
@@ -92,6 +97,7 @@ export async function GET(req: NextRequest) {
       prisma.user.count({
         where: {
           status: 'active',
+          id:{not:site.id},
           ...(recipient_scope === 'branch'
             ? { role: 'city', distributor_profile: { is: { dist_level: 'branch' } } }
             : recipient_scope === 'sale'
@@ -112,6 +118,7 @@ export async function GET(req: NextRequest) {
       prisma.user.findMany({
         where: {
           status: 'active',
+          id:{not:site.id},
           ...(recipient_scope === 'branch'
             ? { role: 'city', distributor_profile: { is: { dist_level: 'branch' } } }
             : recipient_scope === 'sale'
@@ -203,7 +210,7 @@ export async function GET(req: NextRequest) {
     })
 
     const allInventory = await prisma.inventory.findMany({
-      where:  { owner: { role: { in: ['regional', 'provincial', 'city', 'reseller'] } } },
+      where:  { owner_id:{not:site.id}, owner: { role: { in: ['regional', 'provincial', 'city', 'reseller'] } } },
       select: {
         quantity: true, low_stock_threshold: true,
         owner: { select: { role: true, distributor_profile: { select: { dist_level: true } } } },
@@ -253,7 +260,7 @@ export async function GET(req: NextRequest) {
     }))
 
     const adminOwnStock = await prisma.inventory.findMany({
-      where:  { owner_id: user.id },
+      where:  { owner_id: site.id },
       select: {
         product_id: true, quantity: true, reserved_quantity: true, low_stock_threshold: true,
         product: { select: { name: true, cost_price: true, type: true } },
@@ -261,7 +268,7 @@ export async function GET(req: NextRequest) {
     })
     const adminStockMap = new Map(adminOwnStock.map((i) => [i.product_id, i]))
     const stockReceipts = await prisma.adminStockReceipt.findMany({
-      where: { admin_id: user.id },
+      where: { admin_id: site.company },
       orderBy: [{ received_at: 'desc' }, { id: 'desc' }],
       take: 25,
       include: { items: { select: { product_id: true, quantity: true, unit_cost: true, stock_before: true, stock_after: true } } },
@@ -359,6 +366,8 @@ export async function POST(req: NextRequest) {
     }
 
     const { owner_id, items, notes, workflow } = await req.json()
+    const site=await headquarters(prisma)
+    if(!site||owner_id===site.id)return NextResponse.json({error:'Sogod already shares HQ stock. Use Add Stock for new deliveries.'},{status:409})
 
     if (!owner_id || !items || !Array.isArray(items) || items.length === 0)
       return NextResponse.json({ error: 'owner_id and items are required.' }, { status: 400 })
@@ -418,7 +427,7 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: 'One or more products not found.' }, { status: 400 })
 
     const adminStock = await prisma.inventory.findMany({
-      where:  { owner_id: user.id, product_id: { in: productIds } },
+      where:  { owner_id: site.id, product_id: { in: productIds } },
       select: { product_id: true, quantity: true },
     })
     const adminStockMap = new Map(adminStock.map((i) => [i.product_id, i.quantity]))
@@ -463,7 +472,7 @@ export async function POST(req: NextRequest) {
     }
 
     const order = await prisma.$transaction(async (tx) => {
-      await consumeAvailableStock(tx, user.id, orderItems)
+      await consumeAvailableStock(tx, site.id, orderItems)
       if (isBranchTransfer) {
         await tx.inventoryTransfer.create({
           data: {
@@ -497,7 +506,7 @@ export async function POST(req: NextRequest) {
       const movements: Parameters<typeof tx.inventoryMovement.createMany>[0]['data'] = []
       for (const item of orderItems) {
         const adminInventory = await tx.inventory.findUnique({
-          where: { owner_id_product_id: { owner_id: user.id, product_id: item.product_id } },
+          where: { owner_id_product_id: { owner_id: site.id, product_id: item.product_id } },
           select: { id: true, quantity: true },
         })
         const recipientInventory = await tx.inventory.findUnique({
@@ -675,134 +684,5 @@ export async function PATCH(req: NextRequest) {
 
 // ── PUT — admin adds new production/received stock ──
 export async function PUT(req: NextRequest) {
-  return withAdminActivity(req, async () => {
-  try {
-    const user = await getCurrentUser()
-    if (!user || user.role !== 'admin') {
-      return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
-    }
-
-    const { items, notes, source_type, source_reference } = await req.json()
-
-    if (!items || !Array.isArray(items) || items.length === 0)
-      return NextResponse.json({ error: 'items are required.' }, { status: 400 })
-
-    const sourceType = typeof source_type === 'string' ? source_type.trim() : ''
-    const sourceReference = typeof source_reference === 'string' ? source_reference.trim() : ''
-    const sourceReferenceKey = sourceReference.replace(/\s+/g, ' ').toUpperCase()
-    const receiptNotes = typeof notes === 'string' ? notes.trim() : ''
-    if (!['production', 'supplier_purchase', 'approved_adjustment'].includes(sourceType)) {
-      return NextResponse.json({ error: 'Select a valid stock source.' }, { status: 400 })
-    }
-    if (sourceReference.length < 3 || sourceReference.length > 120) {
-      return NextResponse.json({ error: 'Source reference must be between 3 and 120 characters.' }, { status: 400 })
-    }
-    if (receiptNotes.length > 500 || (sourceType === 'approved_adjustment' && receiptNotes.length < 3)) {
-      return NextResponse.json({ error: 'Approved adjustments require a reason; notes may not exceed 500 characters.' }, { status: 400 })
-    }
-
-    const normalizedItems = items.map((item: { product_id?: unknown; quantity?: unknown }) => ({
-      product_id: typeof item.product_id === 'string' ? item.product_id : '',
-      quantity: Number(item.quantity),
-    }))
-    const productIds = normalizedItems.map((item) => item.product_id)
-    if (
-      normalizedItems.some((item) =>
-        !item.product_id || !Number.isSafeInteger(item.quantity) || item.quantity <= 0
-      ) ||
-      new Set(productIds).size !== productIds.length
-    ) {
-      return NextResponse.json(
-        { error: 'Each product must appear once with a positive whole-number quantity.' },
-        { status: 400 }
-      )
-    }
-
-    const products   = await prisma.product.findMany({
-      where:  { id: { in: productIds }, is_active: true },
-      select: { id: true, name: true, cost_price: true },
-    })
-
-    if (products.length !== productIds.length)
-      return NextResponse.json({ error: 'One or more products not found.' }, { status: 400 })
-
-    const actorId = user.actor_id || user.id
-    const actorName = user.actor_name || user.full_name
-    const totalUnits = normalizedItems.reduce((sum, item) => sum + item.quantity, 0)
-    const receiptId = crypto.randomUUID()
-    const receiptReference = `STK-${receiptId.slice(0, 8).toUpperCase()}`
-    const productMap = new Map(products.map((product) => [product.id, product]))
-
-    await prisma.$transaction(async (tx) => {
-      await tx.adminStockReceipt.create({
-        data: {
-          id: receiptId,
-          reference_number: receiptReference,
-          source_type: sourceType,
-          source_reference: sourceReference,
-          source_reference_key: sourceReferenceKey,
-          admin_id: user.id,
-          received_by_actor_id: actorId,
-          total_units: totalUnits,
-          notes: receiptNotes || null,
-        },
-      })
-      for (const item of normalizedItems) {
-        const inventory = await tx.inventory.upsert({
-          where:  { owner_id_product_id: { owner_id: user.id, product_id: item.product_id } },
-          update: { quantity: { increment: item.quantity } },
-          create: {
-            owner_id:            user.id,
-            product_id:          item.product_id,
-            quantity:            item.quantity,
-            low_stock_threshold: 10,
-          },
-          select: { quantity: true },
-        })
-        await tx.adminStockReceiptItem.create({
-          data: {
-            receipt_id: receiptId,
-            product_id: item.product_id,
-            quantity: item.quantity,
-            unit_cost: Number(productMap.get(item.product_id)!.cost_price),
-            stock_before: inventory.quantity - item.quantity,
-            stock_after: inventory.quantity,
-          },
-        })
-      }
-      await createRequiredAuditLog(tx, {
-        user_id: actorId,
-        user_name: actorName,
-        user_role: user.role,
-        activity_type: 'admin_stock_received',
-        category: 'product',
-        description: `Recorded ${totalUnits} unit(s) entering Admin custody from ${sourceType}.`,
-        metadata: {
-          owner_admin_id: user.id,
-          receipt_id: receiptId,
-          reference_number: receiptReference,
-          source_type: sourceType,
-          source_reference: sourceReference,
-          total_units: totalUnits,
-          items: normalizedItems,
-          notes: receiptNotes || null,
-        },
-        ...getClientInfo(req),
-      })
-    })
-
-    return NextResponse.json({
-      success: true,
-      reference_number: receiptReference,
-      message: `Stock receipt ${receiptReference} recorded for ${normalizedItems.length} product(s).`,
-    })
-  } catch (error) {
-    if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2002') {
-      return NextResponse.json({ error: 'This stock source reference was already recorded.' }, { status: 409 })
-    }
-    console.error('[ADMIN INVENTORY PUT ERROR]', error)
-    return NextResponse.json({ error: 'Something went wrong.' }, { status: 500 })
-  }
-
-  })
+  return withAdminActivity(req,()=>receiveStock(req,true))
 }

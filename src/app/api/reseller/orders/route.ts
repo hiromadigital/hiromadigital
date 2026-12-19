@@ -1,3 +1,4 @@
+import {stockOwner} from '@/app/lib/headquarters'
 import {pickupDefault} from '@/app/lib/approvedReseller'
 import {bottlePrice} from '@/app/lib/bottlePrice'
 import {bottleCount,resellerMinimum} from '@/app/lib/resellerMinimum'
@@ -224,7 +225,7 @@ export async function POST(req: NextRequest) {
     const productMap = new Map(products.map((p) => [p.id, p]))
 
     const inventory = await prisma.inventory.findMany({
-      where: { owner_id: seller.id, product_id: { in: productIds } },
+      where: { owner_id: await stockOwner(prisma,seller.id), product_id: { in: productIds } },
       select: { product_id: true, quantity: true },
     })
     const stockByProduct = new Map(inventory.map((item) => [item.product_id, item.quantity]))
@@ -284,7 +285,7 @@ export async function POST(req: NextRequest) {
     }
 
     const order = await prisma.$transaction(async (tx) => {
-      await reserveOrderStock(tx, seller.id, items)
+      await reserveOrderStock(tx, await stockOwner(tx,seller.id), items)
       return tx.order.create({ data: {
         buyer_id:          user.id,
         seller_id:         seller.id,
@@ -376,7 +377,7 @@ export async function PATCH(req: NextRequest) {
         data: { status: 'cancelled', ...buildOrderCancellationEvidence(user, cancellation_reason, 'reseller') },
       })
       if (claimed.count !== 1) throw new Error('ORDER_ALREADY_TRANSITIONED')
-      await releaseOrderStock(tx, order.seller_id, order.items)
+      await releaseOrderStock(tx, await stockOwner(tx,order.seller_id), order.items)
       return tx.order.findUniqueOrThrow({ where: { id: order_id } })
     })
 

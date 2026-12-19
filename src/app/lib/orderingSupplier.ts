@@ -16,6 +16,7 @@ export async function resolveOrderingSupplier(db: SupplierDb, buyerId: string, r
   const profile = await db.distributorProfile.findUnique({ where: { user_id: buyerId },
     select: { is_active: true, dist_level: true, province_code: true, region_code: true } })
   if (!profile?.is_active || (role === 'city' ? !['city', 'branch'].includes(profile.dist_level) : profile.dist_level !== role)) return null
+  if(profile.dist_level==='branch'&&db.$queryRaw&&(await headquarters(db as Pick<Prisma.TransactionClient,'$queryRaw'>))?.id===buyerId)return null
   // Territory is authoritative. Stale parent links cannot route stock across territories.
   if (role === 'city' && profile.province_code) {
     const provincial = await db.distributorProfile.findFirst({ where: { dist_level: 'provincial', province_code: profile.province_code, ...(profile.region_code ? { region_code: profile.region_code } : {}), is_active: true, user: { role: 'provincial', status: 'active' } },
@@ -50,7 +51,7 @@ export async function loadSupplierOrderCatalog(
         ELSE p.city_price END)::float price,
       GREATEST(0,COALESCE(i.quantity-i.reserved_quantity,0))::int available_quantity
     FROM products p JOIN distributor_profiles dp ON dp.user_id=${buyerId}
-    LEFT JOIN inventory i ON i.owner_id=${supplier.id} AND i.product_id=p.id
+    LEFT JOIN inventory i ON i.owner_id=CASE WHEN ${supplier.level}='Admin' THEN (SELECT outlet FROM hq_site) ELSE ${supplier.id} END AND i.product_id=p.id
     WHERE p.is_active=true AND NOT EXISTS(SELECT 1 FROM product_area_visibility v
       WHERE v.distributor_id=dp.id AND v.product_id=p.id AND v.is_visible=false)
     ORDER BY p.name,p.id

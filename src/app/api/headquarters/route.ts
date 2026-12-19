@@ -71,7 +71,7 @@ export async function GET(req:NextRequest){
    prisma.user.findMany({where:{role:'city',status:'active',id:{not:site.id},distributor_profile:{is:{dist_level:'branch',is_active:true}}},select:{id:true,username:true}}),
    prisma.$queryRaw<object[]>`SELECT t.reference_number code,t.dispatched_at,t.status,u.username FROM inventory_transfers t JOIN users u ON u.id=t.recipient_id WHERE t.dispatched_by_actor_id::text=${site.id} ORDER BY t.dispatched_at DESC LIMIT 30`
  ])
- const locations=mode==='admin'?await prisma.$queryRaw<object[]>`SELECT u.username,d.dist_level,u.role,sum(i.quantity)::int qty,sum(i.reserved_quantity)::int reserved FROM inventory i JOIN users u ON u.id=i.owner_id JOIN products p ON p.id=i.product_id LEFT JOIN distributor_profiles d ON d.user_id=u.id WHERE p.type='physical' AND u.role IN ('city','admin') GROUP BY 1,2,3 ORDER BY 1`:[]
+ const locations=mode==='admin'?await prisma.$queryRaw<object[]>`SELECT u.username,d.dist_level,u.role,sum(i.quantity)::int qty,sum(i.reserved_quantity)::int reserved FROM inventory i JOIN users u ON u.id=i.owner_id JOIN products p ON p.id=i.product_id LEFT JOIN distributor_profiles d ON d.user_id=u.id WHERE p.type='physical' AND u.role='city' GROUP BY 1,2,3 ORDER BY 1`:[]
  return json({mode,day,jobs,inventory,locations,money,sales,closes,branches,transfers})
 }
 

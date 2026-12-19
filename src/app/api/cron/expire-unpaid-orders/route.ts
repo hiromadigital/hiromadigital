@@ -1,3 +1,4 @@
+import {stockOwner} from '@/app/lib/headquarters'
 import { NextRequest, NextResponse } from 'next/server'
 import prisma from '@/app/lib/prisma'
 import { releaseOrderStock } from '@/app/lib/inventoryReservation'
@@ -42,7 +43,7 @@ export async function GET(req: NextRequest) {
         const didCancel = await prisma.$transaction(async (tx) => {
           const claimed = await tx.order.updateMany({ where: { id: order.id, status: 'pending', payment_status: { in: ['awaiting_payment', 'payment_rejected'] }, payment_due_at: { lte: new Date() } }, data: { status: 'cancelled', payment_status: 'expired', cancelled_at: new Date(), cancelled_by_name: 'Hiroma System', cancelled_by_role: 'system', cancellation_reason: 'Automatically cancelled because the electronic payment deadline expired.' } })
           if (claimed.count !== 1) return false
-          await releaseOrderStock(tx, order.seller_id, order.items)
+          await releaseOrderStock(tx, await stockOwner(tx,order.seller_id), order.items)
           await tx.notification.createMany({ data: [order.buyer_id, order.seller_id].map((user_id) => ({ user_id, type: 'order_payment_expired', title: 'Unpaid order automatically cancelled', message: `${order.order_number || 'An order'} passed its payment deadline. Reserved stock was released.`, entity_type: 'order', entity_id: order.id, action_url: user_id === order.buyer_id ? '/dashboard/reseller/orders' : '/dashboard/city/orders' })) })
           return true
         })

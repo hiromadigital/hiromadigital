@@ -1,4 +1,5 @@
 'use client'
+import HQStock from './HQStock'
 import {useState,useEffect,useCallback} from 'react'
 type Job={pickup:string|null;id:string;code:string;kind:string;status:string;payment:string;method:string;ref:string;total:number;created_at:string;notes:string;username:string;full_name:string;prepared_at:string;ready_at:string;released_at:string;received_at:string;processor:string;items:{name:string;qty:number;price:number}[]}
 type Close={id:string;day:string;state:string;opening:number;cash:number;counted:number;expenses:number;electronic:number;deposit:number;bank_ref:string;notes:string;has_proof:boolean;review_note:string;author:string;reviewer:string}
@@ -11,6 +12,7 @@ const minor='rounded-xl border border-slate-300 px-4 py-3 text-sm font-semibold 
 const input='mt-1 block w-full rounded-xl border border-slate-300 bg-white p-3 text-base'
 type Mutate=(action:string,body?:Record<string,unknown>)=>Promise<boolean>
 export default function Headquarters(){
+ const [adding,add]=useState(false)
  const [day,date]=useState(''),[tab,select]=useState('Orders'),[data,set]=useState<Data>()
  const [busy,wait]=useState(false),[error,fail]=useState(''),[message,say]=useState('')
  useEffect(()=>{if(location.hash==='#liquidation')select('Liquidation')},[])
@@ -107,8 +109,10 @@ export default function Headquarters(){
    </article>)}
  </>}
  {tab==='Inventory'&&<>
-   {admin&&<div className={card}><strong>Stock by location · Separate inventories</strong><p className="my-2">Admin stock is separate pending the physical count. City stock belongs to the distributor.</p>{data.locations.map(l=><p className="mt-2" key={l.username}>@{l.username} · {l.dist_level||l.role} · {l.qty} on hand · {l.reserved} reserved</p>)}</div>}
-   <div className={card}><strong>Sogod HQ stock only</strong><p className="my-2">{data.inventory.reduce((n,i)=>n+i.quantity,0)} on hand · {data.inventory.reduce((n,i)=>n+i.reserved_quantity,0)} reserved · {products.reduce((n,i)=>n+i.stock,0)} available</p>{data.inventory.map(i=><div key={i.product_id} className="flex flex-wrap justify-between gap-2 border-b py-3"><span>{i.product.name}</span><span>{i.quantity} on hand · {i.reserved_quantity} reserved · <b>{i.quantity-i.reserved_quantity} available</b></span></div>)}</div>
+   <button className={btn} onClick={()=>add(true)}>+ Add Stock</button>
+   {adding&&<HQStock admin={admin} onSuccess={()=>void load()} onClose={()=>add(false)}/>}
+   {admin&&<div className={card}><strong>Stock by location</strong><p className="my-2">Admin and Sogod share one HQ inventory. Other locations hold separate stock.</p>{data.locations.map(l=><p className="mt-2" key={l.username}>@{l.username} · {l.dist_level||l.role} · {l.qty} on hand · {l.reserved} reserved</p>)}</div>}
+   <div className={card}><strong>Shared HQ inventory</strong><p className="my-2">{data.inventory.reduce((n,i)=>n+i.quantity,0)} on hand · {data.inventory.reduce((n,i)=>n+i.reserved_quantity,0)} reserved · {products.reduce((n,i)=>n+i.stock,0)} available</p>{data.inventory.map(i=><div key={i.product_id} className="flex flex-wrap justify-between gap-2 border-b py-3"><span>{i.product.name}</span><span>{i.quantity} on hand · {i.reserved_quantity} reserved · <b>{i.quantity-i.reserved_quantity} available</b></span></div>)}</div>
  </>}
  {tab==='Transfers'&&<>
    {hq&&(data.branches.length?<StockForm products={products} data={data} act={act}/>:<p className={card}>No other active branches yet.</p>)}

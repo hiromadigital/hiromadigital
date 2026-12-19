@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {allowedNext,headquarters} from '../src/app/lib/headquarters'
+import {allowedNext,headquarters,stockOwner} from '../src/app/lib/headquarters'
 import {resolveOrderingSupplier} from '../src/app/lib/orderingSupplier'
 import {PGlite} from '@electric-sql/pglite'
 import {readFileSync} from 'node:fs'
@@ -41,10 +41,13 @@ test('only the designated branch supplies direct City orders, later branches sta
  await assert.rejects(db.exec("insert into hq_site(outlet,company) values('B','A')"))
  let level='city'
  const adapter={
-   $queryRaw:async(sql:TemplateStringsArray)=>(await db.query(sql.join(''))).rows,
+   $queryRaw:async(sql:TemplateStringsArray,...args:unknown[])=>(await db.query(sql.reduce((s,p,i)=>s+(i?'$'+i:'')+p,''),args)).rows,
    distributorProfile:{findUnique:async()=>({dist_level:level,is_active:true})},
    user:{findFirst:async()=>({id:'A'})}
  } as unknown as Parameters<typeof resolveOrderingSupplier>[0]&Parameters<typeof headquarters>[0]
+ assert.equal(await stockOwner(adapter,'A'),'S')
+ assert.equal(await stockOwner(adapter,'B'),'B')
+ assert.equal(await stockOwner(adapter,'S'),'S')
  assert.equal((await resolveOrderingSupplier(adapter,'buyer','city'))?.id,'S')
  level='branch'
  assert.equal((await resolveOrderingSupplier(adapter,'B','city'))?.id,'A')

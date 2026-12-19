@@ -6,7 +6,7 @@ const route = readFileSync('src/app/api/admin/inventory/route.ts', 'utf8')
 const page = readFileSync('src/app/dashboard/admin/inventory/page.tsx', 'utf8')
 
 test('Admin inventory exposes company-wide physical stock totals independent of pagination', () => {
-  assert.match(route, /where:\s*\{ owner_id: user\.id \}/)
+  assert.match(route, /where:\s*\{ owner_id: site\.id \}/)
   assert.match(route, /reserved_quantity: true/)
   assert.match(route, /adminPhysicalStock\.reduce/)
   assert.match(route, /activePhysicalProducts\.length - adminPhysicalStock\.length/)

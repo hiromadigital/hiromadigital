@@ -18,3 +18,10 @@ export function allowedNext(current:string,action:string){
  (action==='release'&&current==='ready_for_pickup')||
  (action==='cancel'&&['pending','processing','ready_for_pickup'].includes(current))
 }
+
+// Financial seller IDs remain unchanged. Admin orders draw from the same physical bins as Sogod.
+export async function stockOwner(db:Db,id:string){
+ const [row]=await db.$queryRaw<{outlet:string}[]>`
+   SELECT h.outlet FROM hq_site h JOIN users u ON u.id=${id} WHERE u.role='admin'`
+ return row?.outlet??id
+}

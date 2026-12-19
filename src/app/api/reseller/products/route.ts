@@ -1,3 +1,4 @@
+import {stockOwner} from '@/app/lib/headquarters'
 import {resellerMinimum} from '@/app/lib/resellerMinimum'
 import {StarterUnavailable,starterPricing} from '@/app/lib/starterPricing'
 import {memberActivation,cityHold} from '@/app/lib/memberActivation'
@@ -35,7 +36,7 @@ export async function GET(req: NextRequest) {
     // Get products in stock
     const inventory = await prisma.inventory.findMany({
       where: {
-        owner_id: sellerId,
+        owner_id: await stockOwner(prisma,sellerId),
         quantity: { gt: 0 },
         product:  { is_active: true,...(pending?{...await starterPricing(prisma),binary_eligible:true,pu_value:1}:{}) },
       },

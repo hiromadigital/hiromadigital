@@ -1,3 +1,4 @@
+import {stockOwner} from '@/app/lib/headquarters'
 import {hqOrder} from '@/app/lib/headquarters'
 import { withAdminActivity } from '@/app/lib/adminActivity'
 import { NextRequest, NextResponse } from 'next/server'
@@ -161,7 +162,7 @@ export async function PATCH(req: NextRequest) {
 
       const [adminInventory, products] = await Promise.all([
         prisma.inventory.findMany({
-          where:  { owner_id: order.seller_id, product_id: { in: productIds } },
+          where:  { owner_id: await stockOwner(prisma,order.seller_id), product_id: { in: productIds } },
           select: { product_id: true, quantity: true },
         }),
         prisma.product.findMany({
@@ -207,7 +208,7 @@ export async function PATCH(req: NextRequest) {
       }
 
       if (status === 'delivered') {
-        await finalizeReservedStock(tx, order.seller_id, order.items)
+        await finalizeReservedStock(tx, await stockOwner(tx,order.seller_id), order.items)
         for (const item of order.items) {
           // 1. Credit buyer inventory
           await tx.inventory.upsert({
@@ -228,7 +229,7 @@ export async function PATCH(req: NextRequest) {
 
         }
       } else if (status === 'cancelled') {
-        await releaseOrderStock(tx, order.seller_id, order.items)
+        await releaseOrderStock(tx, await stockOwner(tx,order.seller_id), order.items)
       }
 
       return tx.order.findUniqueOrThrow({ where: { id: order_id } })

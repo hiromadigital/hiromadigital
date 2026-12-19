@@ -1,3 +1,4 @@
+import {headquarters} from '@/app/lib/headquarters'
 import { NextRequest, NextResponse } from 'next/server'
 import { getCurrentUser } from '@/app/lib/auth'
 import prisma from '@/app/lib/prisma'
@@ -212,6 +213,7 @@ export async function GET(req: NextRequest) {
     }
 
     return NextResponse.json({
+      hq: isBranch&&!user.is_staff&&(await headquarters(prisma))?.id===user.id,
       items: items.map((item) => ({
         ...item,
         product: {
