@@ -47,7 +47,7 @@ export default function DistributorDigitalId() {
   useEffect(() => {
     if (!account?.member_id) return
     const url = `${window.location.origin}/verify/distributor/${encodeURIComponent(account.member_id)}`
-    QRCode.toDataURL(url, { width: 240, margin: 1, errorCorrectionLevel: 'M', color: { dark: '#080f25', light: '#fffdf8' } }).then(setQrDataUrl).catch(() => setQrDataUrl(''))
+    QRCode.toDataURL(url, { width: 720, margin: 4, errorCorrectionLevel: 'M', color: { dark: '#080f25', light: '#ffffff' } }).then(setQrDataUrl).catch(() => setQrDataUrl(''))
   }, [account?.member_id])
 
   useEffect(() => {
@@ -95,7 +95,7 @@ export default function DistributorDigitalId() {
   }, [enlargedView])
 
   const download = async () => {
-    if (!cardRef.current || downloading) return
+    if (!cardRef.current || downloading || !qrDataUrl) return
     setDownloading(true)
     try {
       await document.fonts?.ready
@@ -137,7 +137,7 @@ export default function DistributorDigitalId() {
   )
 
   return <main className={styles.page}>
-    <header className={styles.header}><div><span className={styles.eyebrow}>AUTHORIZED HIROMA DISTRIBUTOR</span><h1>Digital ID</h1><p>Your official distributor authorization credential.</p></div><button type="button" className={styles.downloadButton} onClick={download} disabled={downloading}>{downloading ? 'Preparing PNG...' : 'Download ID'}</button></header>
+    <header className={styles.header}><div><span className={styles.eyebrow}>AUTHORIZED HIROMA DISTRIBUTOR</span><h1>Digital ID</h1><p>Your official distributor authorization credential.</p></div><button type="button" className={styles.downloadButton} onClick={download} disabled={downloading || !qrDataUrl}>{downloading ? 'Preparing PNG...' : 'Download ID'}</button></header>
     <section ref={cardStageRef} className={styles.cards} aria-label="Distributor Digital ID" style={{ height: `${(rotateCard ? CARD_WIDTH : CARD_HEIGHT) * cardScale}px` }}>
       <div className={styles.scaledCardCanvas} style={{ transform: rotateCard ? `translateX(${CARD_HEIGHT * cardScale}px) rotate(90deg) scale(${cardScale})` : `scale(${cardScale})` }}>{renderCard(cardRef, styles.scaledCard)}</div>
     </section>

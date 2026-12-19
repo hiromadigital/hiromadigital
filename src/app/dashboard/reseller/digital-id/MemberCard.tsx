@@ -68,7 +68,7 @@ export default function MemberCard() {
       width: 720,
       margin: 4,
       errorCorrectionLevel: 'M',
-      color: { dark: '#080f25', light: '#fffdf8' },
+      color: { dark: '#080f25', light: '#ffffff' },
     }).then(setQrDataUrl).catch(() => setQrDataUrl(''))
   }, [member?.member_id])
 
@@ -156,7 +156,7 @@ export default function MemberCard() {
   </>
 
   const handleDownloadId = async () => {
-    if (!cardRef.current || isDownloading) return
+    if (!cardRef.current || isDownloading || !qrDataUrl) return
 
     setDownloadError('')
     setIsDownloading(true)
@@ -197,7 +197,7 @@ export default function MemberCard() {
           type="button"
           className={styles.downloadButton}
           onClick={handleDownloadId}
-          disabled={isDownloading}
+          disabled={isDownloading || !qrDataUrl}
         >
           {isDownloading ? 'Preparing PNG…' : 'Download ID'}
         </button>

@@ -88,7 +88,7 @@
   aspect-ratio: 1011 / 638;
   min-height: 0;
   display: grid;
-  grid-template-columns: 35% 1fr 168px;
+  grid-template-columns: 35% minmax(0, 1fr) 266px;
   grid-template-rows: 1fr 40px;
   color: #0d1630;
   background: #06142d;
@@ -455,7 +455,7 @@
   grid-row: 1;
   grid-column: 2;
   align-self: center;
-  padding: 30px 28px 23px 72px;
+  padding: 24px 6px 18px 62px;
 }
 .detail {
   margin: 0 0 11px;
@@ -466,11 +466,12 @@
 }
 .detail strong {
   margin-top: 3px;
-  font-size: clamp(14px, 1.8vw, 18px);
+  font-size: 16px;
+  overflow-wrap: anywhere;
   line-height: 1.15;
 }
 .idDetail strong {
-  font-size: clamp(20px, 2.5vw, 28px);
+  font-size: 21px;
   letter-spacing: 0.025em;
   white-space: nowrap;
 }
@@ -484,23 +485,23 @@
   align-self: end;
   justify-self: center;
   display: flex;
-  width: 162px;
-  min-height: 180px;
+  width: 246px;
+  min-height: 269px;
   align-items: center;
   justify-content: center;
   flex-direction: column;
-  gap: 5px;
-  margin-bottom: 50px;
-  padding: 9px 9px 0;
+  gap: 0;
+  margin-bottom: 24px;
+  padding: 0;
   border: 3px solid #d9a82d;
   border-radius: 14px;
   background: #fffdf8;
   overflow: hidden;
-  transform: translateX(-10px);
+  transform: translateX(-5px);
 }
 .qrPanel img {
-  width: 140px;
-  height: 140px;
+  width: 240px;
+  height: 240px;
   image-rendering: pixelated;
 }
 .qrPanel span {
@@ -510,7 +511,7 @@
 }
 .qrPanel strong {
   display: flex;
-  width: calc(100% + 18px);
+  width: 100%;
   min-height: 23px;
   align-items: center;
   justify-content: center;
@@ -934,7 +935,7 @@
   }
   .modalCardViewport .flipFront {
     min-height: 0;
-    grid-template-columns: 35% 1fr 168px;
+    grid-template-columns: 35% minmax(0, 1fr) 266px;
     grid-template-rows: 1fr 40px;
     aspect-ratio: 1011 / 638;
   }
@@ -968,7 +969,7 @@
   .modalCardViewport .frontDetails {
     grid-row: 1;
     grid-column: 2;
-    padding: 30px 28px 23px 72px;
+    padding: 24px 6px 18px 62px;
   }
   .modalCardViewport .qrPanel {
     grid-row: 1;
@@ -1032,7 +1033,8 @@
     display: none;
   }
   .cards {
-    width: 1011px;
+    width: 85.6mm;
+    height: 53.98mm !important;
     max-width: none;
     margin: 0;
   }
@@ -1040,12 +1042,7 @@
     box-shadow: none;
     border-radius: 0;
   }
-  .frontCard {
-    width: 1011px;
-    height: 638px;
-    aspect-ratio: auto;
-    zoom: 0.32;
-  }
+
 }
 
 /* Preserve the desktop ID-1 landscape canvas and scale it as one unit. */
@@ -1094,7 +1091,7 @@
     min-height: 542.63px;
     max-height: 542.63px;
     aspect-ratio: 1011 / 638;
-    grid-template-columns: 35% 1fr 168px;
+    grid-template-columns: 35% minmax(0, 1fr) 266px;
     grid-template-rows: 1fr 40px;
   }
 
@@ -1132,7 +1129,7 @@
   .scaledCard .frontDetails {
     grid-row: 1;
     grid-column: 2;
-    padding: 30px 28px 23px 72px;
+    padding: 24px 6px 18px 62px;
   }
 
   .scaledCard .qrPanel {
@@ -1343,3 +1340,31 @@
   border-radius: 5px;
 }
 .stamps i[data-earned='true'] { background: #ba8018; }
+
+.frontCard .frontDetails {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.frontCard .qrPanel {
+  margin-bottom: 82px;
+  transform: translateX(-5px);
+}
+.frontCard .qrPanel img {
+  flex: none;
+  max-width: none;
+}
+@media print {
+  .scaledCardCanvas {
+    transform: none !important;
+    transition: none;
+    width: 85.6mm;
+    height: 53.98mm;
+  }
+  .frontCard.scaledCard {
+    zoom: 0.375;
+    print-color-adjust: exact;
+  }
+  .enlargeActions, .enlargeModal {
+    display: none;
+  }
+}
