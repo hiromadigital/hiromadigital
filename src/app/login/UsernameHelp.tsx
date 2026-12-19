@@ -1,8 +1,8 @@
 'use client'
 import {useEffect,useState} from 'react'
 
-type Mode='password'|'username'|'email'|'reset'|'sent'|'done'
-const titles={password:'Forgot password?',username:'Forgot username?',email:'Forgot email?',reset:'Choose a new password',sent:'Check your inbox',done:'Password updated'}
+type Mode='password'|'email'|'reset'|'sent'|'done'
+const titles={password:'Forgot password?',email:'Forgot email?',reset:'Choose a new password',sent:'Check your inbox',done:'Password updated'}
 const field='mt-1 w-full rounded-xl border border-slate-300 px-3 py-2.5 text-base font-normal focus:outline-2 focus:outline-blue-800'
 const help='text-sm font-medium text-blue-800 hover:underline'
 
@@ -30,9 +30,9 @@ export default function UsernameHelp(){
    fail('')
    try{
      const step=mode==='reset'?'reset':mode==='email'?'remind':'request'
-     const res=await fetch(mode==='username'?'/api/auth/forgot-username':'/api/auth/member-recovery',{
+     const res=await fetch('/api/auth/member-recovery',{
        method:'POST',headers:{'Content-Type':'application/json'},
-       body:JSON.stringify(mode==='username'?values:{...values,step,ticket:step==='reset'?ticket:undefined})
+       body:JSON.stringify({...values,step,ticket:step==='reset'?ticket:undefined})
      })
      const data=await res.json()
      if(!res.ok||!data.ok){fail(data.error||'Please try again later.');return}
@@ -43,7 +43,7 @@ export default function UsernameHelp(){
  }
  return <>
    <div className="flex flex-wrap items-center justify-center gap-x-4 gap-y-2">
-     {(['password','username','email'] as const).map(key=><button key={key} type="button" className={help} onClick={()=>open(key)}>{titles[key]}</button>)}
+     {(['password','email'] as const).map(key=><button key={key} type="button" className={help} onClick={()=>open(key)}>{titles[key]}</button>)}
    </div>
    {mode&&<dialog ref={el=>{if(el&&!el.open)el.showModal()}} onCancel={e=>{if(busy)e.preventDefault()}} onClose={()=>open(null)}
       aria-labelledby="help-title" className="m-auto max-h-[90dvh] w-[92%] max-w-md overflow-y-auto rounded-3xl bg-white p-0 text-left text-[#0D1B3E] shadow-xl backdrop:bg-slate-950/60">
@@ -56,8 +56,7 @@ export default function UsernameHelp(){
          {mode==='password'?<>
            <p>Enter your username or verified email. We’ll send a one-time code to the verified email on your account.</p>
            <label className="block font-semibold">Username or email<input className={field} name="identifier" required maxLength={254} autoComplete="username" autoCapitalize="none"/></label>
-         </>:mode==='username'?<label className="block font-semibold">Verified email address<input className={field} type="email" name="email" required maxLength={254} autoComplete="email"/></label>:
-         mode==='email'?<>
+         </>:mode==='email'?<>
            <p>If you remember your username, you can sign in with it. Otherwise, enter your registration details to send a reminder to your verified inbox.</p>
            <div className="grid grid-cols-2 gap-3">
              <label className="font-semibold">First name<input className={field} name="first" required maxLength={100} autoComplete="given-name"/></label>
@@ -74,7 +73,7 @@ export default function UsernameHelp(){
          </>}
          {error&&<p role="alert" className="text-red-700">{error}</p>}
          <button disabled={busy||(mode==='password'&&delay>0)} className="w-full rounded-xl bg-[#ebcb77] p-3 font-bold disabled:opacity-60">
-           {busy?'Please wait…':mode==='password'?delay?'Try again in '+delay+'s':'Send email code':mode==='username'?'Email my username':mode==='email'?'Send reminder':'Reset password'}
+           {busy?'Please wait…':mode==='password'?delay?'Try again in '+delay+'s':'Send email code':mode==='email'?'Send reminder':'Reset password'}
          </button>
          {mode==='reset'&&<button type="button" disabled={busy||delay>0} className={help} onClick={()=>open('password')}>{delay?'Request a new code in '+delay+'s':'Request a new code'}</button>}
        </form>}
