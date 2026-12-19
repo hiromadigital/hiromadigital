@@ -41,17 +41,21 @@ export default function ReferralProgress({details=false,member=true}:{details?:b
   const panel=(
     <>
       <span className={styles.label}>
-        <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round">
-          <circle cx="9" cy="8" r="4"/><path d="M2 20v-1a7 5 0 0 1 14 0v1M16 4a4 4 0 0 1 0 8m2 3q4 1 4 5"/>
+        <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinejoin="round">
+          <path d="M4 10v11h16V10M2 6h20v4H2zM12 6v15M12 6C12 1 6 0 6 4q0 2 6 2Zm0 0c0-5 6-6 6-2q0 2-6 2Z"/>
         </svg>
-        Referral Purchase Progress
+        Rewards Progress
       </span>
       {failed?<p role="alert" className="mt-3 text-sm">Progress unavailable. <button className="underline" onClick={()=>{setFailed(false);setCounts(undefined);setRetry(n=>n+1)}}>Retry</button></p>
         :!counts?<span className={styles.amount}>…</span>:<>
-          <strong className={styles.amount}>{total} <span className="text-sm font-medium">direct {total===1?'referral':'referrals'}</span></strong>
-          {total>0?<><span className={styles.note}>{bottles} of {total*5} verified bottles · {Math.floor(percent)}%</span>
-            <span className="mt-2 block h-1.5 overflow-hidden rounded-full bg-white/20"><span className="block h-full bg-[#ffe1a1]" style={{width:percent+'%'}}/></span></>
-            :<span className={styles.note}>Share your affiliate link to get started.</span>}
+          {total>0?<><strong className={styles.amount}>{bottles} of {total*5} <span className="text-sm font-medium">verified bottles</span></strong>
+            <span className={styles.note}>{total} {total===1?'member':'members'} linked to you · First 5 bottles each</span>
+            <span className="mt-2 flex items-center gap-3">
+              <span className="h-1.5 flex-1 overflow-hidden rounded-full bg-white/20"><span className="block h-full bg-[#ffe1a1]" style={{width:percent+'%'}}/></span>
+              <span className="text-xs font-semibold">{Math.floor(percent)}%</span>
+            </span></>
+            :<><strong className={styles.amount}>0 <span className="text-sm font-medium">verified bottles</span></strong>
+              <span className={styles.note}>Tracks the first 5 verified bottles per linked member.</span></>}
         </>}
       {!failed&&!details&&<span className="mt-2 block text-xs font-semibold text-amber-100">View progress →</span>}
     </>
