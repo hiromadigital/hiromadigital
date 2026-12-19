@@ -1,8 +1,9 @@
 'use client'
+import SupportRequestForm from '../components/support/SupportRequestForm'
 import {useEffect,useState} from 'react'
 
-type Mode='password'|'email'|'reset'|'sent'|'done'
-const titles={password:'Forgot password?',email:'Forgot email?',reset:'Choose a new password',sent:'Check your inbox',done:'Password updated'}
+type Mode='support'|'password'|'email'|'reset'|'sent'|'done'
+const titles={support:'Account recovery',password:'Forgot password?',email:'Forgot email?',reset:'Choose a new password',sent:'Check your inbox',done:'Password updated'}
 const field='mt-1 w-full rounded-xl border border-slate-300 px-3 py-2.5 text-base font-normal focus:outline-2 focus:outline-blue-800'
 const help='text-sm font-medium text-blue-800 hover:underline'
 
@@ -50,11 +51,15 @@ export default function UsernameHelp(){
      <header className="bg-[#0D1B3E] px-6 py-5"><p className="text-xs font-semibold tracking-widest text-amber-300">HIROMA DIGITAL</p>
        <h2 id="help-title" className="mt-1 text-xl font-bold text-white">{titles[mode]}</h2></header>
      <div className="space-y-4 p-6 text-sm">
-       {mode==='sent'?<p role="status">If your details match a verified account, we’ll email your username to the address on file. Check your inboxes and spam folders. You can sign in with your username.</p>:
+       {mode==='support'?<>
+         <p>Support will check your identity before helping you reset your password. Your contact email does not replace the email on your account.</p>
+         <p className="font-semibold">Never send a password, PIN or one-time code.</p>
+         <SupportRequestForm mode="recovery"/>
+       </>:mode==='sent'?<p role="status">If your details match a verified account, we’ll email your username to the address on file. Check your inboxes and spam folders. You can sign in with your username.</p>:
        mode==='done'?<p role="status">Sign in with your new password. Previous sessions and passkeys have been revoked. You can set up a new passkey in Settings.</p>:
        <form key={mode} onSubmit={e=>{e.preventDefault();void request(new FormData(e.currentTarget))}} className="space-y-4">
          {mode==='password'?<>
-           <p>Enter your username or verified email. We’ll send a one-time code to the verified email on your account.</p>
+           <p>Loyalty members and upgraded resellers can request a code at their verified email.</p>
            <label className="block font-semibold">Username or email<input className={field} name="identifier" required maxLength={254} autoComplete="username" autoCapitalize="none"/></label>
          </>:mode==='email'?<>
            <p>If you remember your username, you can sign in with it. Otherwise, enter your registration details to send a reminder to your verified inbox.</p>
@@ -77,7 +82,8 @@ export default function UsernameHelp(){
          </button>
          {mode==='reset'&&<button type="button" disabled={busy||delay>0} className={help} onClick={()=>open('password')}>{delay?'Request a new code in '+delay+'s':'Request a new code'}</button>}
        </form>}
-       {mode!=='done'&&<p className="rounded-xl bg-slate-100 p-3 text-xs leading-relaxed">Email unverified or no longer accessible? <a href="/support" className="font-semibold underline">Contact Support</a> for identity checks. Please don’t create a second account.</p>}
+       {mode!=='support'&&mode!=='done'&&<p className="rounded-xl bg-slate-100 p-3 text-xs leading-relaxed">Have an older reseller account, a shared email or no access to a verified inbox?
+         <button type="button" disabled={busy} className="mt-2 block w-full rounded-lg border border-blue-800 bg-white p-2 text-sm font-semibold text-blue-900" onClick={()=>open('support')}>Request help from Support</button></p>}
        <button type="button" disabled={busy} className="w-full font-semibold" onClick={()=>open(null)}>Back to sign in</button>
      </div>
    </dialog>}
