@@ -37,7 +37,7 @@ test('only the designated branch supplies direct City orders, later branches sta
  INSERT INTO v3_sales_history VALUES(gen_random_uuid(),'cash1','cash',249,1,'S',true);
  INSERT INTO v3_retail_receipts VALUES('cash1','S',now());
  `)
- assert.equal((await db.query('select sum(amount)::int as total from hq_collections')).rows[0].total,786)
+ assert.equal((await db.query<{total:number}>('select sum(amount)::int as total from hq_collections')).rows[0].total,786)
  await assert.rejects(db.exec("insert into hq_site(outlet,company) values('B','A')"))
  let level='city'
  const adapter={
