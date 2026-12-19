@@ -1354,6 +1354,16 @@
   max-width: none;
 }
 @media print {
+  /* The global POS print rules hide every element except receipts. */
+  .page .cards, .page .cards * {
+    visibility: visible !important;
+  }
+  .page .cards {
+    position: fixed;
+    inset: 0 auto auto 0;
+    margin: 0;
+    perspective: none;
+  }
   .scaledCardCanvas {
     transform: none !important;
     transition: none;
