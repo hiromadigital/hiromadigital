@@ -35,7 +35,10 @@ export async function GET(req: NextRequest) {
       manilaNow.getUTCDate(),
     ) - 8 * 60 * 60 * 1000)
 
+    const isHQ = isBranch && (await headquarters(prisma))?.id === user.id
+    const catalog = isHQ ? { is_active: true, type: 'physical' as const } : {}
     const productFilter: Record<string, unknown> = {
+      ...(isHQ && { AND: [catalog] }),
       ...(type !== 'all' && { type }),
       ...(search && { name: { contains: search, mode: 'insensitive' } }),
     }
@@ -55,7 +58,7 @@ export async function GET(req: NextRequest) {
       prisma.inventory.count({ where }),
       prisma.inventory.findMany({
         where,
-        orderBy: { quantity: 'asc' },
+        orderBy: [{ quantity: 'asc' }, { product: { name: 'asc' } }, { id: 'asc' }],
         skip: (page - 1) * pageSize,
         take: pageSize,
         select: {
@@ -81,7 +84,7 @@ export async function GET(req: NextRequest) {
 
     const [all, acquisitionMovements] = await Promise.all([
       prisma.inventory.findMany({
-        where: { owner_id: user.id },
+        where: { owner_id: user.id, ...(isHQ && { product: catalog }) },
         select: {
           product_id: true,
           quantity:            true,
@@ -213,7 +216,7 @@ export async function GET(req: NextRequest) {
     }
 
     return NextResponse.json({
-      hq: isBranch&&!user.is_staff&&(await headquarters(prisma))?.id===user.id,
+      hq: isHQ && !user.is_staff,
       items: items.map((item) => ({
         ...item,
         product: {

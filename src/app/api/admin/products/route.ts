@@ -1,3 +1,4 @@
+import {ensureHQProduct} from '@/app/lib/headquarters'
 import {pricingIssue} from '@/app/lib/catalogRules'
 import {verifyResellerSecurityPin,isSensitiveResellerPinAccepted,getSensitiveResellerPinFailure} from '@/app/lib/resellerSecurityPin'
 import {validateRegistrationPackage} from '@/app/lib/registrationPackageConfiguration'
@@ -142,6 +143,7 @@ export async function POST(req: NextRequest) {
     const binVal = binary_eligible !== false
     await tx.$executeRaw`UPDATE products SET pu_value = ${puVal}::int, binary_eligible = ${binVal}::boolean WHERE id::text = ${result.id}`
 
+      await ensureHQProduct(tx, result)
       const afterRows = await tx.$queryRaw<Record<string, unknown>[]>`SELECT * FROM products WHERE id::text = ${result.id}`;
       await createRequiredAuditLog(tx, {user_id:user.id,user_name:user.full_name,user_role:'admin',activity_type:'product_created',category:'product',description:'Created product.',metadata:{target_id:result.id,before,after:afterRows[0]},status:'completed',...getClientInfo(req)});
       return result
@@ -248,6 +250,7 @@ export async function PATCH(req: NextRequest) {
       if (binVal != null) await tx.$executeRaw`UPDATE products SET binary_eligible = ${binVal}::boolean WHERE id::text = ${id}`
     }
 
+      await ensureHQProduct(tx, result)
       const afterRows = await tx.$queryRaw<Record<string, unknown>[]>`SELECT * FROM products WHERE id::text = ${result.id}`;
       await createRequiredAuditLog(tx, {user_id:user.id,user_name:user.full_name,user_role:'admin',activity_type:'product_updated',category:'product',description:'Updated product.',metadata:{target_id:result.id,before,after:afterRows[0],starter_product_ids:changing&&group?linked.map(r=>r.id):[]},status:'completed',...getClientInfo(req)});
       return result

@@ -25,3 +25,10 @@ export async function stockOwner(db:Db,id:string){
    SELECT h.outlet FROM hq_site h JOIN users u ON u.id=${id} WHERE u.role='admin'`
  return row?.outlet??id
 }
+
+export async function ensureHQProduct(db:Pick<Prisma.TransactionClient,'$executeRaw'>, product:{id:string;type:string;is_active:boolean}){
+ if(!product.is_active || product.type!=='physical')return
+ await db.$executeRaw`INSERT INTO inventory(id,owner_id,product_id,quantity,reserved_quantity,low_stock_threshold,updated_at)
+   SELECT gen_random_uuid()::text,h.outlet,${product.id},0,0,10,now() FROM hq_site h
+   ON CONFLICT(owner_id,product_id) DO NOTHING`
+}

@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {allowedNext,headquarters,stockOwner} from '../src/app/lib/headquarters'
+import {allowedNext,headquarters,stockOwner,ensureHQProduct} from '../src/app/lib/headquarters'
 import {resolveOrderingSupplier} from '../src/app/lib/orderingSupplier'
 import {PGlite} from '@electric-sql/pglite'
 import {readFileSync} from 'node:fs'
@@ -40,6 +40,16 @@ test('only the designated branch supplies direct City orders, later branches sta
  assert.equal((await db.query<{total:number}>('select sum(amount)::int as total from hq_collections')).rows[0].total,786)
  await assert.rejects(db.exec("insert into hq_site(outlet,company) values('B','A')"))
  let level='city'
+ await db.exec('CREATE TABLE inventory(id text, owner_id text, product_id text, quantity int, reserved_quantity int, low_stock_threshold int, updated_at timestamp, UNIQUE(owner_id,product_id))')
+ const writer={$executeRaw:async(sql:TemplateStringsArray,...args:unknown[])=>{await db.query(sql.reduce((s,p,i)=>s+(i?'$'+i:'')+p,''),args);return 1}} as unknown as Parameters<typeof ensureHQProduct>[0]
+ const product={id:'P',type:'physical',is_active:true}
+ await ensureHQProduct(writer,product)
+ assert.deepEqual((await db.query('select owner_id,quantity from inventory')).rows,[{owner_id:'S',quantity:0}])
+ await db.exec('update inventory set quantity=7')
+ await ensureHQProduct(writer,product)
+ await ensureHQProduct(writer,{...product,id:'D',type:'digital'})
+ await ensureHQProduct(writer,{...product,id:'I',is_active:false})
+ assert.deepEqual((await db.query('select owner_id,quantity from inventory')).rows,[{owner_id:'S',quantity:7}])
  const adapter={
    $queryRaw:async(sql:TemplateStringsArray,...args:unknown[])=>(await db.query(sql.reduce((s,p,i)=>s+(i?'$'+i:'')+p,''),args)).rows,
    distributorProfile:{findUnique:async()=>({dist_level:level,is_active:true})},
