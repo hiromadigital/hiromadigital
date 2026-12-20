@@ -20,7 +20,9 @@ test('bottle six unlocks loyalty only, even a high count never grants wholesale 
 test('approval evidence required and independent of pricing',()=>{
   assert.equal(previewQuote(prices,approved).unitPrice,199)
   assert.equal(previewQuote(prices,{...approved,approved_tier:'dealer'}).unitPrice,189)
-  for(const patch of [{approved_by:null},{approved_at:null},{verified_bottles:4},{approved_tier:null},{verified_bottles:-1}])
+  assert.equal(previewQuote(prices,{...approved,verified_bottles:0}).unitPrice,199)
+  assert.throws(()=>previewQuote(prices,{...approved,approved_tier:'dealer',verified_bottles:4}))
+  for(const patch of [{approved_by:null},{approved_at:null},{approved_tier:null},{verified_bottles:-1}])
     assert.throws(()=>previewQuote(prices,{...approved,...patch}))
 })
 test('outlet acquisition and zero-revenue transfers stay separate',()=>{

@@ -27,7 +27,7 @@ export function classifyMember(member: Member) {
   const {verified_bottles: count, approved_tier: tier, approved_by, approved_at} = member
   if (!Number.isSafeInteger(count) || count < 0) throw new Error('Invalid verified bottle count')
   if (tier !== null) {
-    if (count < 5 || !approved_by || !approved_at || !Number.isFinite(approved_at.getTime()) ||
+    if ((tier === 'dealer' && count < 5) || !approved_by || !approved_at || !Number.isFinite(approved_at.getTime()) ||
         (tier !== 'reseller' && tier !== 'dealer')) throw new Error('Invalid business approval')
     return tier
   }
