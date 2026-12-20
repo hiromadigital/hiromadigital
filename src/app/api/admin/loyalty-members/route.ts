@@ -47,8 +47,10 @@ export async function POST(req:NextRequest){
   const user=await getCurrentUser()
   if(!user||!owner(user))return reject('Admin owner access required.',403)
   const body=await req.json().catch(()=>null)
-  if(body?.action!=='upgrade'||typeof body.member_id!=='string'||!body.member_id||typeof body.username!=='string'||
-     !Number.isSafeInteger(body.bottles)||body.bottles<0||!Number.isInteger(body.minimum)||!isValidSecurityPin(body.pin))
+  const downgrade=body?.action==='downgrade'
+  if((!downgrade&&body?.action!=='upgrade')||body.confirmed!==true||
+     (downgrade&&(typeof body.stamp!=='string'||!body.stamp||body.stamp.length>40))||typeof body.member_id!=='string'||!body.member_id||typeof body.username!=='string'||
+     !Number.isSafeInteger(body.bottles)||body.bottles<0||(!downgrade&&!Number.isInteger(body.minimum))||!isValidSecurityPin(body.pin))
     return reject('Check the member and enter your six-digit Admin Security PIN.',400)
   return withAdminActivity(req,async()=>{
     const check=await verifyResellerSecurityPin(user.id,body.pin)
@@ -57,6 +59,16 @@ export async function POST(req:NextRequest){
       return reject(failure.error,failure.status)
     }
     const result=await prisma.$transaction(async tx=>{
+      if(downgrade){
+        const [row]=await tx.$queryRaw<{previous:{id:string;approved_at:string;approved_by:string|null;returning_authorization:string|null}|null}[]>`
+          SELECT public.v3_admin_downgrade_reseller(${user.id},${body.member_id},${body.username},${body.bottles}::integer,${body.stamp}) AS previous`
+        if(!row?.previous?.id)return null
+        await createRequiredAuditLog(tx,{user_id:user.id,user_name:user.full_name,user_role:'admin',category:'admin',
+          activity_type:'reseller_returned_to_membership',description:'Admin restored member access and purchase-based pricing.',
+          status:'completed',risk_level:'high',...getClientInfo(req),
+          metadata:{target_id:row.previous.id,member_id:body.member_id,verified_bottles:body.bottles,previous:row.previous,approved_tier:null}})
+        return row.previous.id
+      }
       const minimum=await resellerMinimum(tx)
       if(minimum!==body.minimum)return null
       const [row]=await tx.$queryRaw<{target:string|null}[]>`
@@ -68,7 +80,7 @@ export async function POST(req:NextRequest){
         metadata:{target_id:row.target,member_id:body.member_id,verified_bottles:body.bottles,minimum,approved_tier:'reseller'}})
       return row.target
     })
-    if(!result)return reject('Account or pricing changed. Refresh and check the member before trying again.',409)
+    if(!result)return reject(downgrade?'Refresh the account and check for open orders or pending receipts.':'Account or pricing changed. Refresh and check the member before trying again.',409)
     return Response.json({ok:true})
   })
 }

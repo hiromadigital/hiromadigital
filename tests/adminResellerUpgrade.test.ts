@@ -36,5 +36,24 @@ test('admin upgrade preserves zero bottles and sponsorship, rejects repeat and u
   await db.exec('RESET ROLE')
   assert.deepEqual((await db.query('SELECT approved_tier,approved_by,verified_bottles,sponsor_id FROM v3_memberships JOIN v3_referrals USING(user_id)')).rows,
     [{approved_tier:'reseller',approved_by:'owner',verified_bottles:0,sponsor_id:'sponsor'}])
+  await db.exec('CREATE TABLE orders(buyer_id text,status text)')
+  await db.exec(readFileSync('prisma/v3-release-candidate/admin-reseller-downgrade.sql','utf8'))
+  const stamp=(await db.query<{stamp:string}>('SELECT extract(epoch from approved_at)::text stamp FROM v3_memberships')).rows[0].stamp
+  const undo=async(actor:string,version=stamp)=>(await db.query<{previous:{id:string}|null}>(
+    "SELECT v3_admin_downgrade_reseller($1,'HRM-1','sample',0,$2) previous",[actor,version])).rows[0].previous
+  assert.equal(await undo('agent'),null)
+  assert.equal(await undo('owner','old'),null)
+  await db.exec("INSERT INTO orders VALUES('v3_test','pending')")
+  assert.equal(await undo('owner'),null)
+  await db.exec("UPDATE orders SET status='delivered';SET ROLE authenticated")
+  await assert.rejects(undo('owner'),/permission denied/)
+  await db.exec('RESET ROLE; SET ROLE hiroma_app_runtime')
+  assert.equal((await undo('owner'))?.id,'v3_test')
+  assert.equal(await undo('owner'),null)
+  await db.exec('RESET ROLE')
+  assert.deepEqual((await db.query('SELECT approved_tier,approved_by,verified_bottles,sponsor_id FROM v3_memberships JOIN v3_referrals USING(user_id)')).rows,
+    [{approved_tier:null,approved_by:null,verified_bottles:0,sponsor_id:'sponsor'}])
+  assert.equal(await approve('owner'),'v3_test')
+  assert.equal(await undo('owner'),null)
  }finally{await db.close()}
 })

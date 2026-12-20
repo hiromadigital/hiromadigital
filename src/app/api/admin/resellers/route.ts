@@ -105,8 +105,17 @@ export async function GET(req: NextRequest) {
       if (row.status === 'suspended') stats.suspended = row._count.status
     }
 
+    const ids = resellers.filter(row=>row.id.startsWith('v3_')).map(row=>row.id)
+    const approvals = !user.is_staff && !user.actor_id && !user.is_admin_delegate && ids.length
+      ? await prisma.$queryRaw<{id:string;member_id:string;bottles:number;stamp:string;sponsor:string|null}[]>`
+        SELECT u.id,u.member_id,m.verified_bottles bottles,extract(epoch from m.approved_at)::text stamp,s.username sponsor
+        FROM v3_memberships m JOIN users u ON u.id=m.user_id
+        JOIN v3_referrals r ON r.user_id=u.id LEFT JOIN users s ON s.id=r.sponsor_id
+        WHERE u.id IN (${Prisma.join(ids)}) AND m.approved_tier='reseller' AND m.approved_at<=now()
+          AND u.status='active' AND NOT u.login_disabled`
+      : []
     return NextResponse.json({
-      resellers,
+      resellers:resellers.map(row=>({...row,approval:approvals.find(a=>a.id===row.id)})),
       stats,
       meta: { total, page, pageSize, totalPages: Math.max(1, Math.ceil(total / pageSize)) },
     })

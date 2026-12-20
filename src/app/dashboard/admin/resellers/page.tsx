@@ -1,6 +1,7 @@
 'use client'
 
 import { useState, useEffect, useCallback } from 'react'
+import Approval from '../MembershipApproval'
 import Pagination, { PaginationMeta } from "@/app/components/ui/Pagination"
 
 // ============================================================
@@ -8,6 +9,7 @@ import Pagination, { PaginationMeta } from "@/app/components/ui/Pagination"
 // ============================================================
 
 interface Reseller {
+  approval?: {member_id:string;bottles:number;stamp:string;sponsor:string|null}
   id: string
   full_name: string
   first_name: string | null
@@ -47,6 +49,8 @@ type ResellerSort = 'latest' | 'oldest' | 'name_asc' | 'name_desc'
 // ============================================================
 
 export default function ResellersPage() {
+  const [returning,setReturning]=useState<Reseller|null>(null)
+  const [notice,setNotice]=useState('')
   const [resellers, setResellers] = useState<Reseller[]>([])
   const [loading, setLoading] = useState(true)
   const [search, setSearch] = useState('')
@@ -206,6 +210,14 @@ export default function ResellersPage() {
   return (
     <div className="max-w-7xl mx-auto">
 
+      {returning?.approval&&<Approval member={{...returning,...returning.approval}} stamp={returning.approval.stamp}
+        close={()=>setReturning(null)} done={()=>{
+          setNotice('@'+returning.username+' is back in Loyalty Members.')
+          setReturning(null)
+          if(page>1&&resellers.length===1)setPage(page-1)
+          else fetchResellers()
+        }}/>}
+      {notice&&<p role="status" className="mb-4 rounded-xl bg-emerald-100 p-4 text-emerald-950">{notice} <a className="underline" href="/dashboard/admin/loyalty-members">View Loyalty Members</a></p>}
       {/* Header */}
       <div className="flex items-center justify-between mb-6">
         <div>
@@ -324,6 +336,8 @@ export default function ResellersPage() {
               <div>
                 <p className="text-xs font-medium text-[#0D1B3E]">{r.full_name}</p>
                 <p className="text-xs text-gray-400">@{r.username}</p>
+                {r.approval&&<button type="button" className="my-2 rounded-lg border border-amber-300 bg-amber-50 px-3 py-2 text-xs font-semibold text-amber-950"
+                  onClick={()=>setReturning(r)}>Return to Loyalty Member</button>}
                 <p className="text-xs text-gray-400">{r.address || '—'}</p>
               </div>
 
