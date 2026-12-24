@@ -28,7 +28,8 @@ export async function POST(req:NextRequest){
    if(!input)return reply({error:'Check the required details and try again.'},400)
    const ticket='reset-'+randomUUID()
    const allowed=await allowRecoveryRequest(req.headers,'identifier' in input?input.identifier:input.mobile)
-   if(allowed)after(async()=>{
+   if(!allowed)return reply({error:'Too many attempts. Wait 15 minutes before requesting another email.'},429)
+   after(async()=>{
      try{await sendRecovery(input,ticket)}catch{console.error('Member recovery unavailable')}
    })
    return reply({ok:true,ticket})

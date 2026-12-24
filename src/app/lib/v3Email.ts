@@ -29,20 +29,33 @@ async function deliver(email:string,subject:string,text:string,keyId:string,code
     const key=env.RESEND_API_KEY?.trim(),from=env.EMAIL_FROM?.trim()
     if(env.NODE_ENV!=='production' && env.V3_EMAIL_TRANSPORT!=='resend')return false
     if(!key||!from|| (env.V3_EMAIL_TRANSPORT && env.V3_EMAIL_TRANSPORT!=='resend'))return false
-    const {data,error}=await new Resend(key).emails.send({
+    const reset=keyId.startsWith('password-')
+    const client=new Resend(key)
+    const send=()=>client.emails.send({
       from,to:[email],subject,text,
       html:code?`<div style="max-width:480px;margin:auto;font-family:Arial,sans-serif;color:#0d2046">
         <div style="background:#070f2c;color:white;padding:22px;letter-spacing:4px">HIROMA DIGITAL</div>
-        <h2>Verify your email</h2><p>Enter this code in your dashboard to verify your email.</p>
+        <h2>${reset?'Reset your password':'Verify your email'}</h2><p>${reset?'Enter this code on the Forgot password screen.':'Enter this code in your dashboard to verify your email.'}</p>
         <div style="font-size:32px;letter-spacing:6px;font-weight:bold">${code}</div>
         <p>This code expires in 10 minutes. Never share it with anyone.</p>
         <p>If you didn't request this code, you can ignore this email.</p></div>`:undefined
     },{idempotencyKey:keyId})
-    return !error && Boolean(data?.id)
+    const attempt=async()=>{try{return await send()}catch{return null}}
+    let result=await attempt()
+    if(reset && !result?.data?.id){
+      const status=result?.error?.statusCode
+      if(!status || status===429 || status>=500){
+        // Reuse the same idempotency key and OTP if the first response was lost.
+        await new Promise(resolve=>setTimeout(resolve,1200))
+        result=await attempt()
+      }
+      if(!result?.data?.id)console.error('Recovery email rejected',result?.error?.name??'transport')
+    }
+    return Boolean(result?.data?.id)
   } catch {return false}
 }
 
 export function sendPasswordCode(email:string,code:string,id:string){
   const text = 'Your HIROMA Digital password reset code is '+code+'. It expires in 10 minutes. Never share this code, even with support. If you did not request this, ignore this message.'
-  return deliver(email,'Reset your HIROMA Digital password',text,'password-'+id,null,process.env)
+  return deliver(email,'Reset your HIROMA Digital password',text,'password-'+id,code,process.env)
 }

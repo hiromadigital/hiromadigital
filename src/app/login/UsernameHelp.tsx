@@ -9,6 +9,7 @@ const help='text-sm font-medium text-blue-800 hover:underline'
 
 export default function UsernameHelp(){
  const [mode,change]=useState<Mode|null>(null)
+ const [identifier,setIdentifier]=useState('')
  const [ticket,save]=useState('')
  const [busy,wait]=useState(false)
  const [error,fail]=useState('')
@@ -32,22 +33,23 @@ export default function UsernameHelp(){
    fail('')
    change(next)
  }
- async function request(form:FormData){
+ async function request(form:FormData,resend=false){
    if(busy)return
    const values=Object.fromEntries(form)
+   if(resend)values.identifier=identifier
    if(mode==='reset'&&values.password!==values.confirm){fail('Passwords do not match.');return}
    delete values.confirm
    wait(true)
    fail('')
    try{
-     const step=mode==='reset'?'reset':mode==='email'?'remind':'request'
+     const step=resend?'request':mode==='reset'?'reset':mode==='email'?'remind':'request'
      const res=await fetch('/api/auth/member-recovery',{
        method:'POST',credentials:'omit',headers:{'Content-Type':'application/json'},
        body:JSON.stringify({...values,step,ticket:step==='reset'?ticket:undefined})
      })
      const data=await res.json()
      if(!res.ok||!data.ok){fail(data.error||'Please try again later.');return}
-     if(mode==='password'){save(data.ticket);setDelay(60);open('reset')}
+     if(mode==='password'||resend){setIdentifier(String(values.identifier));save(data.ticket);setDelay(65);open('reset')}
      else open(mode==='reset'?'done':'sent')
    }catch{fail('Could not connect. Please try again.')}
    finally{wait(false)}
@@ -67,14 +69,14 @@ export default function UsernameHelp(){
          <SupportRequestForm mode="recovery"/>
        </>:mode==='sent'?<p role="status">If your details match a verified account, we’ll email your username to the address on file. Check your inboxes and spam folders. You can sign in with your username.</p>:
        mode==='done'?<p role="status">Sign in with your new password. Previous sessions and passkeys have been revoked. You can set up a new passkey in Settings.</p>:
-       <form key={mode} onSubmit={e=>{e.preventDefault();void request(new FormData(e.currentTarget))}} className="space-y-4">
+       <form key={mode+ticket} onSubmit={e=>{e.preventDefault();void request(new FormData(e.currentTarget))}} className="space-y-4">
          {mode==='password'?<>
            {pendingSession&&<div className="rounded-xl bg-amber-50 p-3 text-amber-950">
              <p>The account signed in on this device still needs email verification. No reset code can be sent to it yet.</p>
              <a className="mt-2 block font-semibold underline" href="/dashboard/reseller#verification">Verify email on this account</a>
            </div>}
            <p>Enter your username or verified email to request a one-time password reset code.</p>
-           <label className="block font-semibold">Username or email<input className={field} name="identifier" required maxLength={254} autoComplete="username" autoCapitalize="none"/></label>
+           <label className="block font-semibold">Username or email<input className={field} name="identifier" defaultValue={identifier} required maxLength={254} autoComplete="username" autoCapitalize="none"/></label>
          </>:mode==='email'?<>
            <p>If you remember your username, you can sign in with it. Otherwise, enter your registration details to send a reminder to your verified inbox.</p>
            <div className="grid grid-cols-2 gap-3">
@@ -84,7 +86,8 @@ export default function UsernameHelp(){
            <label className="block font-semibold">Date of birth<input type="date" className={field} name="birthday" required autoComplete="bday"/></label>
            <label className="block font-semibold">Registered mobile number<input type="tel" placeholder="09XX XXX XXXX" className={field} name="mobile" required autoComplete="tel" maxLength={24}/></label>
          </>:<>
-           <p>If your account matches, check your verified inbox and spam folder. The code expires in 10 minutes. Never share it.</p>
+           <p>If your account matches, look for “Reset your HIROMA Digital password” in your verified inbox or Spam. Use the latest code within 10 minutes. Never share it.</p>
+           <p className="text-sm">No email? Check the username or email you entered. If you never verified your email or use an older reseller account, request help from Support below.</p>
            <label className="block font-semibold">8-digit email code<input className={field} name="code" required inputMode="numeric" autoComplete="one-time-code" maxLength={8} pattern="[0-9]{8}"/></label>
            <label className="block font-semibold">New password<input className={field} type="password" name="password" required minLength={10} maxLength={72} placeholder="At least 10 characters" autoComplete="new-password"/></label>
            <label className="block font-semibold">Confirm password<input className={field} type="password" name="confirm" required minLength={10} maxLength={72} autoComplete="new-password"/></label>
@@ -94,7 +97,8 @@ export default function UsernameHelp(){
          <button disabled={busy||(mode==='password'&&delay>0)} className="w-full rounded-xl bg-[#ebcb77] p-3 font-bold disabled:opacity-60">
            {busy?'Please wait…':mode==='password'?delay?'Try again in '+delay+'s':'Send email code':mode==='email'?'Send reminder':'Reset password'}
          </button>
-         {mode==='reset'&&<button type="button" disabled={busy||delay>0} className={help} onClick={()=>open('password')}>{delay?'Request a new code in '+delay+'s':'Request a new code'}</button>}
+         {mode==='reset'&&<button type="button" disabled={busy||delay>0} className={help} onClick={()=>void request(new FormData(),true)}>{delay?'Resend code in '+delay+'s':'Resend code'}</button>}
+         {mode==='reset'&&<button type="button" disabled={busy} className={help} onClick={()=>open('password')}>Change username or email</button>}
        </form>}
        {mode!=='done'&&<strong className="block text-xs text-amber-900">Creating a second account is strictly prohibited.</strong>}
        {mode!=='support'&&mode!=='done'&&<div className="rounded-xl bg-slate-100 p-3 text-xs leading-relaxed">{!(pendingSession&&mode==='password')&&<p>Still signed in with an unverified email? <a href="/dashboard/reseller#verification" className="font-semibold text-blue-900 underline">Verify your email</a> first, then request a reset code.</p>}
