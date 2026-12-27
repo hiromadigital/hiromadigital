@@ -1,4 +1,5 @@
 'use client'
+import PhotoViewer from './PhotoViewer'
 import {useState,useEffect,useRef} from 'react'
 type Row={pending:number;username:string;full_name:string;submitted_at:string}
 type Review={username:string;full_name:string;doc_type:string;birthday:string;number:string;id:string;selfie:string;version:string}
@@ -14,7 +15,6 @@ export default function MemberKyc(){
  const [busy,setBusy]=useState(false)
  const [error,fail]=useState('')
  const [photo,select]=useState<'id'|'selfie'>('id')
- const [zoom,enlarge]=useState(false)
  const modal=useRef<HTMLDialogElement>(null)
  const generation=useRef(0)
  const [checked,check]=useState(false)
@@ -25,7 +25,7 @@ export default function MemberKyc(){
        const version=++generation.current
        const result=await request({step,username})
        if(document.hidden||version!==generation.current)return
-       check(false);select('id');enlarge(false);open({...result,username});return
+       check(false);select('id');open({...result,username});return
      }
      if(step!=='list'){
        await request({step,username:item?.username,version:item?.version,checked})
@@ -94,13 +94,11 @@ export default function MemberKyc(){
        </dl>
        <div className="flex items-center justify-between gap-2">
          <div role="group" aria-label="Choose photo" className="flex rounded-xl bg-slate-100 p-1">
-           {(['id','selfie'] as const).map(key=><button key={key} aria-pressed={photo===key} onClick={()=>{select(key);enlarge(false)}} className={'rounded-lg px-4 py-2 text-sm font-bold '+(photo===key?'bg-[#0d2046] text-white shadow':'text-slate-600')}>{key==='id'?'Valid ID':'Selfie'}</button>)}
+           {(['id','selfie'] as const).map(key=><button key={key} aria-pressed={photo===key} onClick={()=>{select(key)}} className={'rounded-lg px-4 py-2 text-sm font-bold '+(photo===key?'bg-[#0d2046] text-white shadow':'text-slate-600')}>{key==='id'?'Valid ID':'Selfie'}</button>)}
          </div>
-         <button className="rounded-lg border border-slate-300 px-3 py-2 text-sm font-semibold" onClick={()=>enlarge(!zoom)}>{zoom?'Fit photo':'Zoom in'}</button>
+         <span className="text-xs text-slate-600">Zoom to pan</span>
        </div>
-       <div key={photo+zoom} className="h-[38dvh] overflow-auto rounded-2xl bg-slate-100">
-         <img draggable={false} alt={photo==='id'?'Valid ID document':'Selfie holding the same ID'} src={'data:image/jpeg;base64,'+item[photo]} className={zoom?'w-[200%] max-w-none':'h-full w-full object-contain'}/>
-       </div>
+       <PhotoViewer photo={photo} src={item[photo]}/>
        <p className="text-sm text-slate-600">{photo==='id'?'Check the details, expiration date and signs of tampering.':'Match the face and the ID in the selfie to the document.'} Do not save copies.</p>
        <label className="flex items-start gap-3 text-sm font-medium"><input className="mt-0.5 size-4 shrink-0" type="checkbox" checked={checked} onChange={e=>check(e.target.checked)}/>I checked the legal name, date of birth, ID type and number, and matched the face and document in both photos.</label>
        {alert}
