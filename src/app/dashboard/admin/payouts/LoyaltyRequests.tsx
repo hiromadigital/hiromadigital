@@ -32,7 +32,7 @@ export default function LoyaltyRequests(){
  useEffect(()=>{void run()},[run,pending])
  return <section className="mb-6 space-y-3 rounded-2xl bg-white p-5 text-sm text-[#102548]">
    <div className="flex flex-wrap justify-between gap-2"><h2 className="font-bold">Loyalty withdrawals · ₱100 minimum</h2><button disabled={busy} className="underline" onClick={()=>run()}>Refresh</button></div>
-   <p>Separate from reseller batches. Claim before sending funds manually. Record payment only after confirming the transfer.</p>
+   <p>Members can request a payout anytime. Reseller cutoffs do not apply. Claim before sending funds manually. Record payment only after confirming the transfer.</p>
    {error?<p role="alert">{error}</p>:busy?'Loading…':!rows.length?'No requests yet.':null}
    <div className="max-h-96 overflow-auto">{rows.map(r=><div key={r.id} className="space-y-2 border-t py-3">
      <strong>{r.full_name} · @{r.username} · ₱{r.amount} · {r.state}</strong> · {new Date(r.requested_at).toLocaleString('en-PH')}

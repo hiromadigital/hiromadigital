@@ -164,7 +164,7 @@ export default function AdminPayoutsPage() {
           <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
             <circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/>
           </svg>
-          Cutoff Settings
+          Reseller Cutoff Settings
         </button>
       </div>
 
@@ -182,7 +182,7 @@ export default function AdminPayoutsPage() {
               <input type="number" min="0.01" max="1000000" step="0.01" value={minimumPayoutInput} onChange={(e) => setMinimumPayoutInput(e.target.value)} className="w-full px-2 py-2 text-sm text-[#0D1B3E] outline-none" />
             </div>
           </label>
-          <p className="text-sm font-semibold text-[#0D1B3E] mb-1">Payout Cutoff Days</p>
+          <p className="text-sm font-semibold text-[#0D1B3E] mb-1">Reseller Payout Cutoff Days</p>
           <p className="text-xs text-gray-400 mb-3">
             Enter unique day numbers separated by commas. Use <span className="font-mono font-medium">31</span> for last day of month.
             The batch closes at 12:00 AM Asia/Manila on the cutoff date; requests on that date enter the next batch.
@@ -249,7 +249,7 @@ export default function AdminPayoutsPage() {
         {[
           { label: 'Pending reseller requests', value: String(summary.pending_count), color: '#9a6f1e', sub: 'Awaiting approval' },
           { label: 'Total Amount',     value: fmt(summary.total_amount),     color: '#0D1B3E', sub: 'Filtered results' },
-          { label: 'Cutoff Periods',   value: cutoffSettings.split(',').map((d) => d.trim() === '31' ? 'EOM' : `${d}th`).join(' & '), color: '#1a7a4a', sub: 'Every month' },
+          { label: 'Reseller Cutoffs',   value: cutoffSettings.split(',').map((d) => d.trim() === '31' ? 'EOM' : `${d}th`).join(' & '), color: '#1a7a4a', sub: 'Every month' },
         ].map((s) => (
           <div key={s.label} className="rounded-xl border p-4 transition-all hover:-translate-y-0.5 hover:shadow-lg" style={{ background: `linear-gradient(145deg, rgba(255,255,255,.15), rgba(0,0,0,.14)), ${s.color}`, borderColor: 'rgba(255,255,255,.3)', boxShadow: `0 8px 20px ${s.color}38` }}>
             <p className="mb-1 text-xs font-bold uppercase tracking-wide text-white/80">{s.label}</p>

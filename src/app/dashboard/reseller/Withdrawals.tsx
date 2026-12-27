@@ -72,7 +72,7 @@ export default function Withdrawals({refresh,mode='embedded'}:{refresh?:()=>void
    {!history&&data?.eligible&&<>
      {methods?<p>Add your GCash or bank account before you reach ₱100. Use your registered name.</p>:<>
        <p className="rounded-xl bg-[#0d2046] p-4 text-white">Available balance <strong className="ml-2 text-xl">₱{data.available.toLocaleString('en-PH')}</strong></p>
-       <p>Minimum ₱100 in verified rewards. No personal purchase required.</p>
+       <p>Request a payout anytime with at least ₱100 in available rewards. No cutoff dates or personal purchases required. Admin reviews each request before payment.</p>
      </>}
      {!methods&&!enough&&!open&&<p className="rounded-xl bg-amber-50 p-3">₱{100-data.available} more in rewards to reach the minimum.</p>}
      {open?<p>A withdrawal is in progress. <a className="underline" href="#my-payouts">View My Payouts →</a></p>:!data.verified?
