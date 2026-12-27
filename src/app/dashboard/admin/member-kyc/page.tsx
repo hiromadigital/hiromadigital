@@ -1,6 +1,6 @@
 'use client'
 import {useState,useEffect} from 'react'
-type Row={username:string;full_name:string;submitted_at:string}
+type Row={pending:number;username:string;full_name:string;submitted_at:string}
 type Review={username:string;full_name:string;doc_type:string;birthday:string;number:string;id:string;selfie:string;version:string}
 async function request(body:object){
  const res=await fetch('/api/admin/member-kyc',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body),cache:'no-store'})
@@ -18,7 +18,10 @@ export default function MemberKyc(){
    setBusy(true);fail('')
    try{
      if(step==='open'){check(false);open({...await request({step,username}),username});return}
-     if(step!=='list')await request({step,username:item?.username,version:item?.version,checked})
+     if(step!=='list'){
+       await request({step,username:item?.username,version:item?.version,checked})
+       window.dispatchEvent(new Event('kyc-reviewed'))
+     }
      open(undefined)
      list((await request({step:'list'})).rows)
    }catch(e){fail((e as Error).message)}
@@ -26,12 +29,24 @@ export default function MemberKyc(){
  }
  useEffect(()=>{void run('list')},[])
  useEffect(()=>{
+   if(item||busy)return
+   const refresh=()=>{if(!document.hidden)void run('list')}
+   window.addEventListener('kyc-changed',refresh)
+   return ()=>window.removeEventListener('kyc-changed',refresh)
+ },[item,busy])
+ useEffect(()=>{
    const hide=()=>{if(document.hidden)open(undefined)}
    document.addEventListener('visibilitychange',hide)
    return ()=>document.removeEventListener('visibilitychange',hide)
  },[])
  return <main className="mx-auto max-w-4xl space-y-4 p-4 text-[#0d2046]">
-   <h1 className="text-2xl font-bold">Member ID review</h1>
+   <header className="flex flex-wrap items-center justify-between gap-3 rounded-2xl bg-[#0d2046] p-5 text-white">
+     <div><h1 className="text-2xl font-bold">KYC Requests</h1>
+       <p className="mt-1 text-sm text-slate-200">Review the oldest submissions first. Photos expire after 7 days.</p>
+     </div>
+     {!item&&!error&&(!busy||rows.length>0)&&<span role="status" className="rounded-full bg-white px-4 py-2 font-bold text-[#0d2046]">{rows[0]?.pending??0} pending</span>}
+   </header>
+   {!item&&<p className="text-sm">Submitted in Philippine time · Refreshes every 30 seconds{rows[0]?.pending>50?' · Showing the oldest 50 requests':''}</p>}
    {error&&<p role="alert" className="text-red-800">{error}</p>}
    <button disabled={busy} className="underline" onClick={()=>void run('list')}>{item?'Close review':'Refresh queue'}</button>
    {item?<section className="space-y-4 rounded-2xl bg-white p-5">

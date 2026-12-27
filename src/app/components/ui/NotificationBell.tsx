@@ -44,9 +44,10 @@ function NotificationToast({ notification }: { notification: Notification }) {
   )
 }
 
-export default function NotificationBell({ userId, role }: { userId?: string; role?: string }) {
+export default function NotificationBell({ userId, role, pendingKyc=0 }: { pendingKyc?:number; userId?: string; role?: string }) {
   const { notifications, unreadCount, toast, markAllRead, markOneRead, mounted } =
     useNotifications(userId, 5)
+  const badgeCount=unreadCount+pendingKyc
   const [open, setOpen] = useState(false)
   const router = useRouter()
   const allHref = role === 'reseller' ? '/dashboard/reseller/notifications' : null
@@ -70,9 +71,9 @@ export default function NotificationBell({ userId, role }: { userId?: string; ro
             <path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9" />
             <path d="M13.73 21a2 2 0 0 1-3.46 0" />
           </svg>
-          {mounted && unreadCount > 0 && (
+          {mounted && badgeCount > 0 && (
             <span className="absolute -right-1 -top-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-[#e05252] px-1 text-[9px] font-bold text-white">
-              {unreadCount > 99 ? '99+' : unreadCount}
+              {badgeCount > 99 ? '99+' : badgeCount}
             </span>
           )}
         </button>
@@ -98,7 +99,11 @@ export default function NotificationBell({ userId, role }: { userId?: string; ro
               </div>
 
               <div className="flex-1 overflow-y-auto overscroll-contain">
-                {notifications.length === 0 ? (
+                {pendingKyc>0&&<Link href="/dashboard/admin/member-kyc" onClick={()=>setOpen(false)} className="block border-l-4 border-rose-600 bg-rose-50 px-4 py-3 text-sm text-[#0d2046]">
+                  <strong>{pendingKyc} KYC {pendingKyc===1?'request':'requests'} awaiting review</strong>
+                  <span className="mt-1 block text-xs">Review member submissions →</span>
+                </Link>}
+                {notifications.length === 0 && !pendingKyc ? (
                   <div className="flex flex-col items-center py-10">
                     <span className="mb-2 text-3xl">🔔</span>
                     <p className="text-sm text-gray-400">No notifications yet</p>

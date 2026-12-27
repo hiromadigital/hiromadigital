@@ -11,14 +11,20 @@ export async function POST(req:NextRequest){
  if(!origin||req.headers.get('host')!==new URL(origin).host||req.headers.get('origin')!==origin)return new Response(null,{status:403})
  const admin=await getCurrentUser()
  if(admin?.role!=='admin'||admin.actor_id||admin.is_staff||admin.is_admin_delegate)return new Response(null,{status:403})
+ const b=await req.json().catch(()=>null)
+  if(b?.step==='count'){
+    const [summary]=await prisma.$queryRaw<{pending:number;latest:string|null}[]>`SELECT count(*)::int AS pending,max(v.submitted_at)::text AS latest
+      FROM v3_member_verification v JOIN users u ON u.id=v.user_id
+      WHERE v.state='submitted' AND v.submitted_at>now()-interval '7 days'`
+    return reply(summary)
+  }
  return withAdminActivity(req,async()=>{
-  const b=await req.json().catch(()=>null)
   if(b?.step==='list'){
     await prisma.$executeRaw`UPDATE v3_member_verification SET state='retry',proof=NULL,doc_hash=NULL
       WHERE state='submitted' AND submitted_at<=now()-interval '7 days'`
-    const rows=await prisma.$queryRaw`SELECT u.username,u.full_name,v.submitted_at FROM v3_member_verification v
+    const rows=await prisma.$queryRaw`SELECT u.username,u.full_name,v.submitted_at,count(*) OVER()::int AS pending FROM v3_member_verification v
       JOIN users u ON u.id=v.user_id WHERE v.state='submitted' AND v.submitted_at>now()-interval '7 days'
-      ORDER BY v.submitted_at LIMIT 50`
+      ORDER BY v.submitted_at,u.id LIMIT 50`
     return reply({rows})
   }
   if(typeof b?.username!=='string')return reply({error:'Select a member.'},400)

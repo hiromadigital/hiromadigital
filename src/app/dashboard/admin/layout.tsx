@@ -24,6 +24,7 @@ const navItems = [
         icon: '🗺️',
       },
       { label: 'Branches', href: '/dashboard/admin/branches', icon: '🏢' },
+      { label: 'KYC Requests', href: '/dashboard/admin/member-kyc', icon: '🪪' },
       { label: 'Loyalty Members', href: '/dashboard/admin/loyalty-members', icon: '💳' },
       { label: 'Resellers', href: '/dashboard/admin/resellers', icon: '👥' },
       { label: 'Reseller Minimum', href: '/dashboard/admin/reseller-settings', icon: '⚙' },
@@ -64,7 +65,7 @@ const navItems = [
       { label: 'Sogod HQ', href: '/dashboard/admin/headquarters', icon: '◆' },
       { label: 'Orders', href: '/dashboard/admin/orders', icon: '🛒' },
       { label: 'Load Management', href: '/dashboard/admin/load', icon: '💳' },
-        { label: 'Member ID review', href: '/dashboard/admin/member-kyc', icon: '🪪' },
+
         { label: 'Loyalty payment review', href: '/dashboard/admin/loyalty-wallet', icon: '🧾' },
       { label: 'Payouts', href: '/dashboard/admin/payouts', icon: '💸' },
       {
@@ -160,6 +161,7 @@ const navItems = [
 function Sidebar({
   user,
   pathname,
+  pendingKyc,
   pendingOrderCount,
   onClose,
   onLogout,
@@ -177,6 +179,7 @@ function Sidebar({
     permissions?: string[]
   } | null
   pathname: string
+  pendingKyc: number
   pendingOrderCount: number
   onClose: () => void
   onLogout: () => void
@@ -196,6 +199,7 @@ function Sidebar({
       items: group.items.filter(item=>item.href!=='/dashboard/admin/loyalty-wallet'||(user?.v3_settlement&&!user.v3_preview)).map(item=>user?.v3_preview && item.href==='/dashboard/admin/load'
         ? {...item,href:'/dashboard/admin/loyalty-wallet',label:'Load Management'} : item).filter((item) => {
         if (!user) return false
+        if (item.href==='/dashboard/admin/member-kyc') return Boolean(user.v3_settlement && !user.is_staff && !user.is_admin_delegate)
         if (user.v3_preview && (item.children?.some(child => retiredPage(child.href)) || (item.href && retiredPage(item.href)))) return false
         if (item.href==='/dashboard/admin/load'||item.href==='/dashboard/admin/loyalty-wallet') return !user.is_staff && !user.is_admin_delegate
         if (!user.is_staff && !user.is_admin_delegate) return true
@@ -324,6 +328,9 @@ function Sidebar({
                 >
                   <span className="text-base">{item.icon}</span>
                   <span className="flex-1">{item.label}</span>
+                  {item.href === '/dashboard/admin/member-kyc' && pendingKyc>0 && (
+                    <span aria-live="polite" aria-label={pendingKyc+' pending KYC requests'} className="inline-flex min-w-5 items-center justify-center rounded-full bg-rose-600 px-1.5 py-0.5 text-xs font-bold text-white">{pendingKyc}</span>
+                  )}
                   {item.href === '/dashboard/admin/orders' &&
                     pendingOrderCount > 0 && (
                       <span
@@ -470,7 +477,41 @@ export default function AdminLayout({
       window.removeEventListener('hiroma-profile-photo-change', updatePhoto)
   }, [])
 
-  useEffect(() => {}, [])
+  const [pendingKyc,setPendingKyc]=useState(0)
+  useEffect(()=>{
+    setPendingKyc(0)
+    if(!user?.v3_settlement || user.is_staff || user.is_admin_delegate)return
+    let lastVersion:string|undefined
+    let controller:AbortController|undefined
+    async function refresh(){
+      if(document.hidden)return
+      controller?.abort()
+      const current=controller=new AbortController()
+      try{
+        const res=await fetch('/api/admin/member-kyc',{method:'POST',cache:'no-store',signal:current.signal,
+          headers:{'Content-Type':'application/json'},body:JSON.stringify({step:'count'})})
+        if(res.status===403||res.status===401){if(!current.signal.aborted)setPendingKyc(0);return}
+        if(!res.ok)return
+        const {pending,latest}=await res.json()
+        if(!current.signal.aborted && Number.isInteger(pending)){
+          setPendingKyc(pending)
+          const version=pending+'-'+latest
+          if(lastVersion!==undefined && version!==lastVersion)window.dispatchEvent(new Event('kyc-changed'))
+          lastVersion=version
+        }
+      }catch{/* Keep the last known count during reconnects. */}
+    }
+    void refresh()
+    const timer=setInterval(refresh,30000)
+    document.addEventListener('visibilitychange',refresh)
+    window.addEventListener('kyc-reviewed',refresh)
+    return ()=>{
+      controller?.abort()
+      clearInterval(timer)
+      document.removeEventListener('visibilitychange',refresh)
+      window.removeEventListener('kyc-reviewed',refresh)
+    }
+  },[user?.id,user?.v3_settlement,user?.is_staff,user?.is_admin_delegate])
 
   const handleLogout = async () => {
     await fetch('/api/auth/logout', { method: 'POST' })
@@ -517,7 +558,7 @@ export default function AdminLayout({
         <Sidebar
           user={user}
           pathname={pathname}
-          pendingOrderCount={pendingOrderCount}
+          pendingKyc={pendingKyc} pendingOrderCount={pendingOrderCount}
           onClose={() => {}}
           onLogout={handleLogout}
         />
@@ -534,7 +575,7 @@ export default function AdminLayout({
             <Sidebar
               user={user}
               pathname={pathname}
-              pendingOrderCount={pendingOrderCount}
+              pendingKyc={pendingKyc} pendingOrderCount={pendingOrderCount}
               onClose={() => setSidebarOpen(false)}
               onLogout={handleLogout}
             />
@@ -580,7 +621,7 @@ export default function AdminLayout({
           </div>
 
           <div className="flex items-center gap-3">
-            <NotificationBell userId={user?.id} role="admin" />
+            <NotificationBell pendingKyc={pendingKyc} userId={user?.id} role="admin" />
             <span className="bg-[#C9A84C]/20 text-[#C9A84C] text-xs font-semibold px-3 py-1 rounded-full border border-[#C9A84C]/30 tracking-wide">
               ADMIN
             </span>
