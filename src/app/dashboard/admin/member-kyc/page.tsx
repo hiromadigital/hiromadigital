@@ -1,5 +1,5 @@
 'use client'
-import {useState,useEffect} from 'react'
+import {useState,useEffect,useRef} from 'react'
 type Row={pending:number;username:string;full_name:string;submitted_at:string}
 type Review={username:string;full_name:string;doc_type:string;birthday:string;number:string;id:string;selfie:string;version:string}
 async function request(body:object){
@@ -13,11 +13,20 @@ export default function MemberKyc(){
  const [item,open]=useState<Review>()
  const [busy,setBusy]=useState(false)
  const [error,fail]=useState('')
+ const [photo,select]=useState<'id'|'selfie'>('id')
+ const [zoom,enlarge]=useState(false)
+ const modal=useRef<HTMLDialogElement>(null)
+ const generation=useRef(0)
  const [checked,check]=useState(false)
  async function run(step:string,username?:string){
    setBusy(true);fail('')
    try{
-     if(step==='open'){check(false);open({...await request({step,username}),username});return}
+     if(step==='open'){
+       const version=++generation.current
+       const result=await request({step,username})
+       if(document.hidden||version!==generation.current)return
+       check(false);select('id');enlarge(false);open({...result,username});return
+     }
      if(step!=='list'){
        await request({step,username:item?.username,version:item?.version,checked})
        window.dispatchEvent(new Event('kyc-reviewed'))
@@ -35,29 +44,71 @@ export default function MemberKyc(){
    return ()=>window.removeEventListener('kyc-changed',refresh)
  },[item,busy])
  useEffect(()=>{
-   const hide=()=>{if(document.hidden)open(undefined)}
+   if(item)modal.current?.showModal()
+   const hide=()=>{if(document.hidden){generation.current++;open(undefined)}}
    document.addEventListener('visibilitychange',hide)
    return ()=>document.removeEventListener('visibilitychange',hide)
- },[])
- return <main className="mx-auto max-w-4xl space-y-4 p-4 text-[#0d2046]">
-   <header className="flex flex-wrap items-center justify-between gap-3 rounded-2xl bg-[#0d2046] p-5 text-white">
-     <div><h1 className="text-2xl font-bold">KYC Requests</h1>
-       <p className="mt-1 text-sm text-slate-200">Review the oldest submissions first. Photos expire after 7 days.</p>
+ },[item])
+ const pending=rows[0]?.pending??0
+ const alert=error&&<p role="alert" className="rounded-xl bg-rose-50 p-3 text-sm text-rose-900">{error}</p>
+ return <main className="mx-auto max-w-5xl space-y-5 px-1 py-3 text-[#0d2046] sm:p-5">
+   <header className="flex flex-wrap items-center justify-between gap-4 rounded-3xl bg-gradient-to-br from-[#091633] to-[#18416a] p-6 text-white shadow-md sm:p-8">
+     <div>
+       <p className="text-xs font-bold uppercase tracking-[.18em] text-amber-300">Member verification</p>
+       <h1 className="my-2 text-3xl font-bold">KYC Requests</h1>
+       <p className="text-sm text-slate-200">Review the oldest requests first. Photos expire after 7 days.</p>
      </div>
-     {!item&&!error&&(!busy||rows.length>0)&&<span role="status" className="rounded-full bg-white px-4 py-2 font-bold text-[#0d2046]">{rows[0]?.pending??0} pending</span>}
+     <div role="status" className="flex items-center gap-3 rounded-2xl border border-white/20 bg-white/10 px-5 py-3">
+       <strong className="text-3xl tabular-nums text-amber-200">{!rows.length&&(busy||error)?'—':pending}</strong>
+       <span className="text-sm font-semibold">Awaiting review</span>
+     </div>
    </header>
-   {!item&&<p className="text-sm">Submitted in Philippine time · Refreshes every 30 seconds{rows[0]?.pending>50?' · Showing the oldest 50 requests':''}</p>}
-   {error&&<p role="alert" className="text-red-800">{error}</p>}
-   <button disabled={busy} className="underline" onClick={()=>void run('list')}>{item?'Close review':'Refresh queue'}</button>
-   {item?<section className="space-y-4 rounded-2xl bg-white p-5">
-     <strong>{item.full_name} · @{item.username} · {item.birthday}</strong>
-     <p>{item.doc_type} · {item.number}</p>
-     <div className="grid gap-3">{[item.id,item.selfie].map((photo,i)=><img key={i} alt={i?'Selfie holding the same ID':'ID document'} src={'data:image/jpeg;base64,'+photo} className="w-full rounded-lg"/>)}</div>
-     <p>Check the document for tampering and expiry. If uncertain, request a new submission or confirm in person. Do not save copies.</p>
-     <label className="block"><input type="checkbox" checked={checked} onChange={e=>check(e.target.checked)}/> I checked the legal name, date of birth, ID type and number, and matched the face and document in both photos.</label>
-     <button className="rounded-xl bg-emerald-800 px-4 py-3 text-white disabled:opacity-40" disabled={!checked||busy} onClick={()=>void run('approve')}>Approve identity</button>
-     <button className="ml-3 rounded-xl border p-3" disabled={busy} onClick={()=>void run('retry')}>Request new photos</button>
-   </section>:rows.map(r=><button className="block w-full rounded-xl bg-white p-4 text-left" disabled={busy} key={r.username} onClick={()=>void run('open',r.username)}>{r.full_name} · @{r.username} · {new Date(r.submitted_at).toLocaleString('en-PH',{timeZone:'Asia/Manila'})} →</button>)}
-   {busy?'Loading…':!item&&!rows.length&&!error?'No pending ID reviews.':null}
+   {!item&&alert}
+   <section className="overflow-hidden rounded-3xl border border-slate-200 bg-white shadow-sm">
+     <div className="flex flex-wrap items-center justify-between gap-3 p-5">
+       <div><h2 className="text-lg font-bold">Review queue</h2>
+         <p className="text-xs text-slate-600">Philippine time · Updates every 30 seconds{pending>50?' · Oldest 50 shown':''}</p>
+       </div>
+       <button disabled={busy} className="rounded-xl border border-slate-300 px-4 py-2 text-sm font-semibold hover:bg-slate-50" onClick={()=>void run('list')}>↻ Refresh</button>
+     </div>
+     {rows.map(r=><button key={r.username} disabled={busy} aria-haspopup="dialog" onClick={()=>void run('open',r.username)}
+       className="group flex w-full flex-wrap items-center gap-3 border-t border-slate-100 px-5 py-5 text-left hover:bg-blue-50/60 sm:gap-5">
+       <span aria-hidden className="grid size-11 place-items-center rounded-full bg-[#e9eff9] font-bold">{r.full_name.trim().split(/\s+/).slice(0,2).map(w=>w[0]).join('').toUpperCase()}</span>
+       <span className="min-w-0 flex-[1_1_55%] break-words sm:flex-1"><strong className="block">{r.full_name}</strong><span className="text-sm text-slate-600">@{r.username}</span></span>
+       <span className="mr-auto text-sm"><span className="block text-xs text-slate-500">Submitted</span>
+         <time dateTime={r.submitted_at}>{new Date(r.submitted_at).toLocaleString('en-PH',{timeZone:'Asia/Manila',dateStyle:'medium',timeStyle:'short'})}</time></span>
+       <span className="rounded-xl bg-[#0d2046] px-4 py-2.5 text-sm font-semibold text-white group-hover:bg-[#214575]">Review →</span>
+     </button>)}
+     {!rows.length&&!error&&<p className="border-t border-slate-100 p-8 text-center text-slate-600">{busy?'Loading requests…':'All caught up. No pending requests.'}</p>}
+   </section>
+   {item&&<dialog ref={modal} aria-labelledby="review-title" onCancel={e=>{if(busy)e.preventDefault()}} onClose={()=>{open(undefined);fail('')}}
+     className="fixed inset-0 m-auto max-h-[94dvh] w-[95vw] max-w-4xl overflow-y-auto overscroll-contain rounded-3xl bg-white text-[#0d2046] shadow-2xl backdrop:bg-[#040e26]/70 backdrop:backdrop-blur-sm">
+     <header className="sticky top-0 z-10 flex items-center justify-between gap-3 bg-[#0d2046] px-5 py-4 text-white">
+       <div className="min-w-0"><p className="text-xs font-semibold uppercase tracking-widest text-amber-300">Identity review</p>
+       <h2 id="review-title" className="break-words text-lg font-bold">{item.full_name}</h2></div>
+       <button disabled={busy} aria-label="Close review" onClick={()=>modal.current?.close()} className="size-10 shrink-0 rounded-full bg-white/10 text-2xl hover:bg-white/20">×</button>
+     </header>
+     <div className="space-y-4 p-4 sm:p-6">
+       <dl className="grid grid-cols-2 gap-3 rounded-2xl bg-slate-50 p-4 text-sm sm:grid-cols-4">
+         {[['Username','@'+item.username],['Date of birth',item.birthday],['ID type',item.doc_type],['ID number',item.number]].map(([label,value])=><div key={label}><dt className="text-xs text-slate-600">{label}</dt><dd className="break-words font-semibold">{value}</dd></div>)}
+       </dl>
+       <div className="flex items-center justify-between gap-2">
+         <div role="group" aria-label="Choose photo" className="flex rounded-xl bg-slate-100 p-1">
+           {(['id','selfie'] as const).map(key=><button key={key} aria-pressed={photo===key} onClick={()=>{select(key);enlarge(false)}} className={'rounded-lg px-4 py-2 text-sm font-bold '+(photo===key?'bg-[#0d2046] text-white shadow':'text-slate-600')}>{key==='id'?'Valid ID':'Selfie'}</button>)}
+         </div>
+         <button className="rounded-lg border border-slate-300 px-3 py-2 text-sm font-semibold" onClick={()=>enlarge(!zoom)}>{zoom?'Fit photo':'Zoom in'}</button>
+       </div>
+       <div key={photo+zoom} className="h-[38dvh] overflow-auto rounded-2xl bg-slate-100">
+         <img draggable={false} alt={photo==='id'?'Valid ID document':'Selfie holding the same ID'} src={'data:image/jpeg;base64,'+item[photo]} className={zoom?'w-[200%] max-w-none':'h-full w-full object-contain'}/>
+       </div>
+       <p className="text-sm text-slate-600">{photo==='id'?'Check the details, expiration date and signs of tampering.':'Match the face and the ID in the selfie to the document.'} Do not save copies.</p>
+       <label className="flex items-start gap-3 text-sm font-medium"><input className="mt-0.5 size-4 shrink-0" type="checkbox" checked={checked} onChange={e=>check(e.target.checked)}/>I checked the legal name, date of birth, ID type and number, and matched the face and document in both photos.</label>
+       {alert}
+       <div className="flex flex-wrap justify-end gap-3 border-t border-slate-200 pt-4">
+         <button className="rounded-xl border border-slate-300 px-4 py-3 text-sm font-bold" disabled={busy} onClick={()=>void run('retry')}>Request new photos</button>
+         <button className="rounded-xl bg-emerald-800 px-5 py-3 text-sm font-bold text-white disabled:opacity-40" disabled={!checked||busy} onClick={()=>void run('approve')}>Approve identity</button>
+       </div>
+     </div>
+   </dialog>}
  </main>
 }
