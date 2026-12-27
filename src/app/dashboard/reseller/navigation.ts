@@ -30,6 +30,7 @@ export const walletLinks=[
   {label:'My Wallet',icon:'💰',href:'#wallet'},
   {label:'Payment Methods',icon:'💳',href:'#payment-methods'},
   {label:'Withdrawals',icon:'↗',href:'#withdrawals'},
+  {label:'My Payouts',icon:'💸',href:'#my-payouts'},
   {label:'Transaction History',icon:'🧾',href:'#transactions'},
 ]
 export function loyaltyMenu(preview:boolean){

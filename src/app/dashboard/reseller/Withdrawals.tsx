@@ -5,14 +5,16 @@ import PaymentMethods from './payment-methods/page'
 type Summary={
   eligible:boolean;verified:boolean;pin:boolean;available:number;accountMode:boolean
   methods:{id:string;label:string}[]
-  history:{id:string;state:string;amount:number;requested_at:string;note:string|null}[]
+  history:Payout[];hasMore:boolean
 }
 const button='rounded-xl bg-[#102548] px-4 py-3 font-semibold text-white disabled:opacity-50'
 const field='mt-1 block w-full rounded-xl border border-slate-300 bg-white p-3 text-base'
 const endpoint='/api/v3/withdrawals'
-export default function Withdrawals({refresh,mode='embedded'}:{refresh?:()=>void;mode?:'embedded'|'methods'|'history'|'withdraw'}){
+export default function Withdrawals({refresh,mode='embedded'}:{refresh?:()=>void;mode?:'embedded'|'methods'|'history'|'withdraw'|'payouts'}){
  const methods=mode==='methods'
- const history=mode==='history'
+ const payouts=mode==='payouts'
+ const history=mode==='history'||payouts
+ const [page,go]=useState(1)
  const [data,set]=useState<Summary>()
  const [amount,change]=useState('')
  const [pin,enter]=useState('')
@@ -27,7 +29,7 @@ export default function Withdrawals({refresh,mode='embedded'}:{refresh?:()=>void
    const ctrl=new AbortController()
    async function load(){
      try{
-       const res=await fetch(endpoint,{cache:'no-store',signal:ctrl.signal})
+       const res=await fetch(page===1?endpoint:endpoint+'?page='+page,{cache:'no-store',signal:ctrl.signal})
        if(!res.ok)throw Error()
        const body:Summary=await res.json()
        if(!ctrl.signal.aborted)set(body)
@@ -36,7 +38,7 @@ export default function Withdrawals({refresh,mode='embedded'}:{refresh?:()=>void
    void load()
    const timer=setInterval(load,30000)
    return ()=>{ctrl.abort();clearInterval(timer)}
- },[version])
+ },[version,page])
  const open=data?.history.some(r=>['pending','processing'].includes(r.state))
  const enough=!!data&&data.available>=100
  const valid=/^\d+$/.test(amount)&&Number(amount)>=100&&Number(amount)<=Number(data?.available)&&data?.methods.some(m=>m.id===account)
@@ -61,19 +63,19 @@ export default function Withdrawals({refresh,mode='embedded'}:{refresh?:()=>void
  }
  if(data&&!data.eligible&&!data.history.length)return null
  return <section className="space-y-4 rounded-2xl border border-slate-200 bg-white p-5 text-sm text-[#102548]">
-   <div className="flex items-center justify-between gap-2"><h2 className="text-lg font-bold">{methods?'Payout account setup':history?'Withdrawal history':'Loyalty withdrawals'}</h2>
+   <div className="flex items-center justify-between gap-2"><h2 className="text-lg font-bold">{methods?'Payout account setup':payouts?'Payout status':history?'Withdrawal history':'Loyalty withdrawals'}</h2>
      <button className="underline" disabled={busy} onClick={()=>{fail('');sync()}}>Refresh</button></div>
    {notice&&<p role="status" className="rounded-xl bg-emerald-50 p-3 text-emerald-900">{notice}</p>}
    {!data&&!error&&<p role="status">Loading wallet details…</p>}
    {history&&data&&!data.history.length&&<p>No withdrawal requests yet.</p>}
-   {history&&!!data?.history.length&&<p>Latest 30 requests · Philippine time</p>}
+   {history&&!!data?.history.length&&<p>Newest first · Philippine time · Updates every 30 seconds</p>}
    {!history&&data?.eligible&&<>
      {methods?<p>Add your GCash or bank account before you reach ₱100. Use your registered name.</p>:<>
        <p className="rounded-xl bg-[#0d2046] p-4 text-white">Available balance <strong className="ml-2 text-xl">₱{data.available.toLocaleString('en-PH')}</strong></p>
        <p>Minimum ₱100 in verified rewards. No personal purchase required.</p>
      </>}
      {!methods&&!enough&&!open&&<p className="rounded-xl bg-amber-50 p-3">₱{100-data.available} more in rewards to reach the minimum.</p>}
-     {open?<p>A withdrawal is in progress. <a className="underline" href="#transactions">Check transaction history →</a></p>:!data.verified?
+     {open?<p>A withdrawal is in progress. <a className="underline" href="#my-payouts">View My Payouts →</a></p>:!data.verified?
        <a className="block font-semibold underline" href="#verification">Check your email and KYC verification status →</a>:
        !data.accountMode?<p>Account payouts are temporarily unavailable.</p>:
        <fieldset disabled={busy} className="min-w-0 space-y-3">
@@ -94,9 +96,40 @@ export default function Withdrawals({refresh,mode='embedded'}:{refresh?:()=>void
        </fieldset>}
    </>}
    {error&&<p role="alert" className="text-red-800">{error}</p>}
-   {(history||mode==='embedded')&&data?.history.map(r=><div className="border-t border-slate-200 pt-3" key={r.id}>
-     <strong className="capitalize">₱{r.amount} · {r.state}</strong> · {new Date(r.requested_at).toLocaleString('en-PH',{timeZone:'Asia/Manila',dateStyle:'medium',timeStyle:'short'})}
-     {r.note&&<p className="break-words">{r.state==='paid'?'Reference':'Reason'} · {r.note}</p>}
-   </div>)}
+   {((mode==='withdraw'&&!open)||mode==='history')&&<a href="#my-payouts" className="block font-semibold underline">View My Payouts →</a>}
+   {(history||mode==='embedded')&&data?.history.map(r=><PayoutCard key={r.id} row={r}/>)}
+   {payouts&&data&&(data.hasMore||page>1)&&<nav aria-label="Payout pages" className="flex items-center justify-between">
+     <button className={button} disabled={page===1} onClick={()=>{set(undefined);go(page-1)}}>Newer</button>
+     Page {page}
+     <button className={button} disabled={!data.hasMore} onClick={()=>{set(undefined);go(page+1)}}>Older</button>
+   </nav>}
  </section>
+}
+
+const statuses={
+ pending:['Pending','bg-amber-100 text-amber-950','Waiting for Admin approval.'],
+ processing:['Processing','bg-blue-100 text-blue-900','Admin is processing your payout.'],
+ paid:['Paid','bg-emerald-100 text-emerald-900',''],
+ rejected:['Rejected','bg-rose-100 text-rose-900','']
+} as const
+type Payout={id:string;state:keyof typeof statuses;amount:number;requested_at:string;claimed_at:string|null;resolved_at:string|null;note:string|null}
+const date=new Intl.DateTimeFormat('en-PH',{timeZone:'Asia/Manila',dateStyle:'medium',timeStyle:'short'})
+function PayoutCard({row:r}:{row:Payout}){
+ const [label,color,hint]=statuses[r.state]
+ const paid=r.state==='paid'
+ return <article className="rounded-2xl border border-slate-200 bg-slate-50 p-4">
+   <div className="flex items-center justify-between gap-2">
+     <strong className="text-xl tabular-nums">₱{Number(r.amount).toLocaleString('en-PH',{minimumFractionDigits:2})}</strong>
+     <span className={'rounded-full px-3 py-1 text-xs font-bold '+color}>{label}</span>
+   </div>
+   {hint&&<p className="mt-2 font-medium">{hint}</p>}
+   <dl className="mt-3 space-y-2 text-sm">
+     {[['Requested',r.requested_at],['Processing started',r.claimed_at],[paid?'Marked paid':'Rejected',r.resolved_at]].map(([title,stamp])=>stamp&&
+       <div key={title} className="flex flex-wrap justify-between gap-x-3"><dt className="text-slate-600">{title}</dt><dd><time dateTime={stamp}>{date.format(new Date(stamp))} PHT</time></dd></div>)}
+     {r.note&&(paid||r.state==='rejected')&&<div className="border-t border-slate-200 pt-2">
+       <dt className="text-xs text-slate-600">{paid?'Payment reference':'Reason for rejection'}</dt>
+       <dd className="break-all font-semibold">{r.note}</dd>
+     </div>}
+   </dl>
+ </article>
 }

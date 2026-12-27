@@ -21,7 +21,7 @@ test('live loyalty members get a separate wallet menu without changing reseller 
  const {loyaltyMenu}=await import('../src/app/dashboard/reseller/navigation')
  const menu=loyaltyMenu(false).flatMap(g=>g.items)
  assert.equal(menu.filter(item=>item.href==='#wallet').length,1)
- for(const id of ['payment-methods','withdrawals','transactions']){
+ for(const id of ['payment-methods','withdrawals','my-payouts','transactions']){
    assert.equal(memberSection(id,false,true).id,id)
    assert.equal(memberSection(id,true,true).id,'progress')
    assert.equal(memberSection(id,false,false).id,'progress')

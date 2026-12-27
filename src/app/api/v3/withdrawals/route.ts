@@ -9,7 +9,7 @@ async function member(){
  const u=await getCurrentUser()
  return u?.id.startsWith('v3_')&&u.role==='reseller'&&!u.is_staff&&!u.actor_id&&!u.is_admin_delegate?u.id:null
 }
-export async function GET(){
+export async function GET(req:Request){
  const uid=await member()
  if(!uid)return reply({},403)
  const [info]=await prisma.$queryRaw<{eligible:boolean;verified:boolean;pin:boolean;available:number}[]>`
@@ -18,12 +18,14 @@ export async function GET(){
    FROM v3_memberships m JOIN users u ON u.id=m.user_id JOIN v3_member_balances b ON b.user_id=m.user_id
    WHERE m.user_id=${uid}`
  if(!info)return reply({},403)
+ const page=Number(new URL(req.url).searchParams.get('page')??1)
+ if(!Number.isSafeInteger(page)||page<1||page>100000)return reply({},400)
  const history=await prisma.$queryRaw<object[]>`
-   SELECT id,amount,state,requested_at,note FROM v3_withdrawals WHERE user_id=${uid} ORDER BY requested_at DESC LIMIT 30`
+   SELECT id,amount,state,requested_at,claimed_at,resolved_at,note FROM v3_withdrawals WHERE user_id=${uid} ORDER BY requested_at DESC,id DESC LIMIT 31 OFFSET ${(page-1)*30}`
  const accounts=info.eligible&&info.verified?await prisma.paymentMethod.findMany({
    where:{user_id:uid,status:'approved',is_enabled:true},select:{id:true,type:true,bank_name:true,account_number:true}
  }):[]
- return reply({...info,history,accountMode:await getResellerPayoutMode()==='account',
+ return reply({...info,history:history.slice(0,30),hasMore:history.length>30,accountMode:await getResellerPayoutMode()==='account',
    methods:accounts.map(a=>({id:a.id,label:(a.bank_name||a.type)+' •••• '+a.account_number.slice(-4)}))})
 }
 export async function POST(req:Request){
