@@ -26,9 +26,23 @@ export function accountMenu(member:boolean,preview=false){
     .map(([id,label,icon,path])=>({label,icon,href:member?'#'+id:'/dashboard/reseller'+path}))}))
 }
 
-export function memberSection(hash:string,preview:boolean){
+export const walletLinks=[
+  {label:'My Wallet',icon:'💰',href:'#wallet'},
+  {label:'Payment Methods',icon:'💳',href:'#payment-methods'},
+  {label:'Withdrawals',icon:'↗',href:'#withdrawals'},
+  {label:'Transaction History',icon:'🧾',href:'#transactions'},
+]
+export function loyaltyMenu(preview:boolean){
+  const groups=accountMenu(true,preview)
+  if(preview)return groups
+  return groups.flatMap<{section:string;items:typeof walletLinks}>(group=>group.section==='Membership'
+    ? [{...group,items:group.items.filter(item=>item.href!=='#wallet')},{section:'My Wallet',items:walletLinks}]
+    : [group])
+}
+
+export function memberSection(hash:string,preview:boolean,loyalty=false){
   if(!preview&&hash==='notifications')return {id:hash,label:'Notifications'}
-  const items=accountMenu(true,preview).flatMap(group=>group.items)
+  const items=(loyalty?loyaltyMenu(preview):accountMenu(true,preview)).flatMap(group=>group.items)
   const item=items.find(i=>i.href==='#'+hash)??items[0]
   return {id:item.href.slice(1),label:item.label}
 }

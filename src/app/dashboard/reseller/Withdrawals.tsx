@@ -10,13 +10,15 @@ type Summary={
 const button='rounded-xl bg-[#102548] px-4 py-3 font-semibold text-white disabled:opacity-50'
 const field='mt-1 block w-full rounded-xl border border-slate-300 bg-white p-3 text-base'
 const endpoint='/api/v3/withdrawals'
-export default function Withdrawals({refresh}:{refresh:()=>void}){
+export default function Withdrawals({refresh,mode='embedded'}:{refresh?:()=>void;mode?:'embedded'|'methods'|'history'|'withdraw'}){
+ const methods=mode==='methods'
+ const history=mode==='history'
  const [data,set]=useState<Summary>()
  const [amount,change]=useState('')
  const [pin,enter]=useState('')
  const [confirm,repeat]=useState('')
  const [account,select]=useState('')
- const [manage,toggle]=useState(false)
+ const [manage,toggle]=useState(methods)
  const [busy,wait]=useState(false)
  const [error,fail]=useState('')
  const [notice,say]=useState('')
@@ -39,7 +41,7 @@ export default function Withdrawals({refresh}:{refresh:()=>void}){
  const enough=!!data&&data.available>=100
  const valid=/^\d+$/.test(amount)&&Number(amount)>=100&&Number(amount)<=Number(data?.available)&&data?.methods.some(m=>m.id===account)
  const digits=/^\d{6}$/.test(pin)
- function sync(){reload(n=>n+1);refresh()}
+ function sync(){reload(n=>n+1);refresh?.()}
  async function submit(){
    if(!data||busy||!digits||!data.eligible||!data.verified||open)return
    if(data.pin?!valid:pin!==confirm)return
@@ -59,18 +61,24 @@ export default function Withdrawals({refresh}:{refresh:()=>void}){
  }
  if(data&&!data.eligible&&!data.history.length)return null
  return <section className="space-y-4 rounded-2xl border border-slate-200 bg-white p-5 text-sm text-[#102548]">
-   <div className="flex items-center justify-between gap-2"><h2 className="text-lg font-bold">Loyalty withdrawals</h2>
+   <div className="flex items-center justify-between gap-2"><h2 className="text-lg font-bold">{methods?'Payout account setup':history?'Withdrawal history':'Loyalty withdrawals'}</h2>
      <button className="underline" disabled={busy} onClick={()=>{fail('');sync()}}>Refresh</button></div>
    {notice&&<p role="status" className="rounded-xl bg-emerald-50 p-3 text-emerald-900">{notice}</p>}
-   {data?.eligible&&<>
-     <p>Minimum ₱100 in verified rewards. No personal purchase required.</p>
-     {!enough&&!open&&<p className="rounded-xl bg-amber-50 p-3">₱{100-data.available} more in rewards to reach the minimum.</p>}
-     {open?<p>A withdrawal is in progress. Check its status below.</p>:!data.verified?
-       <a className="block font-semibold underline" href="#verification">Verify email and complete KYC to request a withdrawal →</a>:
+   {!data&&!error&&<p role="status">Loading wallet details…</p>}
+   {history&&data&&!data.history.length&&<p>No withdrawal requests yet.</p>}
+   {history&&!!data?.history.length&&<p>Latest 30 requests · Philippine time</p>}
+   {!history&&data?.eligible&&<>
+     {methods?<p>Add your GCash or bank account before you reach ₱100. Use your registered name.</p>:<>
+       <p className="rounded-xl bg-[#0d2046] p-4 text-white">Available balance <strong className="ml-2 text-xl">₱{data.available.toLocaleString('en-PH')}</strong></p>
+       <p>Minimum ₱100 in verified rewards. No personal purchase required.</p>
+     </>}
+     {!methods&&!enough&&!open&&<p className="rounded-xl bg-amber-50 p-3">₱{100-data.available} more in rewards to reach the minimum.</p>}
+     {open?<p>A withdrawal is in progress. <a className="underline" href="#transactions">Check transaction history →</a></p>:!data.verified?
+       <a className="block font-semibold underline" href="#verification">Check your email and KYC verification status →</a>:
        !data.accountMode?<p>Account payouts are temporarily unavailable.</p>:
        <fieldset disabled={busy} className="min-w-0 space-y-3">
         {!data.pin?<p>Create a six-digit security PIN. You will also need it when signing in with your password and changing payout accounts.</p>:
-          <><button className="font-semibold underline" onClick={()=>{toggle(!manage);enter('');sync()}}>{manage?'Back to withdrawal':'Manage GCash or bank account'}</button>
+          <>{mode==='withdraw'?<a href="#payment-methods" className="font-semibold underline">Manage GCash or bank account →</a>:!methods&&<button className="font-semibold underline" onClick={()=>{toggle(!manage);enter('');sync()}}>{manage?'Back to withdrawal':'Manage GCash or bank account'}</button>}
           {manage?<PaymentMethods/>:!data.methods.length?<p>Add a payout account in your registered name and wait for admin approval.</p>:
            enough&&<>
              <label className="block">Approved payout account<select className={field} value={account} onChange={e=>select(e.target.value)}>
@@ -86,8 +94,8 @@ export default function Withdrawals({refresh}:{refresh:()=>void}){
        </fieldset>}
    </>}
    {error&&<p role="alert" className="text-red-800">{error}</p>}
-   {data?.history.map(r=><div className="border-t border-slate-200 pt-3" key={r.id}>
-     <strong className="capitalize">₱{r.amount} · {r.state}</strong> · {new Date(r.requested_at).toLocaleDateString('en-PH')}
+   {(history||mode==='embedded')&&data?.history.map(r=><div className="border-t border-slate-200 pt-3" key={r.id}>
+     <strong className="capitalize">₱{r.amount} · {r.state}</strong> · {new Date(r.requested_at).toLocaleString('en-PH',{timeZone:'Asia/Manila',dateStyle:'medium',timeStyle:'short'})}
      {r.note&&<p className="break-words">{r.state==='paid'?'Reference':'Reason'} · {r.note}</p>}
    </div>)}
  </section>

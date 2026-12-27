@@ -16,3 +16,14 @@ test('member notifications and fallback routes resolve without leaking preview v
  assert.equal(memberSection('verification',true).id,'progress')
  assert.equal(memberSection('verification',false).id,'verification')
 })
+
+test('live loyalty members get a separate wallet menu without changing reseller or preview routes',async()=>{
+ const {loyaltyMenu}=await import('../src/app/dashboard/reseller/navigation')
+ const menu=loyaltyMenu(false).flatMap(g=>g.items)
+ assert.equal(menu.filter(item=>item.href==='#wallet').length,1)
+ for(const id of ['payment-methods','withdrawals','transactions']){
+   assert.equal(memberSection(id,false,true).id,id)
+   assert.equal(memberSection(id,true,true).id,'progress')
+   assert.equal(memberSection(id,false,false).id,'progress')
+ }
+})

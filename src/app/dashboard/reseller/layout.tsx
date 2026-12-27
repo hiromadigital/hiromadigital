@@ -7,7 +7,7 @@ import InviteBanner from './InviteBanner'
 import MemberHome from './MemberHome'
 import {MemberBell,useMemberAlerts} from './MemberAlerts'
 import {approvedToolPage,memberDestination} from '@/app/lib/approvedTools'
-import {accountMenu,memberSection} from './navigation'
+import {accountMenu,memberSection,loyaltyMenu as walletMenu} from './navigation'
 
 function watchHash(fn:()=>void){
   window.addEventListener('hashchange',fn)
@@ -319,7 +319,7 @@ export default function ResellerLayout({ children }: { children: React.ReactNode
   const hash=useSyncExternalStore(watchHash,()=>location.hash.slice(1),()=> 'progress')
   const approved=membership?.tier==='reseller'&&!membership.preview
   const tool=approved&&approvedToolPage(pathname)
-  const section=membership?memberSection(hash,!!membership.preview):undefined
+  const section=membership?memberSection(hash,!!membership.preview,membership.tier==null):undefined
   const alerts=useMemberAlerts(!!membership&&!membership.preview,section?.id==='notifications')
   const themedDashboard = (!membership||approved)&&theme !== 'default'
 
@@ -412,7 +412,7 @@ export default function ResellerLayout({ children }: { children: React.ReactNode
         </header>
         <div className="md:flex">
           <nav className={(loyaltyMenu?'block':'hidden')+' bg-[#010521] px-3 pb-8 text-sm text-slate-300 md:block md:min-h-[95vh] md:w-56 md:shrink-0'}>
-            {accountMenu(true,!!membership.preview).map(group=><div key={group.section}>
+            {walletMenu(!!membership.preview).map(group=><div key={group.section}>
               <h2 className="px-3 pb-1 pt-5 text-xs font-semibold uppercase tracking-widest text-slate-400">{group.section}</h2>
               {group.items.map(({href,icon,label})=><a key={href} href={href} onClick={()=>setLoyaltyMenu(false)} aria-current={href==='#'+section.id?'page':undefined}
                 className="flex items-center gap-3 rounded-lg px-3 py-2.5 hover:bg-white/10 aria-[current=page]:bg-white/10 aria-[current=page]:text-amber-200">

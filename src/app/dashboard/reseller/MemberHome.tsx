@@ -4,7 +4,9 @@ import Headquarters from '@/app/components/Headquarters'
 import PasskeySettings from '@/app/components/security/PasskeySettings'
 import Verification from './Verification'
 import OutletReceipts from './OutletReceipts'
-import DirectReferrals from './DirectReferrals'
+import Withdrawals from './Withdrawals'
+import {walletLinks} from './navigation'
+import DirectReferrals,{Purchases} from './DirectReferrals'
 import {useState,useEffect} from 'react'
 import VerifiedBalances from './VerifiedBalances'
 import EnrollmentProgress from './EnrollmentProgress'
@@ -209,7 +211,18 @@ export default function MemberHome({name,mobile,username,progress,logout,section
           {!preview&&page==='shop'&&v.tier==='dealer'&&<Headquarters/>}
           {!preview&&page==='shop'&&v.tier!=='dealer'&&<section className={card}>Online ordering is not yet available. Contact your HIROMA outlet for product availability.</section>}
           {!preview&&page==='purchases'&&<>{v.tier==='reseller'&&<a className={action} href="/dashboard/reseller/orders">Online orders →</a>}<OutletReceipts/></>}
-          {!preview&&page==='wallet'&&<><VerifiedBalances wallet/>{v.tier==='reseller'&&<a className={action+' mr-3'} href="/dashboard/reseller/payouts">Payouts →</a>}<a className={action} href="#verification">Verify email and identity →</a></>}
+          {!preview&&v.tier==null&&walletLinks.some(link=>link.href==='#'+page)&&<>
+            {page==='wallet'&&<VerifiedBalances wallet summary/>}
+            <nav aria-label="Wallet tools" className="grid grid-cols-2 gap-2 lg:grid-cols-4">
+              {walletLinks.map(link=><a key={link.href} href={link.href} aria-current={link.href==='#'+page?'page':undefined}
+                className="flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-3 py-3 text-sm font-semibold shadow-sm hover:border-amber-500 aria-[current=page]:bg-[#0d2046] aria-[current=page]:text-white">
+                <span aria-hidden>{link.icon}</span>{link.label}
+              </a>)}
+            </nav>
+            {page!=='wallet'&&<Withdrawals key={page} mode={page==='payment-methods'?'methods':page==='transactions'?'history':'withdraw'}/>}
+            {page==='transactions'&&<Purchases/>}
+          </>}
+          {!preview&&v.tier!=null&&page==='wallet'&&<><VerifiedBalances wallet/>{v.tier==='reseller'&&<a className={action+' mr-3'} href="/dashboard/reseller/payouts">Payouts →</a>}<a className={action} href="#verification">Verify email and identity →</a></>}
           {preview&&page==='shop'&&(v.tier==='dealer'?<p>Dealer wholesale checkout is unavailable in this preview.</p>:<Shop key={progress.bottles+'-'+v.tier} remaining={Math.max(0,progress.goal-progress.bottles)} name={name} mobile={mobile} price={v.tier==='reseller'?v.reseller:active?v.loyalty:v.retail}/>)}
           {preview&&page==='purchases'&&<History/>}
           {page==='affiliate'&&<AffiliateCard {...v}/>}

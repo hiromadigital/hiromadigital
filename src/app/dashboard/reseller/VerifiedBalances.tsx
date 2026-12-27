@@ -10,7 +10,7 @@ type Report = {
   history:{bucket:'affiliate'|'override';amount:number;credited_at:string}[]
 }
 const money=new Intl.NumberFormat('en-PH',{style:'currency',currency:'PHP'})
-export default function VerifiedBalances({wallet=false}:{wallet?:boolean}){
+export default function VerifiedBalances({wallet=false,summary=false}:{wallet?:boolean;summary?:boolean}){
   const [report,setReport]=useState<Report>()
   const [failed,setFailed]=useState(false)
   const [retry,setRetry]=useState(0)
@@ -64,6 +64,6 @@ export default function VerifiedBalances({wallet=false}:{wallet?:boolean}){
       {!wallet&&<ReferralProgress/>}
     </div>
     {failed&&<p role="alert" className="text-sm">Could not load your balances. <button className="underline" onClick={()=>setRetry(n=>n+1)}>Retry</button></p>}
-    {wallet&&<><Withdrawals refresh={()=>setRetry(n=>n+1)}/><Purchases/></>}
+    {wallet&&!summary&&<><Withdrawals refresh={()=>setRetry(n=>n+1)}/><Purchases/></>}
   </section>
 }

@@ -171,6 +171,11 @@ export async function POST(req: NextRequest) {
     const { type, account_name, account_number, bank_name, security_pin } = await req.json()
 
     if (user.role === 'reseller') {
+      if(user.id.startsWith('v3_')){
+        const [info]=await prisma.$queryRaw<{verified:boolean}[]>`SELECT v3_withdrawal_verified(user_id) verified
+          FROM v3_memberships WHERE user_id=${user.id} AND approved_tier IS NULL`
+        if(info&&!info.verified)return NextResponse.json({error:'Verify your email and identity before adding a payout account.'},{status:403})
+      }
       const pinVerification = await verifyResellerSecurityPin(user.id, security_pin)
       if (!isSensitiveResellerPinAccepted(pinVerification)) {
         const failure = getSensitiveResellerPinFailure(pinVerification)
