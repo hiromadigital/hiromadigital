@@ -1,5 +1,6 @@
 'use client'
 
+import MemberDetails from '../MemberDetails'
 import Approval from '../MembershipApproval'
 import {useEffect,useState} from 'react'
 
@@ -10,6 +11,7 @@ type Member = {
 type Directory = {canUpgrade:boolean;minimum:number;total:number;unlocked:number;matches:number;size:number;members:Member[]}
 
 export default function LoyaltyMembers(){
+  const [profile,show]=useState<Member>()
   const [selected,select]=useState<Member|null>(null)
   const [notice,notify]=useState('')
   const [search,setSearch]=useState('')
@@ -50,6 +52,7 @@ export default function LoyaltyMembers(){
         </div>)}
     </div>
     {notice&&<p role="status" className="rounded-xl bg-emerald-100 p-4 text-emerald-950">{notice} <a className="underline" href="/dashboard/admin/resellers">View Resellers</a></p>}
+    {profile&&<MemberDetails member={profile} owner={!!data?.canUpgrade} close={()=>show(undefined)}/>}
     {selected&&data&&<Approval member={selected} minimum={data.minimum} close={()=>select(null)} done={()=>{
       notify('@'+selected.username+' is now a reseller. Refresh the member dashboard to see the change.')
       select(null)
@@ -67,9 +70,9 @@ export default function LoyaltyMembers(){
       <div className="overflow-x-auto">
         <table className="w-full whitespace-nowrap text-left text-sm">
           <thead className="bg-slate-50 text-xs text-slate-600"><tr>{['Member','Direct sponsor','Registered (PHT)','Verified bottles','Next bottle','Account'].map(h=><th key={h} className="p-4">{h}</th>)}</tr></thead>
-          <tbody>{data.members.map(m=><tr key={m.member_id} className="border-t border-slate-100">
-            <td className="p-4"><strong>{m.full_name}</strong><div className="text-xs text-slate-600">@{m.username} · {m.member_id}</div>
-              {data.canUpgrade&&data.minimum&&(m.eligible?<button className="mt-2 rounded-lg bg-[#102449] px-3 py-2 text-xs font-semibold text-white" onClick={()=>select(m)}>Upgrade to reseller</button>
+          <tbody>{data.members.map(m=><tr key={m.member_id} onClick={()=>show(m)} className="cursor-pointer border-t border-slate-100 hover:bg-blue-50">
+            <td className="p-4"><button aria-haspopup="dialog" className="block font-bold text-blue-900 underline decoration-blue-200 underline-offset-4" onClick={e=>{e.stopPropagation();show(m)}}>{m.full_name} ↗</button><div className="text-xs text-slate-600">@{m.username} · {m.member_id}</div>
+              {data.canUpgrade&&data.minimum&&(m.eligible?<button className="mt-2 rounded-lg bg-[#102449] px-3 py-2 text-xs font-semibold text-white" onClick={e=>{e.stopPropagation();select(m)}}>Upgrade to reseller</button>
                 :<p className="mt-1 text-xs text-slate-600">Upgrade unavailable · Check status and open receipts</p>)}
             </td>
             <td className="p-4">{m.sponsor?'@'+m.sponsor:'—'}</td>

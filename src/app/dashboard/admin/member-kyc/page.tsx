@@ -1,7 +1,8 @@
 'use client'
+import MemberDetails from '../MemberDetails'
 import PhotoViewer from './PhotoViewer'
 import {useState,useEffect,useRef} from 'react'
-type Row={pending:number;username:string;full_name:string;submitted_at:string}
+type Row={reviewed_at?:string;username:string;full_name:string;submitted_at:string}
 type Review={username:string;full_name:string;doc_type:string;birthday:string;number:string;id:string;selfie:string;version:string}
 async function request(body:object){
  const res=await fetch('/api/admin/member-kyc',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body),cache:'no-store'})
@@ -10,7 +11,11 @@ async function request(body:object){
  return data
 }
 export default function MemberKyc(){
- const [rows,list]=useState<Row[]>([])
+ const [queue,list]=useState<{rows:Row[];verified:Row[];pending:number;approved:number;page:number}>()
+ const [verified,switchTab]=useState(false)
+ const [profile,show]=useState<Row>()
+ const page=queue?.page??1
+ const rows=(verified?queue?.verified:queue?.rows)??[]
  const [item,open]=useState<Review>()
  const [busy,setBusy]=useState(false)
  const [error,fail]=useState('')
@@ -18,7 +23,7 @@ export default function MemberKyc(){
  const modal=useRef<HTMLDialogElement>(null)
  const generation=useRef(0)
  const [checked,check]=useState(false)
- async function run(step:string,username?:string){
+ async function run(step:string,username?:string,nextPage=page){
    setBusy(true);fail('')
    try{
      if(step==='open'){
@@ -32,7 +37,7 @@ export default function MemberKyc(){
        window.dispatchEvent(new Event('kyc-reviewed'))
      }
      open(undefined)
-     list((await request({step:'list'})).rows)
+     list(await request({step:'list',page:nextPage}))
    }catch(e){fail((e as Error).message)}
    finally{setBusy(false)}
  }
@@ -42,14 +47,14 @@ export default function MemberKyc(){
    const refresh=()=>{if(!document.hidden)void run('list')}
    window.addEventListener('kyc-changed',refresh)
    return ()=>window.removeEventListener('kyc-changed',refresh)
- },[item,busy])
+ },[item,busy,page])
  useEffect(()=>{
    if(item)modal.current?.showModal()
    const hide=()=>{if(document.hidden){generation.current++;open(undefined)}}
    document.addEventListener('visibilitychange',hide)
    return ()=>document.removeEventListener('visibilitychange',hide)
  },[item])
- const pending=rows[0]?.pending??0
+ const pending=queue?.pending??0
  const alert=error&&<p role="alert" className="rounded-xl bg-rose-50 p-3 text-sm text-rose-900">{error}</p>
  return <main className="mx-auto max-w-5xl space-y-5 px-1 py-3 text-[#0d2046] sm:p-5">
    <header className="flex flex-wrap items-center justify-between gap-4 rounded-3xl bg-gradient-to-br from-[#091633] to-[#18416a] p-6 text-white shadow-md sm:p-8">
@@ -59,27 +64,38 @@ export default function MemberKyc(){
        <p className="text-sm text-slate-200">Review the oldest requests first. Photos expire after 7 days.</p>
      </div>
      <div role="status" className="flex items-center gap-3 rounded-2xl border border-white/20 bg-white/10 px-5 py-3">
-       <strong className="text-3xl tabular-nums text-amber-200">{!rows.length&&(busy||error)?'—':pending}</strong>
+       <strong className="text-3xl tabular-nums text-amber-200">{!queue?'—':pending}</strong>
        <span className="text-sm font-semibold">Awaiting review</span>
      </div>
    </header>
+   {profile&&<MemberDetails member={profile} owner close={()=>show(undefined)}/>}
    {!item&&alert}
    <section className="overflow-hidden rounded-3xl border border-slate-200 bg-white shadow-sm">
      <div className="flex flex-wrap items-center justify-between gap-3 p-5">
-       <div><h2 className="text-lg font-bold">Review queue</h2>
-         <p className="text-xs text-slate-600">Philippine time · Updates every 30 seconds{pending>50?' · Oldest 50 shown':''}</p>
+       <div><div className="mb-2 inline-flex rounded-xl bg-slate-100 p-1 text-sm font-bold">
+         {[false,true].map(value=><button key={String(value)} aria-pressed={value} disabled={busy}
+           onClick={()=>switchTab(value)} className={'rounded-lg px-3 py-2 '+(verified===value?(value?'bg-emerald-800 text-white':'bg-[#0d2046] text-white'):'text-slate-600')}>
+           {value?'Verified':'Pending'} · {queue?(value?queue.approved:pending):'—'}
+         </button>)}
+       </div>
+         <p className="text-xs text-slate-600">Philippine time · Updates every 30 seconds{!verified&&pending>50?' · Oldest 50 shown':''}</p>
        </div>
        <button disabled={busy} className="rounded-xl border border-slate-300 px-4 py-2 text-sm font-semibold hover:bg-slate-50" onClick={()=>void run('list')}>↻ Refresh</button>
      </div>
-     {rows.map(r=><button key={r.username} disabled={busy} aria-haspopup="dialog" onClick={()=>void run('open',r.username)}
+     {rows.map(r=><button key={r.username} disabled={busy} aria-haspopup="dialog" onClick={()=>verified?show(r):void run('open',r.username)}
        className="group flex w-full flex-wrap items-center gap-3 border-t border-slate-100 px-5 py-5 text-left hover:bg-blue-50/60 sm:gap-5">
        <span aria-hidden className="grid size-11 place-items-center rounded-full bg-[#e9eff9] font-bold">{r.full_name.trim().split(/\s+/).slice(0,2).map(w=>w[0]).join('').toUpperCase()}</span>
        <span className="min-w-0 flex-[1_1_55%] break-words sm:flex-1"><strong className="block">{r.full_name}</strong><span className="text-sm text-slate-600">@{r.username}</span></span>
-       <span className="mr-auto text-sm"><span className="block text-xs text-slate-500">Submitted</span>
-         <time dateTime={r.submitted_at}>{new Date(r.submitted_at).toLocaleString('en-PH',{timeZone:'Asia/Manila',dateStyle:'medium',timeStyle:'short'})}</time></span>
-       <span className="rounded-xl bg-[#0d2046] px-4 py-2.5 text-sm font-semibold text-white group-hover:bg-[#214575]">Review →</span>
+       <span className="mr-auto text-sm"><span className="block text-xs text-slate-500">{verified?'Approved':'Submitted'}</span>
+         {verified&&!r.reviewed_at?'Date unavailable':<time dateTime={r.reviewed_at??r.submitted_at}>{new Date(r.reviewed_at??r.submitted_at).toLocaleString('en-PH',{timeZone:'Asia/Manila',dateStyle:'medium',timeStyle:'short'})}</time>}</span>
+       <span className="rounded-xl bg-[#0d2046] px-4 py-2.5 text-sm font-semibold text-white group-hover:bg-[#214575]">{verified?'View details →':'Review →'}</span>
      </button>)}
-     {!rows.length&&!error&&<p className="border-t border-slate-100 p-8 text-center text-slate-600">{busy?'Loading requests…':'All caught up. No pending requests.'}</p>}
+     {!rows.length&&!error&&<p className="border-t border-slate-100 p-8 text-center text-slate-600">{busy?'Loading requests…':verified?'No verified members on this page.':'All caught up. No pending requests.'}</p>}
+     {verified&&queue&&(page>1||queue.approved>20)&&<footer className="flex items-center justify-between border-t border-slate-100 p-4 text-sm">
+       <button disabled={busy||page===1} onClick={()=>void run('list',undefined,page-1)}>Previous</button>
+       Page {page}
+       <button disabled={busy||page*20>=queue.approved} onClick={()=>void run('list',undefined,page+1)}>Next</button>
+     </footer>}
    </section>
    {item&&<dialog ref={modal} aria-labelledby="review-title" onCancel={e=>{if(busy)e.preventDefault()}} onClose={()=>{open(undefined);fail('')}}
      className="fixed inset-0 m-auto max-h-[94dvh] w-[95vw] max-w-4xl overflow-y-auto overscroll-contain rounded-3xl bg-white text-[#0d2046] shadow-2xl backdrop:bg-[#040e26]/70 backdrop:backdrop-blur-sm">

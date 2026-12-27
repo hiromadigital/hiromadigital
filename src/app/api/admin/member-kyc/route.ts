@@ -22,12 +22,34 @@ export async function POST(req:NextRequest){
   if(b?.step==='list'){
     await prisma.$executeRaw`UPDATE v3_member_verification SET state='retry',proof=NULL,doc_hash=NULL
       WHERE state='submitted' AND submitted_at<=now()-interval '7 days'`
-    const rows=await prisma.$queryRaw`SELECT u.username,u.full_name,v.submitted_at,count(*) OVER()::int AS pending FROM v3_member_verification v
-      JOIN users u ON u.id=v.user_id WHERE v.state='submitted' AND v.submitted_at>now()-interval '7 days'
-      ORDER BY v.submitted_at,u.id LIMIT 50`
-    return reply({rows})
+    const page=Number.isSafeInteger(b.page)&&b.page>0&&b.page<=100000?b.page:1
+    const [rows,verified,counts]=await prisma.$transaction([
+      prisma.$queryRaw`SELECT u.username,u.full_name,v.submitted_at FROM v3_member_verification v
+        JOIN users u ON u.id=v.user_id WHERE v.state='submitted' AND v.submitted_at>now()-interval '7 days'
+        ORDER BY v.submitted_at,u.id LIMIT 50`,
+      prisma.$queryRaw`SELECT u.username,u.full_name,v.submitted_at,v.reviewed_at FROM v3_member_verification v
+        JOIN users u ON u.id=v.user_id WHERE v.state='approved'
+        ORDER BY v.reviewed_at DESC NULLS LAST,u.id LIMIT 20 OFFSET ${(page-1)*20}`,
+      prisma.$queryRaw<{pending:number;approved:number}[]>`SELECT
+        count(*) FILTER(WHERE v.state='submitted' AND v.submitted_at>now()-interval '7 days')::int pending,
+        count(*) FILTER(WHERE v.state='approved')::int approved
+        FROM v3_member_verification v JOIN users u ON u.id=v.user_id`
+    ],{isolationLevel:'RepeatableRead'})
+    return reply({rows,verified,...counts[0],page})
   }
   if(typeof b?.username!=='string')return reply({error:'Select a member.'},400)
+  if(b.step==='profile'){
+    const [profile]=await prisma.$queryRaw<object[]>`SELECT u.member_id,u.username,u.full_name,u.created_at,u.status,
+      u.email,u.mobile,r.verified_email=lower(trim(u.email)) AS email_verified,s.username AS sponsor,
+      m.verified_bottles AS bottles,m.approved_tier AS tier,
+      CASE WHEN v.state='submitted' AND v.submitted_at<=now()-interval '7 days' THEN 'retry' ELSE v.state END AS kyc,
+      v.submitted_at,v.reviewed_at,v.doc_type
+      FROM users u LEFT JOIN v3_memberships m ON m.user_id=u.id
+      LEFT JOIN v3_referrals r ON r.user_id=u.id LEFT JOIN users s ON s.id=r.sponsor_id
+      LEFT JOIN v3_member_verification v ON v.user_id=u.id
+      WHERE u.username=${b.username} AND u.role='reseller' AND left(u.id,3)='v3_'`
+    return profile?reply(profile):reply({error:'Member unavailable.'},404)
+  }
   if(b.step==='open'){
     const [row]=await prisma.$queryRaw<{user_id:string;proof:Uint8Array;version:string;full_name:string;birthday:string;doc_type:string}[]>`
       SELECT u.full_name,u.birthday::text,v.user_id,v.doc_type,v.proof,v.submitted_at::text AS version
