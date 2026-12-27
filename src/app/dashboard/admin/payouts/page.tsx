@@ -1,5 +1,7 @@
 'use client'
 
+import {useContext} from 'react'
+import {PayoutContext,PendingSummary} from './PendingPayouts'
 import LoyaltyRequests from './LoyaltyRequests'
 import { useState, useEffect, useCallback } from 'react'
 import Link from 'next/link'
@@ -109,7 +111,8 @@ export default function AdminPayoutsPage() {
       })
   }, [])
 
-  useEffect(() => { fetchPayouts() }, [fetchPayouts])
+  const pendingResellers=useContext(PayoutContext)?.reseller
+  useEffect(() => { fetchPayouts() }, [fetchPayouts,pendingResellers])
   useEffect(() => { setPage(1) }, [statusFilter, search, cutoffFilter])
 
   const handleSaveSettings = async () => {
@@ -139,6 +142,7 @@ export default function AdminPayoutsPage() {
     setActionTarget(null)
     setNotes('')
     if (data.success) {
+      window.dispatchEvent(new Event('payout-reviewed'))
       if (actionTarget.action === 'approve' && data.transaction_number) {
         setResultModal({ txNumber: data.transaction_number, amount: Number(actionTarget.payout.amount) })
       }
@@ -153,7 +157,7 @@ export default function AdminPayoutsPage() {
       <div className="flex items-start justify-between mb-6">
         <div>
           <h1 className="text-xl font-semibold text-[#0D1B3E]">Payout Requests</h1>
-          <p className="text-sm text-gray-400 mt-0.5">Review and process reseller withdrawal requests</p>
+          <p className="text-sm text-gray-400 mt-0.5">Review loyalty member and reseller withdrawal requests</p>
         </div>
         <button onClick={() => setShowSettings(!showSettings)}
           className="flex items-center gap-2 px-3 py-2 rounded-lg bg-white border border-[#0D1B3E]/10 hover:border-[#C9A84C] text-sm text-[#0D1B3E] transition-colors">
@@ -164,6 +168,7 @@ export default function AdminPayoutsPage() {
         </button>
       </div>
 
+      <PendingSummary/>
       <LoyaltyRequests/>
       {/* Cutoff Settings Panel */}
       {showSettings && (
@@ -242,7 +247,7 @@ export default function AdminPayoutsPage() {
       {/* Summary cards */}
       <div className="grid grid-cols-2 md:grid-cols-3 gap-3 mb-5">
         {[
-          { label: 'Pending Requests', value: String(summary.pending_count), color: '#9a6f1e', sub: 'Awaiting approval' },
+          { label: 'Pending reseller requests', value: String(summary.pending_count), color: '#9a6f1e', sub: 'Awaiting approval' },
           { label: 'Total Amount',     value: fmt(summary.total_amount),     color: '#0D1B3E', sub: 'Filtered results' },
           { label: 'Cutoff Periods',   value: cutoffSettings.split(',').map((d) => d.trim() === '31' ? 'EOM' : `${d}th`).join(' & '), color: '#1a7a4a', sub: 'Every month' },
         ].map((s) => (

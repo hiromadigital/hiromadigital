@@ -1,5 +1,7 @@
 'use client'
 
+import {useContext} from 'react'
+import {PayoutContext} from './payouts/PendingPayouts'
 import { useState, useEffect } from 'react'
 import Link from 'next/link'
 
@@ -202,6 +204,7 @@ const parsePinSaleNote = (notes: string | null) => {
 }
 
 export default function AdminDashboardPage() {
+  const pendingRequests=useContext(PayoutContext)
   const [stats, setStats]                     = useState<Stats | null>(null)
   const [selectedRevenueCard, setSelectedRevenueCard] = useState<'pin' | 'commission' | 'digital' | 'distribution' | null>(null)
   const [recentResellers, setRecentResellers] = useState<RecentReseller[]>([])
@@ -367,7 +370,7 @@ export default function AdminDashboardPage() {
       <div className="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-6 gap-3">
         <StatCard label="Loyalty Members" value={(stats?.totalLoyaltyMembers || 0).toLocaleString()} color="#087960" icon="💳" sub="Includes registered members" href="/dashboard/admin/loyalty-members" badge="As of now" />
         <StatCard label={`Reseller registrations — ${period?.label || 'Today'}`} value={stats?.newResellersToday || 0} color="#842FE0" icon="👥" sub={`${period?.comparisonLabel || 'vs yesterday'}: ${stats?.newResellersYesterday || 0}`} href="/dashboard/admin/resellers" badge="Selected period" />
-        <StatCard label="Pending Payouts" value={stats?.pendingPayouts || 0} color="#D82332" icon="💸" sub={fmt(stats?.pendingPayoutsAmount || 0)} href="/dashboard/admin/payouts" badge={stats?.pendingPayouts ? 'Action needed' : 'As of now'} />
+        <StatCard label="Pending Payouts" value={pendingRequests?.count ?? stats?.pendingPayouts ?? 0} color="#D82332" icon="💸" sub={fmt(pendingRequests?.amount ?? stats?.pendingPayoutsAmount ?? 0)} href="/dashboard/admin/payouts" badge={(pendingRequests?.count ?? stats?.pendingPayouts) ? 'Action needed' : 'As of now'} />
         <StatCard label="Total Resellers" value={(stats?.totalResellers || 0).toLocaleString()} color="#1759CE" icon="👤" sub={`+${stats?.newResellersThisMonth || 0} this calendar month`} href="/dashboard/admin/resellers" badge="As of now" />
         <StatCard label="Active Distributors" value={stats?.totalDistributors || 0} color="#E84D0E" icon="🗺️" sub="Current active distributor profiles" href="/dashboard/admin/distributors" badge="As of now" />
         <StatCard label="Retained Overflow" value={fmt(stats?.retainedOverflow || 0)} color="#0D1B3E" icon="↩️" sub={`${stats?.retainedOverflowEvents || 0} all-time audited events · View report`} href="/dashboard/admin/commission-testing/flushout-report" badge="Company retained" />
@@ -570,7 +573,7 @@ export default function AdminDashboardPage() {
             </div>
             <div className="flex justify-between text-sm">
               <span className="text-gray-400">Pending Payout Amount</span>
-              <span className="font-semibold text-[#e05252]">{fmt(stats?.pendingPayoutsAmount || 0)}</span>
+              <span className="font-semibold text-[#e05252]">{fmt(pendingRequests?.amount ?? stats?.pendingPayoutsAmount ?? 0)}</span>
             </div>
           </div>
         </div>

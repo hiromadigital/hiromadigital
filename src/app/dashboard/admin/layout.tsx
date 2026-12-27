@@ -2,6 +2,7 @@
 
 import {retiredPage} from '@/app/lib/v3Retirement'
 import { useState, useEffect } from 'react'
+import {PayoutContext,usePendingPayouts} from './payouts/PendingPayouts'
 import NotificationBell from '@/app/components/ui/NotificationBell'
 import Link from 'next/link'
 import Image from 'next/image'
@@ -161,6 +162,7 @@ const navItems = [
 function Sidebar({
   user,
   pathname,
+  pendingPayouts,
   pendingKyc,
   pendingOrderCount,
   onClose,
@@ -179,6 +181,7 @@ function Sidebar({
     permissions?: string[]
   } | null
   pathname: string
+  pendingPayouts: number
   pendingKyc: number
   pendingOrderCount: number
   onClose: () => void
@@ -328,6 +331,9 @@ function Sidebar({
                 >
                   <span className="text-base">{item.icon}</span>
                   <span className="flex-1">{item.label}</span>
+                  {item.href === '/dashboard/admin/payouts' && pendingPayouts>0 && (
+                    <span aria-live="polite" aria-label={pendingPayouts+' pending payout requests'} className="inline-flex min-w-5 items-center justify-center rounded-full bg-rose-600 px-1.5 py-0.5 text-xs font-bold text-white">{pendingPayouts}</span>
+                  )}
                   {item.href === '/dashboard/admin/member-kyc' && pendingKyc>0 && (
                     <span aria-live="polite" aria-label={pendingKyc+' pending KYC requests'} className="inline-flex min-w-5 items-center justify-center rounded-full bg-rose-600 px-1.5 py-0.5 text-xs font-bold text-white">{pendingKyc}</span>
                   )}
@@ -477,6 +483,7 @@ export default function AdminLayout({
       window.removeEventListener('hiroma-profile-photo-change', updatePhoto)
   }, [])
 
+  const payouts=usePendingPayouts(user&&!user.is_staff&&!user.is_admin_delegate?user.id:undefined)
   const [pendingKyc,setPendingKyc]=useState(0)
   useEffect(()=>{
     setPendingKyc(0)
@@ -558,7 +565,7 @@ export default function AdminLayout({
         <Sidebar
           user={user}
           pathname={pathname}
-          pendingKyc={pendingKyc} pendingOrderCount={pendingOrderCount}
+          pendingPayouts={payouts?.count??0} pendingKyc={pendingKyc} pendingOrderCount={pendingOrderCount}
           onClose={() => {}}
           onLogout={handleLogout}
         />
@@ -575,7 +582,7 @@ export default function AdminLayout({
             <Sidebar
               user={user}
               pathname={pathname}
-              pendingKyc={pendingKyc} pendingOrderCount={pendingOrderCount}
+              pendingPayouts={payouts?.count??0} pendingKyc={pendingKyc} pendingOrderCount={pendingOrderCount}
               onClose={() => setSidebarOpen(false)}
               onLogout={handleLogout}
             />
@@ -705,7 +712,7 @@ export default function AdminLayout({
         {/* Page Content */}
         <main style={{ flex: 1, overflowY: 'auto', padding: '20px' }}>
           {user?.is_admin_delegate && <div role="status" className="mb-4 rounded-xl border border-[#C9A84C]/30 bg-[#C9A84C]/10 px-4 py-3 text-xs text-[#0D1B3E]"><strong className="capitalize">{user.admin_access_role} access</strong> · Direct system changes are blocked. {user.admin_access_role === 'viewer' ? 'You can view records and approval history.' : 'Use Change Approvals for Product and System Settings requests.'} <Link href="/dashboard/admin/change-requests" className="font-semibold underline">Open Change Approvals</Link></div>}
-          {children}
+          <PayoutContext.Provider value={payouts}>{children}</PayoutContext.Provider>
         </main>
       </div>
     </div>
