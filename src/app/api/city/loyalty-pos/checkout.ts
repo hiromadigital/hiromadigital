@@ -9,11 +9,11 @@ export async function checkout(req:Request,owner:string,origin:string){
  return processSale(b,owner,origin)
 }
 
-export function lookupDigitalId(memberId:string,owner:string,origin:string,username?:string){
- return processSale({step:'lookup',lookup:memberId},owner,origin,username)
+export function lookupDigitalId(memberId:string,owner:string,origin:string,username?:string,qr=false){
+ return processSale({step:'lookup',lookup:memberId},owner,origin,username,qr)
 }
 
-async function processSale(b:Record<string,any>|null,owner:string,origin:string,username?:string){
+async function processSale(b:Record<string,any>|null,owner:string,origin:string,username?:string,qr=false){
  if(!b)return fail('Invalid request.')
  const lookup=b?.step==='lookup'
  const raw=lookup?b.lookup:b?.memberId
@@ -39,7 +39,15 @@ async function processSale(b:Record<string,any>|null,owner:string,origin:string,
    if(pending.length)return fail('This member has a receipt awaiting Admin review.')
    const stock=await prisma.$queryRaw`SELECT id,name,available::int FROM v3_checkout_stock WHERE owner_id=${owner} AND available>=1 ORDER BY name`
    const proof=await issueWalkInScanProof(prisma,owner,m.id)
-   return Response.json({settlement:true,username:m.username,member_id:m.member_id,count:m.count,...terms,stock,
+   const [starter]=reseller?[]:await prisma.$queryRaw<{id:string;state:string}[]>`
+     SELECT r.id,r.state,coalesce((SELECT json_agg(json_build_object('name',p.name,'units',x.value::int) ORDER BY p.name)
+       FROM jsonb_each_text(r.mix) x JOIN products p ON p.id=x.key),'[]'::json) mix
+     FROM starter_requests r JOIN hq_site h ON h.outlet=r.outlet
+     WHERE r.outlet=${owner} AND r.buyer=${m.id} AND r.state IN ('pending','preparing','ready')`
+   if(starter?.state==='ready'&&qr){
+     await prisma.$executeRaw`INSERT INTO starter_scans(proof,request_id) VALUES(${hashWalkInScanProof(proof.token)},${starter.id}::uuid)`
+   }
+   return Response.json({starter:starter?{...starter,scanned:qr}:undefined,settlement:true,username:m.username,member_id:m.member_id,count:m.count,...terms,stock,
     reserve:reseller?outlet.reserve??undefined:undefined,balance:outlet.balance??undefined,outlet:outlet.username,proof:proof.token},{headers:{'Cache-Control':'no-store'}})
  }
  const {product,quantity,price,proof,method,amount}=b

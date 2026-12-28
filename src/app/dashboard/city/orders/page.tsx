@@ -315,20 +315,20 @@ function MemberQrScanner({
 }: {
   verificationError: string
   onClose: () => void
-  onDetected: (memberId: string) => Promise<boolean>
+  onDetected: (memberId: string,qr?:boolean) => Promise<boolean>
 }) {
   const scannerElementId = `member-qr-reader-${useId().replace(/:/g, '-')}`
   const detectionLocked = useRef(false)
   const [manualMemberId, setManualMemberId] = useState('')
   const [scannerError, setScannerError] = useState('')
   const [checking,setChecking]=useState(false)
-  const verify=useCallback(async (memberId:string)=>{
+  const verify=useCallback(async (memberId:string,qr=true)=>{
     if(detectionLocked.current)return
     detectionLocked.current=true
     setManualMemberId(memberId)
     setScannerError('')
     setChecking(true)
-    try{await onDetected(memberId)}
+    try{await onDetected(memberId,qr)}
     finally{setChecking(false)}
   },[onDetected])
 
@@ -377,7 +377,7 @@ function MemberQrScanner({
     }
     if(checking)return
     detectionLocked.current=false
-    await verify(memberId)
+    await verify(memberId,false)
   }
 
   return (
@@ -564,12 +564,12 @@ function CreateResellerOrderModal({ onClose, onSuccess }: { onClose: () => void;
   }
 
   const [quote,setQuote]=useState<PosQuote>()
-  const identifyScannedMember = useCallback(async (memberId: string) => {
+  const identifyScannedMember = useCallback(async (memberId: string,qr=false) => {
     if (scanningMember.current) return false
     scanningMember.current = true
     setError('')
     try {
-      const result=await resolveMember(memberId)
+      const result=await resolveMember(memberId,undefined,qr)
       if(result.kind==='member'){
         setShowMemberScanner(false)
         setQuote(result.quote)

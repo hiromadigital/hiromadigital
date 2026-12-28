@@ -37,7 +37,7 @@ export function loyaltyMenu(preview:boolean){
   const groups=accountMenu(true,preview)
   if(preview)return groups
   return groups.flatMap<{section:string;items:typeof walletLinks}>(group=>group.section==='Membership'
-    ? [{...group,items:group.items.filter(item=>item.href!=='#wallet')},{section:'My Wallet',items:walletLinks}]
+    ? [{...group,items:[...group.items.filter(item=>item.href!=='#wallet'),{label:'Upgrade to Reseller',icon:'★',href:'#upgrade'}]},{section:'My Wallet',items:walletLinks}]
     : [group])
 }
 

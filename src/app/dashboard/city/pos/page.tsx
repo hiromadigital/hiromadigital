@@ -119,7 +119,7 @@ function PosMemberQrScanner({
         return false;
       }
       try {
-        const result = await resolveMember(memberId);
+        const result = await resolveMember(memberId,undefined,true);
         if (disposed) return false;
         if (result.kind === 'member') onMember(result.quote);
         else onVerified(result.data.reseller as Member, String(result.data.scan_proof));

@@ -63,7 +63,7 @@ export async function GET(req: NextRequest) {
           (req.headers.has('origin')&&req.headers.get('origin')!==origin)||
           user.is_staff||user.actor_id||user.is_admin_delegate)
           return NextResponse.json({error:'Sign in as the City or Branch owner to verify this Digital ID.'},{status:403})
-        return await lookupDigitalId(memberId,user.id,origin,username)
+        return await lookupDigitalId(memberId,user.id,origin,username,searchParams.get('source')==='qr')
       }
       const state=await memberActivation(prisma,reseller.id)
       const pending=!!state && !state.activated_at

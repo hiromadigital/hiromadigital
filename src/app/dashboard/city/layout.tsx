@@ -1,5 +1,6 @@
 "use client";
 
+import {useStarterCount} from '@/app/components/StarterQueue'
 import {retiredPage} from '@/app/lib/v3Retirement'
 import { useState, useEffect } from "react";
 import NotificationBell from "@/app/components/ui/NotificationBell";
@@ -177,6 +178,7 @@ function Sidebar({
   onClose,
   onLogout,
   pendingTransfers,
+  upgrades,
   pendingWork,
 }: {
   user: {
@@ -202,6 +204,7 @@ function Sidebar({
   onClose: () => void;
   onLogout: () => void;
   pendingTransfers: number;
+  upgrades:number;
   pendingWork: PendingWorkCounts;
 }) {
   const [openGroups, setOpenGroups] = useState<Record<string, boolean>>({});
@@ -259,7 +262,7 @@ function Sidebar({
       >
         {navItems.map((group) => {
           const visibleItems = [
-              ...(user?.hq_site&&!user.is_staff&&group.section==='Distribution'?[{label:'Sogod HQ',href:'/dashboard/city/headquarters',icon:'◆'}]:[]),
+              ...(user?.hq_site&&!user.is_staff&&group.section==='Distribution'?[{label:'Reseller Upgrades',href:'/dashboard/city/upgrades',icon:'★'},{label:'Sogod HQ',href:'/dashboard/city/headquarters',icon:'◆'}]:[]),
               ...((user?.v3_preview||user?.v3_settlement) && (user.v3_settlement||user.id==='preview_tacloban') && !user.is_staff && group.section==="Point of Sale" ? [{label:user.v3_settlement?"Sales & load":"City load wallet",href:"/dashboard/city/loyalty-wallet",icon:"💳"}] : []),
               ...group.items.filter(item=>!user?.v3_preview || !retiredPage(item.href)).filter(item=>item.href!=="/dashboard/city/load" || (!user?.is_staff && user?.distributor_profile?.dist_level==="city")),
               ...(group.section === "Main" && !user?.is_staff
@@ -349,6 +352,7 @@ function Sidebar({
                       <span className="text-base">{item.icon}</span>
                     )}
                     <span className="flex-1">{item.label}</span>
+                  {item.href==='/dashboard/city/upgrades'&&upgrades>0&&<span aria-label={upgrades+' open upgrade requests'} className="inline-flex min-w-5 justify-center rounded-full bg-rose-600 px-1.5 py-0.5 text-xs font-bold text-white">{upgrades}</span>}
                     {item.href === "/dashboard/city/inventory" &&
                       pendingTransfers > 0 && (
                         <span
@@ -439,6 +443,7 @@ export default function CityLayout({
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [profileMenuOpen, setProfileMenuOpen] = useState(false);
   const [user, setUser] = useState<Parameters<typeof Sidebar>[0]["user"]>(null);
+  const upgrades=useStarterCount(!!user?.hq_site&&!user.is_staff)
   const [pendingTransfers, setPendingTransfers] = useState(0);
   const [pendingWork, setPendingWork] =
     useState<PendingWorkCounts>(emptyPendingWork);
@@ -598,7 +603,7 @@ export default function CityLayout({
     router.push("/login");
   };
 
-  const currentLabel = pathname==='/dashboard/city/headquarters'?'Sogod HQ':
+  const currentLabel = pathname==='/dashboard/city/upgrades'?'Reseller Upgrades':pathname==='/dashboard/city/headquarters'?'Sogod HQ':
     navItems
       .flatMap((g) => g.items)
       .sort((a, b) => b.href.length - a.href.length)
@@ -656,7 +661,7 @@ export default function CityLayout({
           onClose={() => {}}
           onLogout={handleLogout}
           pendingTransfers={pendingTransfers}
-          pendingWork={pendingWork}
+          upgrades={upgrades} pendingWork={pendingWork}
         />
       </div>
 
@@ -674,7 +679,7 @@ export default function CityLayout({
               onClose={() => setSidebarOpen(false)}
               onLogout={handleLogout}
               pendingTransfers={pendingTransfers}
-              pendingWork={pendingWork}
+              upgrades={upgrades} pendingWork={pendingWork}
             />
           </div>
         </>

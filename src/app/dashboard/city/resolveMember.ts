@@ -1,8 +1,9 @@
 import type {PosQuote} from '@/app/lib/v3Pos'
 
-export async function resolveMember(memberId:string,username?:string){
+export async function resolveMember(memberId:string,username?:string,qr=false){
   const id=memberId.trim().toUpperCase()
   const params=new URLSearchParams({member_id:id})
+  if(qr)params.set('source','qr')
   if(username)params.set('username',username)
   const controller=new AbortController()
   const timer=setTimeout(()=>controller.abort(),20000)

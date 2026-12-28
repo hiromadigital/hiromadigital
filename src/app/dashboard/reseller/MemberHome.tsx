@@ -5,6 +5,7 @@ import PasskeySettings from '@/app/components/security/PasskeySettings'
 import Verification from './Verification'
 import OutletReceipts from './OutletReceipts'
 import Withdrawals from './Withdrawals'
+import {StarterQueue} from '@/app/components/StarterQueue'
 import {walletLinks} from './navigation'
 import DirectReferrals,{Purchases} from './DirectReferrals'
 import {useState,useEffect} from 'react'
@@ -211,6 +212,7 @@ export default function MemberHome({name,mobile,username,progress,logout,section
           {!preview&&page==='shop'&&v.tier==='dealer'&&<Headquarters/>}
           {!preview&&page==='shop'&&v.tier!=='dealer'&&<section className={card}>Online ordering is not yet available. Contact your HIROMA outlet for product availability.</section>}
           {!preview&&page==='purchases'&&<>{v.tier==='reseller'&&<a className={action} href="/dashboard/reseller/orders">Online orders →</a>}<OutletReceipts/></>}
+          {!preview&&v.tier==null&&page==='upgrade'&&<StarterQueue member/>}
           {!preview&&v.tier==null&&walletLinks.some(link=>link.href==='#'+page)&&<>
             {page==='wallet'&&<VerifiedBalances wallet summary/>}
             <nav aria-label="Wallet tools" className="grid grid-cols-2 gap-2 lg:grid-cols-5">

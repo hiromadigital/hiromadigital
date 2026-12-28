@@ -73,7 +73,7 @@ export default function LoyaltyMembers(){
           <tbody>{data.members.map(m=><tr key={m.member_id} onClick={()=>show(m)} className="cursor-pointer border-t border-slate-100 hover:bg-blue-50">
             <td className="p-4"><button aria-haspopup="dialog" className="block font-bold text-blue-900 underline decoration-blue-200 underline-offset-4" onClick={e=>{e.stopPropagation();show(m)}}>{m.full_name} ↗</button><div className="text-xs text-slate-600">@{m.username} · {m.member_id}</div>
               {data.canUpgrade&&data.minimum&&(m.eligible?<button className="mt-2 rounded-lg bg-[#102449] px-3 py-2 text-xs font-semibold text-white" onClick={e=>{e.stopPropagation();select(m)}}>Upgrade to reseller</button>
-                :<p className="mt-1 text-xs text-slate-600">Upgrade unavailable · Check status and open receipts</p>)}
+                :<p className="mt-1 text-xs text-slate-600">Upgrade unavailable · Check account status, receipts and upgrade requests</p>)}
             </td>
             <td className="p-4">{m.sponsor?'@'+m.sponsor:'—'}</td>
             <td className="p-4">{new Date(m.created_at).toLocaleDateString('en-PH',{dateStyle:'medium',timeZone:'Asia/Manila'})}</td>

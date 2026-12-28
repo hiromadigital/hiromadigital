@@ -27,3 +27,9 @@ test('live loyalty members get a separate wallet menu without changing reseller 
    assert.equal(memberSection(id,false,false).id,'progress')
  }
 })
+
+test('starter pickup is available only in live loyalty navigation',()=>{
+ assert.equal(memberSection('upgrade',false,true).label,'Upgrade to Reseller')
+ assert.equal(memberSection('upgrade',true,true).id,'progress')
+ assert.equal(memberSection('upgrade',false,false).id,'progress')
+})

@@ -31,7 +31,8 @@ export async function GET(request: Request) {
       count(*) FILTER(WHERE true ${filter})::int matches ${base}`,
     prisma.$queryRaw`SELECT u.member_id,u.full_name,u.username,u.status,u.created_at,
       (m.user_id IS NOT NULL AND m.approved_tier IS NULL AND r.user_id IS NOT NULL AND u.status='active'
-       AND NOT u.login_disabled AND NOT EXISTS (SELECT FROM v3_sale_submissions t WHERE t.buyer_id=u.id AND t.approved IS NULL)) AS eligible,
+       AND NOT u.login_disabled AND NOT EXISTS (SELECT FROM starter_requests sr WHERE sr.buyer=u.id AND sr.state IN ('pending','preparing','ready'))
+       AND NOT EXISTS (SELECT FROM v3_sale_submissions t WHERE t.buyer_id=u.id AND t.approved IS NULL)) AS eligible,
       coalesce(m.verified_bottles,0)::int bottles,s.username sponsor
       ${base} ${filter} ORDER BY u.created_at DESC,u.id LIMIT ${size} OFFSET ${(page-1)*size}`,
     prisma.$queryRaw<{minimum:number}[]>`SELECT minimum FROM v3_reseller_settings`,
@@ -69,6 +70,9 @@ export async function POST(req:NextRequest){
           metadata:{target_id:row.previous.id,member_id:body.member_id,verified_bottles:body.bottles,previous:row.previous,approved_tier:null}})
         return row.previous.id
       }
+      await tx.$queryRaw`SELECT u.id FROM users u WHERE u.member_id=${body.member_id} FOR UPDATE OF u`
+      const active=await tx.$queryRaw<unknown[]>`SELECT 1 FROM starter_requests r JOIN users u ON u.id=r.buyer WHERE u.member_id=${body.member_id} AND r.state IN ('pending','preparing','ready')`
+      if(active.length)return null
       const minimum=await resellerMinimum(tx)
       if(minimum!==body.minimum)return null
       const [row]=await tx.$queryRaw<{target:string|null}[]>`

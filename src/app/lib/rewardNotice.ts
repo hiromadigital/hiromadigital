@@ -7,10 +7,14 @@ export function rewardMessage(row:RewardNotice){
 }
 
 // Claim before contacting the provider. Never retry an ambiguous network response.
-export function claimRewardSms(ticket:string){
+export function claimRewardSms(ticket:string,starter=false){
   return Prisma.sql`
     WITH reward AS (
-      SELECT s.ticket,u.mobile,r.affiliate,r.sponsor_override
+      SELECT s.ticket,u.mobile,r.affiliate,${starter?Prisma.sql`(
+        SELECT sum(o.sponsor_override) FROM starter_requests p JOIN v3_retail_receipts o ON
+         left(o.payment_ref,length(p.receipt)+1)=p.receipt||'-' AND o.member_id=p.buyer AND o.outlet_id=p.outlet
+         WHERE s.payment_ref=p.receipt||'-1' AND p.state='completed' AND o.sponsor_id=r.sponsor_id
+       )`:Prisma.sql`r.sponsor_override`} AS sponsor_override
       FROM v3_sale_submissions s
       JOIN v3_retail_receipts r ON r.payment_ref=s.payment_ref AND r.member_id=s.buyer_id AND r.outlet_id=s.outlet_id
       JOIN users u ON u.id=r.sponsor_id

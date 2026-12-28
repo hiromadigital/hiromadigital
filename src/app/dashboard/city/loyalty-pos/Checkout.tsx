@@ -1,11 +1,17 @@
 'use client'
 
 import {useEffect,useRef,useState} from 'react'
+import {Pickup} from '@/app/components/StarterQueue'
 import {resellerTerms,type PosQuote} from '@/app/lib/v3Pos'
 
 const button='rounded-xl bg-[#0d2046] px-5 py-3 font-semibold text-white disabled:opacity-50'
 const input='block w-full rounded-xl border border-slate-300 bg-white px-3 py-3'
 export default function Checkout({initial:quote,onClose}:{initial:PosQuote;onClose:(sold:boolean)=>void}){
+  const [regular,setRegular]=useState(false)
+  if(quote.starter&&!regular)return <Pickup quote={quote} starter={quote.starter} regular={()=>setRegular(true)} done={onClose}/>
+  return <RegularCheckout initial={quote} onClose={onClose}/>
+}
+function RegularCheckout({initial:quote,onClose}:{initial:PosQuote;onClose:(sold:boolean)=>void}){
   const settlement=quote.settlement===true
   const dialog=useRef<HTMLDialogElement>(null)
   useEffect(()=>{dialog.current?.showModal()},[])

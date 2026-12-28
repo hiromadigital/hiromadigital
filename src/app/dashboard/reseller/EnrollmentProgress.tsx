@@ -28,6 +28,10 @@ export default function EnrollmentProgress({name,username,progress}:{username:st
       <span aria-hidden="true" className="text-amber-200">▶</span> How It Works · 4:32
     </a>
     <VerifiedBalances/>
+    {!v3.tier&&<a href="#upgrade" className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-amber-200 bg-amber-50 px-5 py-4 text-[#102449]">
+      <div><strong>Upgrade to Reseller</strong><p className="mt-1 text-sm">10 perfumes + 1 free tester · ₱1,990 cash on pickup at Sogod HQ</p></div>
+      <span className="text-sm font-bold">View package →</span>
+    </a>}
     {v3?.tier==='reseller'&&<p>₱{v3.reseller} each from {v3.minimum} bottles per order</p>}
     <div className="grid gap-5 lg:grid-cols-[1.45fr_1fr]">
       <div className="space-y-4">

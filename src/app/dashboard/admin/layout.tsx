@@ -1,5 +1,6 @@
 'use client'
 
+import {useStarterCount} from '@/app/components/StarterQueue'
 import {retiredPage} from '@/app/lib/v3Retirement'
 import { useState, useEffect } from 'react'
 import {PayoutContext,usePendingPayouts} from './payouts/PendingPayouts'
@@ -25,6 +26,7 @@ const navItems = [
         icon: '🗺️',
       },
       { label: 'Branches', href: '/dashboard/admin/branches', icon: '🏢' },
+      { label: 'Reseller Upgrades', href: '/dashboard/admin/upgrades', icon: '★' },
       { label: 'KYC Requests', href: '/dashboard/admin/member-kyc', icon: '🪪' },
       { label: 'Loyalty Members', href: '/dashboard/admin/loyalty-members', icon: '💳' },
       { label: 'Resellers', href: '/dashboard/admin/resellers', icon: '👥' },
@@ -162,6 +164,7 @@ const navItems = [
 function Sidebar({
   user,
   pathname,
+  upgrades,
   pendingPayouts,
   pendingKyc,
   pendingOrderCount,
@@ -181,6 +184,7 @@ function Sidebar({
     permissions?: string[]
   } | null
   pathname: string
+  upgrades:number
   pendingPayouts: number
   pendingKyc: number
   pendingOrderCount: number
@@ -202,7 +206,7 @@ function Sidebar({
       items: group.items.filter(item=>item.href!=='/dashboard/admin/loyalty-wallet'||(user?.v3_settlement&&!user.v3_preview)).map(item=>user?.v3_preview && item.href==='/dashboard/admin/load'
         ? {...item,href:'/dashboard/admin/loyalty-wallet',label:'Load Management'} : item).filter((item) => {
         if (!user) return false
-        if (item.href==='/dashboard/admin/member-kyc') return Boolean(user.v3_settlement && !user.is_staff && !user.is_admin_delegate)
+        if (item.href==='/dashboard/admin/member-kyc'||item.href==='/dashboard/admin/upgrades') return Boolean(user.v3_settlement && !user.is_staff && !user.is_admin_delegate)
         if (user.v3_preview && (item.children?.some(child => retiredPage(child.href)) || (item.href && retiredPage(item.href)))) return false
         if (item.href==='/dashboard/admin/load'||item.href==='/dashboard/admin/loyalty-wallet') return !user.is_staff && !user.is_admin_delegate
         if (!user.is_staff && !user.is_admin_delegate) return true
@@ -331,6 +335,7 @@ function Sidebar({
                 >
                   <span className="text-base">{item.icon}</span>
                   <span className="flex-1">{item.label}</span>
+                  {item.href==='/dashboard/admin/upgrades'&&upgrades>0&&<span aria-label={upgrades+' open upgrade requests'} className="inline-flex min-w-5 justify-center rounded-full bg-rose-600 px-1.5 py-0.5 text-xs font-bold text-white">{upgrades}</span>}
                   {item.href === '/dashboard/admin/payouts' && pendingPayouts>0 && (
                     <span aria-live="polite" aria-label={pendingPayouts+' pending payout requests'} className="inline-flex min-w-5 items-center justify-center rounded-full bg-rose-600 px-1.5 py-0.5 text-xs font-bold text-white">{pendingPayouts}</span>
                   )}
@@ -483,6 +488,7 @@ export default function AdminLayout({
       window.removeEventListener('hiroma-profile-photo-change', updatePhoto)
   }, [])
 
+  const upgrades=useStarterCount(!!user?.v3_settlement&&!user.is_staff&&!user.is_admin_delegate)
   const payouts=usePendingPayouts(user&&!user.is_staff&&!user.is_admin_delegate?user.id:undefined)
   const [pendingKyc,setPendingKyc]=useState(0)
   useEffect(()=>{
@@ -565,7 +571,7 @@ export default function AdminLayout({
         <Sidebar
           user={user}
           pathname={pathname}
-          pendingPayouts={payouts?.count??0} pendingKyc={pendingKyc} pendingOrderCount={pendingOrderCount}
+          upgrades={upgrades} pendingPayouts={payouts?.count??0} pendingKyc={pendingKyc} pendingOrderCount={pendingOrderCount}
           onClose={() => {}}
           onLogout={handleLogout}
         />
@@ -582,7 +588,7 @@ export default function AdminLayout({
             <Sidebar
               user={user}
               pathname={pathname}
-              pendingPayouts={payouts?.count??0} pendingKyc={pendingKyc} pendingOrderCount={pendingOrderCount}
+              upgrades={upgrades} pendingPayouts={payouts?.count??0} pendingKyc={pendingKyc} pendingOrderCount={pendingOrderCount}
               onClose={() => setSidebarOpen(false)}
               onLogout={handleLogout}
             />
