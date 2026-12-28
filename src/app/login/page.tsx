@@ -1,7 +1,8 @@
 'use client'
 
 import { PasswordEyeIcon } from '@/app/components/ui/PasswordInput'
-import { useRef, useState } from 'react'
+import { rememberSession } from '../lib/sessionPolicy'
+import { useEffect, useRef, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import Image from 'next/image'
 import Link from 'next/link'
@@ -21,6 +22,20 @@ const portalCopy = {
 
 export function LoginPortal({ portal = 'legacy' }: LoginPageProps) {
   const router = useRouter()
+  useEffect(() => {
+    if (portal === 'admin') return
+    const controller = new AbortController()
+    fetch('/api/auth/me', { cache: 'no-store', signal: controller.signal })
+      .then(response => response.ok ? response.json() : null)
+      .then(data => {
+        const user = data?.user
+        if (controller.signal.aborted || !user || !rememberSession(user)) return
+        const target = user.role === 'reseller' ? 'member' : 'distributor'
+        if (portal === 'legacy' || portal === target) router.replace('/dashboard/' + user.role)
+      })
+      .catch(() => {}) // Keep sign-in available if the session check fails.
+    return () => controller.abort()
+  }, [portal, router])
   const sceneRef = useRef<HTMLDivElement>(null)
   const memberLogin = portal === 'member' || portal === 'legacy'
   const [form, setForm] = useState({ username: '', password: '' })

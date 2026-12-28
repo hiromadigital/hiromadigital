@@ -51,7 +51,7 @@ function Sidebar({
   onClose,
   onLogout,
 }: {
-  user: { id: string; full_name: string; username: string; profile_photo?: string | null; distributor_profile?: { coverage_area: string } } | null
+  user: { is_staff?: boolean; id: string; full_name: string; username: string; profile_photo?: string | null; distributor_profile?: { coverage_area: string } } | null
   pathname: string
   onClose: () => void
   onLogout: () => void
@@ -129,14 +129,15 @@ export default function CityLayout({ children }: { children: React.ReactNode }) 
   const [showWarning, setShowWarning] = useState(false)
   const [countdown, setCountdown]     = useState(30)
 
+  const [sidebarOpen, setSidebarOpen]     = useState(false)
+  const [profileMenuOpen, setProfileMenuOpen] = useState(false)
+  const [user, setUser] = useState<Parameters<typeof Sidebar>[0]['user']>(null)
   const { stayLoggedIn } = useAutoLogout({
+    disabled: !!user && !user.is_staff,
     onWarning: (secs) => { setShowWarning(true); setCountdown(secs) },
     onActive:  ()     => { setShowWarning(false); setCountdown(30) },
     onLogout:  ()     => { setShowWarning(false) },
   })
-  const [sidebarOpen, setSidebarOpen]     = useState(false)
-  const [profileMenuOpen, setProfileMenuOpen] = useState(false)
-  const [user, setUser] = useState<Parameters<typeof Sidebar>[0]['user']>(null)
 
   useEffect(() => {
     fetch('/api/auth/me')

@@ -11,6 +11,7 @@ interface UseAutoLogoutOptions {
   onWarning?: (secondsLeft: number) => void
   onActive?:  () => void
   onLogout?:  () => void
+  disabled?: boolean
   timeout?:   number
 }
 
@@ -41,6 +42,7 @@ export function useAutoLogout(options: UseAutoLogoutOptions = {}) {
   }, [timeout, onActive])
 
   useEffect(() => {
+    if (options.disabled) return
     logoutAtRef.current = Date.now() + timeout
     // Reset logout time on ANY user activity — including during warning
     const handleActivity = () => {
@@ -78,7 +80,7 @@ export function useAutoLogout(options: UseAutoLogoutOptions = {}) {
       if (intervalRef.current) clearInterval(intervalRef.current)
       events.forEach((e) => window.removeEventListener(e, handleActivity))
     }
-  }, [timeout, onWarning, onActive, doLogout])
+  }, [options.disabled, timeout, onWarning, onActive, doLogout])
 
   return { stayLoggedIn }
 }

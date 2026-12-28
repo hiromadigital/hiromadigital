@@ -242,11 +242,6 @@ export default function ResellerLayout({ children }: { children: React.ReactNode
   const [showWarning, setShowWarning] = useState(false)
   const [countdown, setCountdown]     = useState(30)
 
-  const { stayLoggedIn } = useAutoLogout({
-    onWarning: (secs) => { setShowWarning(true); setCountdown(secs) },
-    onActive:  ()     => { setShowWarning(false); setCountdown(30) },
-    onLogout:  ()     => { setShowWarning(false) },
-  })
   const [sidebarOpen, setSidebarOpen]     = useState(false)
   const drawerRef = useRef<HTMLDivElement>(null)
   const menuButtonRef = useRef<HTMLButtonElement>(null)
@@ -270,6 +265,7 @@ export default function ResellerLayout({ children }: { children: React.ReactNode
   }, [sidebarOpen])
   const [profileMenuOpen, setProfileMenuOpen] = useState(false)
   const [user, setUser] = useState<{
+    is_staff?: boolean
     id: string
     full_name: string
     mobile?: string | null
@@ -281,6 +277,12 @@ export default function ResellerLayout({ children }: { children: React.ReactNode
     password_change_required?: boolean
     password_review_reason?: 'temporary_first_login' | 'temporary_day_3' | 'temporary_day_7' | 'temporary_day_30' | 'quarterly'
   } | null>(null)
+  const { stayLoggedIn } = useAutoLogout({
+    disabled: !!user && !user.is_staff,
+    onWarning: (secs) => { setShowWarning(true); setCountdown(secs) },
+    onActive:  ()     => { setShowWarning(false); setCountdown(30) },
+    onLogout:  ()     => { setShowWarning(false) },
+  })
   // Keep the server and first browser render identical. The saved browser
   // preference is applied only after hydration.
   const [theme, setTheme] = useState<ThemeName>('default')

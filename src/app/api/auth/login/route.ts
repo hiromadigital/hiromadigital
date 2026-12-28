@@ -161,7 +161,7 @@ export async function POST(req: NextRequest) {
         username: user.username,
         role: user.role as UserRole,
         full_name: user.full_name,
-      })
+      }, true)
       await resetLoginAccountFailures(normalizedUsername)
       await setTwoFactorChallengeCookie(challenge)
       return NextResponse.json({ success: true, requires_pin: true })

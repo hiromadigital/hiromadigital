@@ -4,6 +4,7 @@ import {resellerToolOrigin} from '@/app/lib/toolOrigin'
 import {memberPasskeyRequest} from './passkeyPolicy'
 import bcrypt from 'bcryptjs'
 import { SignJWT, jwtVerify } from 'jose'
+import { rememberSession, rememberedSeconds } from './sessionPolicy'
 import { cookies, headers } from 'next/headers'
 import prisma from '@/app/lib/prisma'
 import { ADMIN_VIEW_PERMISSIONS, canDelegateAccess, isAdminAccessRole } from '@/app/lib/adminAccessPolicy'
@@ -51,7 +52,6 @@ const JWT_SECRET = new TextEncoder().encode(jwtSecret)
 
 const COOKIE_NAME = 'hiroma_token'
 const TWO_FACTOR_CHALLENGE_COOKIE = 'hiroma_two_factor_challenge'
-// No COOKIE_MAX_AGE — session cookie expires when browser closes
 
 // ============================================================
 // PASSWORD
@@ -81,7 +81,7 @@ export async function verifyPassword(
 /**
  * Sign a JWT token with user payload
  */
-export async function signToken(payload: JWTPayload): Promise<string> {
+export async function signToken(payload: JWTPayload, challenge = false): Promise<string> {
   const sessionPayload = { ...payload }
   if (!payload.is_staff) {
     const account = await prisma.user.findUnique({
@@ -101,7 +101,7 @@ export async function signToken(payload: JWTPayload): Promise<string> {
   return new SignJWT(sessionPayload)
     .setProtectedHeader({ alg: 'HS256' })
     .setIssuedAt()
-    .setExpirationTime('7d')
+    .setExpirationTime(challenge ? '5m' : rememberSession(sessionPayload) ? rememberedSeconds + 's' : '7d')
     .sign(JWT_SECRET)
 }
 
@@ -128,11 +128,13 @@ export async function verifyToken(
  */
 export async function setAuthCookie(token: string): Promise<void> {
   const cookieStore = await cookies()
+  const session = await verifyToken(token)
+  if (!session) throw new Error('Invalid login session')
   cookieStore.set(COOKIE_NAME, token, {
     httpOnly: true,
     secure: process.env.NODE_ENV === 'production',
     sameSite: 'lax',
-    // No maxAge = session cookie
+    ...(rememberSession(session) ? { maxAge: rememberedSeconds } : {}),
     path: '/',
   })
 }

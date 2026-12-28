@@ -427,7 +427,11 @@ export default function CityLayout({
   const [showWarning, setShowWarning] = useState(false);
   const [countdown, setCountdown] = useState(30);
 
+  const [sidebarOpen, setSidebarOpen] = useState(false);
+  const [profileMenuOpen, setProfileMenuOpen] = useState(false);
+  const [user, setUser] = useState<Parameters<typeof Sidebar>[0]["user"]>(null);
   const { stayLoggedIn } = useAutoLogout({
+    disabled: !!user && !user.is_staff,
     onWarning: (secs) => {
       setShowWarning(true);
       setCountdown(secs);
@@ -440,9 +444,6 @@ export default function CityLayout({
       setShowWarning(false);
     },
   });
-  const [sidebarOpen, setSidebarOpen] = useState(false);
-  const [profileMenuOpen, setProfileMenuOpen] = useState(false);
-  const [user, setUser] = useState<Parameters<typeof Sidebar>[0]["user"]>(null);
   const upgrades=useStarterCount(!!user?.hq_site&&!user.is_staff)
   const [pendingTransfers, setPendingTransfers] = useState(0);
   const [pendingWork, setPendingWork] =
