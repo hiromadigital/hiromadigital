@@ -10,7 +10,7 @@ import {
   isSensitiveResellerPinAccepted,
   verifyResellerSecurityPin,
 } from '@/app/lib/resellerSecurityPin'
-import { Role } from '@prisma/client'
+import { Prisma, Role } from '@prisma/client'
 import { canReadPaymentMethodTarget } from '@/app/lib/paymentMethodAccess'
 import { recommendFulfillmentDistributor } from '@/app/lib/orderSecurity'
 import { claimPayoutDestinationOwner, PayoutDestinationOwnershipError } from '@/app/lib/payoutDestinationOwner'
@@ -49,6 +49,30 @@ export async function GET(req: NextRequest) {
     if (!user) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
 
     const { searchParams } = req.nextUrl
+    const queue = searchParams.get('review')
+    if (queue) {
+      if (user.role !== 'admin') return NextResponse.json({error:'Forbidden'}, {status:403})
+      const group = Prisma.sql`CASE
+        WHEN u.role IN ('regional','provincial','city') THEN 'approvals'
+        WHEN u.role='reseller' AND m.user_id IS NOT NULL AND
+          (m.approved_tier IS NULL OR m.approved_at IS NULL OR m.approved_at>now()) THEN 'loyalty'
+        WHEN u.role='reseller' THEN 'resellers'
+        WHEN u.role='admin' AND u.id=${user.id} THEN 'own'
+      END`
+      const source = Prisma.sql`FROM payment_methods p JOIN users u ON u.id=p.user_id
+        LEFT JOIN v3_memberships m ON m.user_id=u.id`
+      const [counts] = await prisma.$queryRaw`
+        SELECT count(*) FILTER (WHERE category='approvals')::int approvals,
+          count(*) FILTER (WHERE category='loyalty')::int loyalty,
+          count(*) FILTER (WHERE category='resellers')::int resellers
+        FROM (SELECT ${group} category ${source} WHERE p.status='pending') pending` as Record<string,number>[]
+      const methods = queue==='counts' ? [] : await prisma.$queryRaw`
+        SELECT p.id,p.type,p.account_name,p.account_number,p.bank_name,p.status,p.created_at,
+          json_build_object('full_name',u.full_name,'username',u.username,'role',u.role) AS "user"
+        ${source} WHERE (${group})=${queue}
+        ORDER BY (p.status='pending') DESC,p.created_at DESC`
+      return NextResponse.json({counts,methods},{headers:{'Cache-Control':'private, no-store'}})
+    }
     const user_id   = searchParams.get('user_id') || ''
     const status    = searchParams.get('status')  || 'all'
     const roleParam = searchParams.get('role')    || ''
@@ -287,7 +311,7 @@ export async function PATCH(req: NextRequest) {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
     }
 
-    const { id, status, action, enabled } = await req.json()
+    const { id, status, action, enabled, previousStatus } = await req.json()
 
     if (user.role === 'city' && action === 'toggle_cash_on_pickup' && typeof enabled === 'boolean') {
       await prisma.distributorProfile.update({ where: { user_id: user.id }, data: { accepts_cash_on_pickup: enabled } })
@@ -309,10 +333,11 @@ export async function PATCH(req: NextRequest) {
       return NextResponse.json({ error: 'id and valid status required.' }, { status: 400 })
     }
 
-    await prisma.paymentMethod.update({
-      where: { id },
+    const changed = await prisma.paymentMethod.updateMany({
+      where: { id, ...(typeof previousStatus==='string' ? {status:previousStatus} : {}) },
       data: { status },
     })
+    if (!changed.count) return NextResponse.json({error:'Account changed. Refresh before reviewing again.'},{status:409})
 
     return NextResponse.json({ success: true })
   } catch (error) {
