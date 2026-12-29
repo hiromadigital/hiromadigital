@@ -499,7 +499,7 @@ export default function AdminLayout({
 
   const upgrades=useStarterCount(!!user?.v3_settlement&&!user.is_staff&&!user.is_admin_delegate)
   const payouts=usePendingPayouts(user&&!user.is_staff&&!user.is_admin_delegate?user.id:undefined)
-  const networkMenu = useNetworkMenu(user?.id)
+  const networkMenu = useNetworkMenu()
   const [pendingMethods,setPendingMethods]=useState(0)
   useEffect(()=>{
     if(!user?.id || user.is_staff || user.is_admin_delegate)return
