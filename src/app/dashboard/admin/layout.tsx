@@ -1,5 +1,6 @@
 'use client'
 
+import { useNetworkMenu } from './useNetworkMenu'
 import {useStarterCount} from '@/app/components/StarterQueue'
 import {retiredPage} from '@/app/lib/v3Retirement'
 import { useState, useEffect } from 'react'
@@ -162,6 +163,7 @@ const navItems = [
 ]
 
 function Sidebar({
+  networkMenu,
   user,
   pathname,
   upgrades,
@@ -172,6 +174,7 @@ function Sidebar({
   onClose,
   onLogout,
 }: {
+  networkMenu: ReturnType<typeof useNetworkMenu>
   user: {
     id: string
     full_name: string
@@ -279,13 +282,14 @@ function Sidebar({
             {group.items.map((item) => {
               if ('children' in item) {
                 const active = item.children.some((child) => isActive(child.href))
-                const expanded = expandedGroups[item.label] ?? (active || item.label==='Network Management')
+                const isNetwork = item.label === 'Network Management'
+                const expanded = isNetwork ? networkMenu.open : (expandedGroups[item.label] ?? active)
 
                 return (
                   <div key={item.label} className="mb-0.5">
                     <button
                       type="button"
-                      onClick={() => setExpandedGroups((groups) => ({ ...groups, [item.label]: !expanded }))}
+                      onClick={isNetwork ? networkMenu.toggle : () => setExpandedGroups((groups) => ({ ...groups, [item.label]: !expanded }))}
                       aria-expanded={expanded}
                       className={`flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-left text-sm transition-all duration-150 ${
                         active
@@ -495,6 +499,7 @@ export default function AdminLayout({
 
   const upgrades=useStarterCount(!!user?.v3_settlement&&!user.is_staff&&!user.is_admin_delegate)
   const payouts=usePendingPayouts(user&&!user.is_staff&&!user.is_admin_delegate?user.id:undefined)
+  const networkMenu = useNetworkMenu(user?.id)
   const [pendingMethods,setPendingMethods]=useState(0)
   useEffect(()=>{
     if(!user?.id || user.is_staff || user.is_admin_delegate)return
@@ -595,7 +600,7 @@ export default function AdminLayout({
         <Sidebar
           user={user}
           pathname={pathname}
-          pendingMethods={pendingMethods} upgrades={upgrades} pendingPayouts={payouts?.count??0} pendingKyc={pendingKyc} pendingOrderCount={pendingOrderCount}
+          networkMenu={networkMenu} pendingMethods={pendingMethods} upgrades={upgrades} pendingPayouts={payouts?.count??0} pendingKyc={pendingKyc} pendingOrderCount={pendingOrderCount}
           onClose={() => {}}
           onLogout={handleLogout}
         />
@@ -612,7 +617,7 @@ export default function AdminLayout({
             <Sidebar
               user={user}
               pathname={pathname}
-              pendingMethods={pendingMethods} upgrades={upgrades} pendingPayouts={payouts?.count??0} pendingKyc={pendingKyc} pendingOrderCount={pendingOrderCount}
+              networkMenu={networkMenu} pendingMethods={pendingMethods} upgrades={upgrades} pendingPayouts={payouts?.count??0} pendingKyc={pendingKyc} pendingOrderCount={pendingOrderCount}
               onClose={() => setSidebarOpen(false)}
               onLogout={handleLogout}
             />
